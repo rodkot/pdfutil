@@ -1,0 +1,214 @@
+import { create } from 'zustand'
+import { engine } from '../engine/client'
+import type { Op } from '../engine/ops'
+import type { OpenResult } from '../engine/types'
+import i18n from '../i18n'
+import * as session from './session'
+
+export type Mode = 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect'
+
+export interface OpenDoc {
+  /** Идентификатор в воркере движка меняется при каждой загрузке страницы. */
+  id: string
+  /** Постоянный идентификатор документа в рамках сеанса браузера. */
+  uid: string
+  name: string
+  info: OpenResult
+  /** Увеличиваем при каждой правке и включаем в ключ кэша отрисовки. */
+  version: number
+  history: Op[]
+  future: Op[]
+  savedAt: number
+  /** Документ восстановлен, но заблокирован. Воспроизведём историю после разблокировки. */
+  needsReplay?: boolean
+}
+
+interface DocumentsState {
+  docs: OpenDoc[]
+  activeId: string | null
+  mode: Mode
+  zoom: number
+  currentPage: number
+  /** Выбранные в миниатюрах или сетке страницы для операций над страницами. */
+  selection: number[]
+  error: string | null
+
+  /** Заново открывает документы текущей вкладки после перезагрузки. */
+  restore(): Promise<void>
+  openFiles(files: File[]): Promise<void>
+  openBytes(name: string, bytes: Uint8Array, ops?: Op[]): Promise<void>
+  unlock(id: string, password: string): Promise<void>
+  close(id: string): void
+  activate(id: string): void
+  setMode(mode: Mode): void
+  setZoom(zoom: number): void
+  setCurrentPage(page: number): void
+  setSelection(pages: number[]): void
+  apply(op: Op): Promise<void>
+  undo(): Promise<void>
+  redo(): Promise<void>
+  download(): Promise<void>
+  setError(error: string | null): void
+}
+
+export const ZOOM_MIN = 0.25
+export const ZOOM_MAX = 6
+
+export const useDocuments = create<DocumentsState>((set, get) => {
+  const active = () => get().docs.find((d) => d.id === get().activeId) ?? null
+
+  const update = (id: string, patch: Partial<OpenDoc>) =>
+    set((s) => ({
+      docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch, version: d.version + 1 } : d)),
+    }))
+
+  /** Отбрасываем индексы выделенных страниц, которых после правки больше нет. */
+  const clampSelection = (info: OpenResult) =>
+    set((s) => ({
+      selection: s.selection.filter((p) => p < info.pages.length),
+      currentPage: Math.min(s.currentPage, Math.max(0, info.pages.length - 1)),
+    }))
+
+  let persistWarned = false
+  /** Запись сеанса не блокирует правки. Об ошибке квоты или приватного режима сообщаем один раз. */
+  const persist = (p: Promise<void>) =>
+    p.catch(() => {
+      if (persistWarned) return
+      persistWarned = true
+      set({ error: i18n.t('err.persist') })
+    })
+
+  const add = (doc: OpenDoc) => set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, currentPage: 0, selection: [] }))
+
+  /** Открывает байты в движке, регистрирует документ и сохраняет его в сеансе. */
+  const openNew = async (name: string, bytes: Uint8Array) => {
+    // Отдаём воркеру копию. Исходные байты нужны хранилищу сеанса.
+    const info = await engine().open(bytes.slice().buffer)
+    const doc: OpenDoc = { id: info.id, uid: crypto.randomUUID(), name, info, version: 0, history: [], future: [], savedAt: 0 }
+    add(doc)
+    persist(session.putDoc({ uid: doc.uid, name, original: bytes, history: [], future: [], savedAt: 0, order: Date.now() }))
+  }
+
+  const guard = async (fn: () => Promise<void>) => {
+    try {
+      await fn()
+    } catch (e) {
+      set({ error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  return {
+    docs: [],
+    activeId: null,
+    mode: 'view',
+    zoom: 1,
+    currentPage: 0,
+    selection: [],
+    error: null,
+
+    restore: () =>
+      guard(async () => {
+        for (const saved of await session.loadSession()) {
+          let info = await engine().open(saved.original.slice().buffer)
+          const locked = info.needsPassword
+          if (!locked && saved.history.length) info = await engine().replay(info.id, saved.history)
+          add({
+            id: info.id, uid: saved.uid, name: saved.name, info, version: 0,
+            history: saved.history, future: saved.future, savedAt: saved.savedAt,
+            needsReplay: locked && saved.history.length > 0,
+          })
+        }
+      }),
+
+    openFiles: (files) =>
+      guard(async () => {
+        for (const file of files) await openNew(file.name, new Uint8Array(await file.arrayBuffer()))
+      }),
+
+    openBytes: (name, bytes, ops = []) =>
+      guard(async () => {
+        if (!ops.length) return openNew(name, bytes)
+        // Операции создания, например извлечение страниц, задают начальное состояние нового документа.
+        const tmp = await engine().open(bytes.slice().buffer)
+        for (const op of ops) await engine().apply(tmp.id, op)
+        const baked = await engine().save(tmp.id)
+        await engine().close(tmp.id)
+        await openNew(name, baked)
+      }),
+
+    unlock: (id, password) =>
+      guard(async () => {
+        let info = await engine().unlock(id, password)
+        const doc = get().docs.find((d) => d.id === id)
+        if (doc?.needsReplay) info = await engine().replay(id, doc.history)
+        update(id, { info, needsReplay: false })
+      }),
+
+    close: (id) => {
+      const doc = get().docs.find((d) => d.id === id)
+      if (doc) persist(session.deleteDoc(doc.uid))
+      void engine().close(id)
+      set((s) => {
+        const docs = s.docs.filter((d) => d.id !== id)
+        return { docs, activeId: s.activeId === id ? (docs.at(-1)?.id ?? null) : s.activeId }
+      })
+    },
+
+    activate: (id) => set({ activeId: id, currentPage: 0, selection: [] }),
+    setMode: (mode) => set({ mode }),
+    setZoom: (zoom) => set({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) }),
+    setCurrentPage: (currentPage) => set({ currentPage }),
+    setSelection: (selection) => set({ selection }),
+    setError: (error) => set({ error }),
+
+    apply: (op) =>
+      guard(async () => {
+        const doc = active()
+        if (!doc) return
+        const info = await engine().apply(doc.id, op)
+        const history = [...doc.history, op]
+        update(doc.id, { info, history, future: [] })
+        persist(session.patchDoc(doc.uid, { history, future: [] }))
+        clampSelection(info)
+      }),
+
+    undo: () =>
+      guard(async () => {
+        const doc = active()
+        if (!doc || doc.history.length === 0) return
+        const history = doc.history.slice(0, -1)
+        const info = await engine().replay(doc.id, history)
+        const future = [doc.history.at(-1)!, ...doc.future]
+        update(doc.id, { info, history, future })
+        persist(session.patchDoc(doc.uid, { history, future }))
+        clampSelection(info)
+      }),
+
+    redo: () =>
+      guard(async () => {
+        const doc = active()
+        if (!doc || doc.future.length === 0) return
+        const [op, ...future] = doc.future
+        const info = await engine().apply(doc.id, op)
+        const history = [...doc.history, op]
+        update(doc.id, { info, history, future })
+        persist(session.patchDoc(doc.uid, { history, future }))
+        clampSelection(info)
+      }),
+
+    download: () =>
+      guard(async () => {
+        const doc = active()
+        if (!doc) return
+        const bytes = await engine().save(doc.id)
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
+        const a = Object.assign(document.createElement('a'), { href: url, download: doc.name })
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        set((s) => ({ docs: s.docs.map((d) => (d.id === doc.id ? { ...d, savedAt: d.history.length } : d)) }))
+        persist(session.patchDoc(doc.uid, { savedAt: doc.history.length }))
+      }),
+  }
+})
+
+export const useActiveDoc = () => useDocuments((s) => s.docs.find((d) => d.id === s.activeId) ?? null)

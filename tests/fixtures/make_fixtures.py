@@ -1,0 +1,159 @@
+"""Создаёт набор PDF для тестов сервера и интерфейса. Запуск из корня проекта командой
+services/.venv/bin/python tests/fixtures/make_fixtures.py
+"""
+
+from pathlib import Path
+
+import pymupdf
+
+OUT = Path(__file__).parent
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+
+
+def _page(doc: pymupdf.Document, lines: list[str]) -> pymupdf.Page:
+    page = doc.new_page(width=595, height=842)  # A4
+    page.insert_font(fontname="dejavu", fontfile=FONT)
+    y = 72
+    for line in lines:
+        size = 20 if line.startswith("#") else 12
+        page.insert_text((72, y), line.lstrip("# "), fontname="dejavu", fontsize=size)
+        y += size * 1.8
+    return page
+
+
+def sample() -> None:
+    """Основной образец для просмотрщика с тремя страницами, кириллицей и оглавлением."""
+    doc = pymupdf.open()
+    _page(doc, ["# Глава 1. Введение", "Hello world. Это тестовый документ PDFUtil.", "Первая страница."])
+    _page(doc, ["# Глава 2. Условия", "Вторая страница с текстом для поиска: договор.", "Срок действия договора — 12 месяцев."])
+    _page(doc, ["# Глава 3. Подписи", "Третья страница."])
+    doc.set_toc([[1, "Глава 1. Введение", 1], [1, "Глава 2. Условия", 2], [2, "Срок", 2], [1, "Глава 3. Подписи", 3]])
+    doc.set_metadata({"title": "Тестовый документ", "author": "PDFUtil"})
+    doc.subset_fonts()
+    doc.save(OUT / "sample.pdf", garbage=4, deflate=True)
+
+
+def compare_pair() -> None:
+    """Две редакции договора. В B число 10 заменено на 15, добавлены предложение и страница, цена
+    набрана крупнее и красным, а квадратный штамп заменён круглым.
+    """
+    a = pymupdf.open()
+    p = _page(a, ["# Договор поставки", "Поставщик обязуется передать товар в срок 10 дней.", "Цена товара составляет 1000 рублей."])
+    p.draw_rect(pymupdf.Rect(400, 600, 500, 700), color=(0, 0, 0.8), width=3)
+    _page(a, ["# Ответственность", "Стороны несут ответственность согласно закону."])
+    a.subset_fonts()
+    a.save(OUT / "compare_a.pdf", garbage=4, deflate=True)
+
+    b = pymupdf.open()
+    p = _page(b, ["# Договор поставки", "Поставщик обязуется передать товар в срок 15 дней.", "Цена товара составляет"])
+    p.insert_text((260, 144), "1000 рублей.", fontname="dejavu", fontsize=14, color=(0.8, 0, 0))
+    p.insert_text((72, 165.6), "Доставка оплачивается покупателем.", fontname="dejavu", fontsize=12)
+    p.draw_circle((450, 650), 50, color=(0, 0, 0.8), width=3)
+    _page(b, ["# Приложение", "Спецификация товара."])
+    _page(b, ["# Ответственность", "Стороны несут ответственность согласно закону."])
+    b.subset_fonts()
+    b.save(OUT / "compare_b.pdf", garbage=4, deflate=True)
+
+
+def scan() -> None:
+    """Страница без текстового слоя с небольшим наклоном для проверки OCR."""
+    src = pymupdf.open()
+    _page(src, ["# Акт приёмки", "Работы выполнены в полном объёме.", "Invoice number 12345"])
+    pix = src[0].get_pixmap(dpi=200, matrix=pymupdf.Matrix(1, 1).prerotate(1.5), alpha=False, colorspace="gray")
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_image(page.rect, stream=pix.tobytes("png"))
+    doc.save(OUT / "scan.pdf", deflate=True)
+
+
+def _radio_group(doc: pymupdf.Document, page: pymupdf.Page, name: str, options: list[tuple[str, int]], selected: str) -> None:
+    """Создаём группу переключателей из объектов PDF с родительским полем и виджетом для каждого
+    варианта.
+    """
+    parent = doc.get_new_xref()
+    kids = []
+    for state, y in options:
+        on = doc.get_new_xref()
+        doc.update_object(on, "<<>>")
+        doc.update_stream(on, b"0 0 1 rg 3 3 8 8 re f", new=True)
+        kid = doc.get_new_xref()
+        current = state if state == selected else "Off"
+        doc.update_object(
+            kid,
+            f"<</Type/Annot/Subtype/Widget/Parent {parent} 0 R/Rect[72 {842 - y - 14} 86 {842 - y}]"
+            f"/P {page.xref} 0 R/F 4/AS/{current}/MK<</BG[1 1 1]/BC[0 0 0]>>/AP<</N<</{state} {on} 0 R>>>>>>",
+        )
+        kids.append(kid)
+    doc.update_object(
+        parent,
+        f"<</FT/Btn/Ff 49152/T({name})/V/{selected}/TU(Способ доставки)/Kids[{' '.join(f'{k} 0 R' for k in kids)}]>>",
+    )
+    annots = doc.xref_get_key(page.xref, "Annots")[1].strip("[]")
+    doc.xref_set_key(page.xref, "Annots", f"[{annots} {' '.join(f'{k} 0 R' for k in kids)}]")
+    form = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
+    form_xref = int(form[1].split()[0]) if form[0] == "xref" else doc.pdf_catalog()
+    key = "Fields" if form[0] == "xref" else "AcroForm/Fields"
+    fields = doc.xref_get_key(form_xref, key)[1].strip("[]")
+    doc.xref_set_key(form_xref, key, f"[{fields} {parent} 0 R]")
+
+
+def structure() -> None:
+    """Образец для инспектора структуры содержит встроенное подмножество шрифта и стандартный
+    невстроенный шрифт, все виды полей, вложение, слой, сценарий документа и изображение.
+    """
+    doc = pymupdf.open()
+    page = _page(doc, ["# Анкета", "Заполните поля ниже."])  # Встроенное подмножество DejaVu
+    page.insert_text((72, 140), "Standard Helvetica, not embedded", fontname="helv", fontsize=11)
+
+    def field(kind, name, rect, **kw):
+        w = pymupdf.Widget()
+        w.field_type = kind
+        w.field_name = name
+        w.rect = pymupdf.Rect(rect)
+        for k, v in kw.items():
+            setattr(w, k, v)
+        page.add_widget(w)
+
+    field(pymupdf.PDF_WIDGET_TYPE_TEXT, "full_name", (72, 170, 300, 190), field_value="Иван Петров",
+          text_font="Helv", text_fontsize=11, text_color=(0, 0, 0.6), text_maxlen=40,
+          field_flags=pymupdf.PDF_FIELD_IS_REQUIRED, field_label="Фамилия и имя")
+    field(pymupdf.PDF_WIDGET_TYPE_TEXT, "comment", (72, 200, 300, 260), field_value="",
+          text_font="TiRo", text_fontsize=0, field_flags=pymupdf.PDF_TX_FIELD_IS_MULTILINE)
+    field(pymupdf.PDF_WIDGET_TYPE_TEXT, "id", (320, 170, 420, 190), field_value="A-001",
+          field_flags=pymupdf.PDF_FIELD_IS_READ_ONLY, text_font="Cour", text_fontsize=9)
+    field(pymupdf.PDF_WIDGET_TYPE_CHECKBOX, "agree", (72, 280, 86, 294), field_value=True)
+    field(pymupdf.PDF_WIDGET_TYPE_COMBOBOX, "city", (320, 280, 450, 298), choice_values=["Москва", "Казань", "Самара"],
+          field_value="Казань", text_font="Helv", text_fontsize=10)
+    field(pymupdf.PDF_WIDGET_TYPE_LISTBOX, "tags", (320, 310, 450, 370), choice_values=["A", "B", "C"], field_value="B")
+
+    _radio_group(doc, page, "delivery", [("courier", 310), ("pickup", 330)], selected="pickup")
+
+    xref = doc.add_ocg("Водяной знак", on=False)
+    page.insert_text((72, 700), "Hidden layer text", fontname="helv", fontsize=9, oc=xref)
+    image = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 32), False)
+    image.set_rect(image.irect, (80, 130, 200))
+    page.insert_image(pymupdf.Rect(400, 600, 500, 680), pixmap=image)
+    doc.embfile_add("readme.txt", "Вложение".encode(), filename="readme.txt", desc="Пример вложения")
+    js = doc.get_new_xref()
+    doc.update_object(js, "<</S/JavaScript/JS(app.alert('hi'))>>")
+    names = doc.get_new_xref()
+    doc.update_object(names, f"<</Names[(greeting) {js} 0 R]>>")
+    cat = doc.pdf_catalog()
+    existing = doc.xref_get_key(cat, "Names")
+    if existing[0] == "xref":
+        doc.xref_set_key(int(existing[1].split()[0]), "JavaScript", f"{names} 0 R")
+    elif existing[0] == "dict":
+        doc.xref_set_key(cat, "Names/JavaScript", f"{names} 0 R")  # Сохраняем EmbeddedFiles.
+    else:
+        doc.xref_set_key(cat, "Names", f"<</JavaScript {names} 0 R>>")
+    doc.set_metadata({"title": "Структура", "author": "PDFUtil", "producer": "PyMuPDF"})
+    doc.subset_fonts()
+    doc.save(OUT / "structure.pdf", garbage=3, deflate=True)
+
+
+if __name__ == "__main__":
+    sample()
+    compare_pair()
+    scan()
+    structure()
+    print("fixtures written to", OUT)

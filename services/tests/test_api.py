@@ -1,0 +1,101 @@
+import io
+import zipfile
+
+import pytest
+
+
+def test_health_and_tool_catalogue(client):
+    assert client.get("/api/health").json() == {"ok": True}
+    tools = {t["id"]: t for t in client.get("/api/tools").json()}
+    assert {"compress", "ocr", "protect", "toWord", "fromOffice"} <= tools.keys()
+    # Публикуем параметры как JSON Schema для построения формы в интерфейсе.
+    assert tools["compress"]["params"]["properties"]["level"]["enum"] == ["low", "medium", "high"]
+
+
+def test_there_is_no_file_storage_api(client):
+    assert client.post("/api/files", files={"file": ("a.pdf", b"%PDF-1.4")}).status_code in (404, 405)
+    assert client.get("/api/files/" + "0" * 32).status_code == 404
+    assert client.get("/api/jobs/" + "0" * 32).status_code == 404
+
+
+def test_result_is_returned_in_the_response(call):
+    r = call("linearize", ["sample.pdf"])
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.headers["cache-control"] == "no-store"
+    assert "sample-web.pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF-")
+
+
+def test_unicode_filename_in_content_disposition(call):
+    r = call("linearize", [("Договор №5.pdf", open_fixture("sample.pdf"))])
+    assert "filename*=UTF-8''%D0%94%D0%BE%D0%B3%D0%BE%D0%B2%D0%BE%D1%80" in r.headers["content-disposition"]
+
+
+def open_fixture(name: str) -> bytes:
+    from .conftest import FIXTURES
+
+    return (FIXTURES / name).read_bytes()
+
+
+@pytest.mark.parametrize("tool", ["linearize", "unlock", "compress"])
+def test_nothing_is_left_on_the_server(call, scratch, tool):
+    """Проверяем конфиденциальность — после ответа временный каталог снова пуст."""
+    r = call(tool, ["sample.pdf"])
+    assert r.status_code == 200
+    assert list(scratch.iterdir()) == []
+
+
+def test_nothing_is_left_after_a_failure(call, scratch):
+    assert call("compress", [("x.txt", b"not a pdf")]).status_code == 415
+    assert call("unlock", ["sample.pdf"], {"password": 5}).status_code == 422
+    assert list(scratch.iterdir()) == []
+
+
+def test_upload_size_limit(call, monkeypatch, scratch):
+    monkeypatch.setenv("PDFUTIL_MAX_UPLOAD_MB", "1")
+    from pdfutil.config import settings
+
+    settings.cache_clear()
+    r = call("linearize", [("big.pdf", b"%PDF-" + b"0" * (2 << 20))])
+    assert r.status_code == 413
+    assert list(scratch.iterdir()) == []
+
+
+def test_request_validation(call, client):
+    assert call("nope", ["sample.pdf"]).status_code == 404
+    assert call("compress", ["sample.pdf", "sample.pdf"]).status_code == 422  # Инструмент для одного файла
+    assert call("compress", [("x.txt", b"hello")]).status_code == 415
+    assert call("compress", ["sample.pdf"], {"level": "extreme"}).status_code == 422
+    bad_json = client.post(
+        "/api/tools/compress", files=[("files", ("a.pdf", b"%PDF-"))], data={"params": "{"}
+    )
+    assert bad_json.status_code == 422
+
+
+def test_tool_error_is_user_facing(call, run):
+    locked = run("protect", ["sample.pdf"], {"user_password": "secret"})
+    r = call("unlock", [("locked.pdf", locked)], {"password": "wrong"})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Wrong password"
+
+
+def test_several_results_come_as_a_bundle(call):
+    r = call("fromImages", [("a.png", _png()), ("b.png", _png())])
+    assert "x-pdfutil-bundle" not in r.headers  # Один объединённый PDF
+    from .test_tools import _has_writer
+
+    if not _has_writer():
+        pytest.skip("LibreOffice Writer is not installed")
+    r = call("fromOffice", [("a.txt", b"one"), ("b.txt", b"two")])
+    assert r.headers["x-pdfutil-bundle"] == "1"
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert sorted(z.namelist()) == ["a.pdf", "b.pdf"]
+
+
+def _png() -> bytes:
+    import pymupdf
+
+    return (
+        pymupdf.open(stream=open_fixture("sample.pdf"), filetype="pdf")[0].get_pixmap(dpi=20).tobytes("png")
+    )

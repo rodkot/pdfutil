@@ -1,0 +1,93 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+const fixture = (name: string) => fileURLToPath(new URL(`../../../tests/fixtures/${name}`, import.meta.url))
+
+async function openFixture(page: Page, name = 'sample.pdf') {
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Перетащите PDF/ }).click()
+  await (await chooser).setFiles(fixture(name))
+  await expect(page.locator('.viewer .page').first()).toBeVisible()
+}
+
+/** Возвращает истину, когда на холсте страницы есть небелые пиксели. */
+async function canvasPainted(page: Page, index: number) {
+  return page.locator(`.viewer .page[data-page="${index}"] canvas`).evaluate((c: HTMLCanvasElement) => {
+    if (!c.width) return false
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 200) return true
+    return false
+  })
+}
+
+test('opens a PDF, renders pages, shows outline and metadata', async ({ page }) => {
+  await openFixture(page)
+  await expect.poll(() => canvasPainted(page, 0)).toBe(true)
+  await expect(page.getByText('/ 3')).toBeVisible()
+  // Невидимый слой содержит текст для выделения и копирования.
+  await expect(page.locator('.viewer .page[data-page="0"] .text-layer')).toContainText('Глава 1. Введение')
+
+  await page.getByRole('tab', { name: 'Оглавление' }).click()
+  await page.getByRole('button', { name: 'Глава 3. Подписи' }).click()
+  await expect(page.getByLabel('Page number')).toHaveValue('3')
+
+  await page.getByRole('tab', { name: 'Свойства' }).click()
+  await expect(page.getByRole('complementary').getByRole('definition').first()).toHaveText('Тестовый документ')
+})
+
+test('searches text case-insensitively and highlights hits', async ({ page }) => {
+  await openFixture(page)
+  await page.keyboard.press('Control+f')
+  await page.getByPlaceholder('Поиск в документе').fill('ДОГОВОР')
+  await expect(page.getByText('2 совпадений')).toBeVisible()
+  await expect(page.locator('.hl-active')).toHaveCount(1)
+  await expect(page.getByLabel('Page number')).toHaveValue('2')
+})
+
+test('page operations with undo/redo and download', async ({ page }) => {
+  await openFixture(page)
+  await page.getByRole('tab', { name: 'Страницы' }).click()
+  await page.getByText('Выбрать все').click()
+  await expect(page.getByText('Выбрано: 3')).toBeVisible()
+
+  // Выделим и удалим только первую страницу.
+  await page.locator('[draggable=true]').first().click()
+  await page.keyboard.press('Delete')
+  await expect(page.locator('[draggable=true]')).toHaveCount(2)
+
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('[draggable=true]')).toHaveCount(3)
+  await page.keyboard.press('Control+Shift+Z')
+  await expect(page.locator('[draggable=true]')).toHaveCount(2)
+
+  // Продублируем и повернём страницу с помощью панели инструментов.
+  await page.locator('[draggable=true]').first().click()
+  await page.getByTitle(/Дублировать страницы/).click()
+  await expect(page.locator('[draggable=true]')).toHaveCount(3)
+  await page.getByTitle(/Повернуть по часовой/).click()
+
+  const download = page.waitForEvent('download')
+  await page.keyboard.press('Control+s')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('sample.pdf')
+  const buf = await (await file.createReadStream()).toArray()
+  expect(Buffer.concat(buf).subarray(0, 5).toString()).toBe('%PDF-')
+})
+
+test('drag and drop reorders pages', async ({ page }) => {
+  await openFixture(page)
+  await page.getByRole('tab', { name: 'Страницы' }).click()
+  const cards = page.locator('[draggable=true]')
+  await cards.nth(2).dragTo(cards.nth(0), { targetPosition: { x: 5, y: 50 } })
+  await page.getByRole('tab', { name: 'Просмотр' }).click()
+  await expect(page.locator('.viewer .page[data-page="0"] .text-layer')).toContainText('Глава 3')
+})
+
+test('command palette runs tools', async ({ page }) => {
+  await openFixture(page)
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Найти инструмент…').fill('обратн')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.viewer .page[data-page="0"] .text-layer')).toContainText('Глава 3')
+})

@@ -1,0 +1,125 @@
+---
+# ============================================================
+#  Сборка и публикация PDFUtil.
+#  1) локально: сборка образов web и api, push в реестр пакетов Forgejo (own-git);
+#  2) на сервере: docker compose из реестра, проверка, публикация через
+#     Nginx Proxy Manager на https://pdfutil.example/
+# ============================================================
+- name: Сборка образов и публикация в реестр own-git
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    src_root: "{{ playbook_dir }}/.."
+    registry: "{{ pdfutil_registry | default('registry.example') }}"
+    registry_user: "{{ pdfutil_registry_user | default('rodkot') }}"
+    forgejo_api: "https://{{ registry }}/api/v1"
+    # Для базовой аутентификации в API Forgejo используем данные из host_vars/pdfutil_target.yml.
+    forgejo_user: "{{ hostvars['pdfutil_target'].forgejo_admin_user }}"
+    forgejo_password: "{{ hostvars['pdfutil_target'].forgejo_admin_password }}"
+    images:
+      - { name: pdfutil-web, dockerfile: deploy/web.Dockerfile }
+      - { name: pdfutil-api, dockerfile: deploy/server.Dockerfile }
+  tasks:
+    # Тег = git describe репозитория + хеш незакоммиченных правок: «-dirty» один и
+    # тот же для любых правок, а образ должен меняться вместе с кодом.
+    - name: Определить версию исходников (git describe)
+      ansible.builtin.command:
+        cmd: git describe --always --dirty --abbrev=7
+        chdir: "{{ src_root }}"
+      register: git_desc
+      changed_when: false
+
+    - name: Посчитать хеш незакоммиченных правок
+      ansible.builtin.shell:
+        cmd: >-
+          ( git diff HEAD; git ls-files --others --exclude-standard -z | xargs -0 -r cat ) | sha1sum | cut -c1-8
+        chdir: "{{ src_root }}"
+      register: build_hash
+      changed_when: false
+
+    - name: Зафиксировать тег
+      ansible.builtin.set_fact:
+        pdfutil_tag: "{{ git_desc.stdout | trim }}-{{ build_hash.stdout | trim }}"
+
+    # Токены Forgejo нельзя прочитать повторно, поэтому на каждый прогон
+    # выпускаем заново: push (write:package) — локально, pull (read:package) —
+    # для docker login на сервере.
+    - name: Удалить прошлые токены деплоя
+      ansible.builtin.uri:
+        url: "{{ forgejo_api }}/users/{{ forgejo_user }}/tokens/{{ item }}"
+        method: DELETE
+        user: "{{ forgejo_user }}"
+        password: "{{ forgejo_password }}"
+        force_basic_auth: true
+        status_code: [204, 404, 422]
+      loop: [pdfutil-push, pdfutil-pull]
+      no_log: true
+
+    - name: Выпустить токены деплоя
+      ansible.builtin.uri:
+        url: "{{ forgejo_api }}/users/{{ forgejo_user }}/tokens"
+        method: POST
+        user: "{{ forgejo_user }}"
+        password: "{{ forgejo_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          name: "{{ item.name }}"
+          scopes: ["{{ item.scope }}"]
+        status_code: [200, 201]
+      loop:
+        - { name: pdfutil-push, scope: "write:package" }
+        - { name: pdfutil-pull, scope: "read:package" }
+      register: forgejo_tokens
+      no_log: true
+
+    - name: Зафиксировать токены
+      ansible.builtin.set_fact:
+        pdfutil_push_token: "{{ forgejo_tokens.results[0].json.sha1 }}"
+        pdfutil_pull_token: "{{ forgejo_tokens.results[1].json.sha1 }}"
+      no_log: true
+
+    - name: Войти в реестр Forgejo локально
+      community.docker.docker_login:
+        registry_url: "https://{{ registry }}"
+        username: "{{ registry_user }}"
+        password: "{{ pdfutil_push_token }}"
+      no_log: true
+
+    - name: Собрать образы
+      ansible.builtin.command:
+        cmd: >-
+          docker build -f {{ item.dockerfile }}
+          -t {{ registry }}/{{ registry_user }}/{{ item.name }}:{{ pdfutil_tag }} .
+        chdir: "{{ src_root }}"
+      loop: "{{ images }}"
+      loop_control:
+        label: "{{ item.name }}:{{ pdfutil_tag }}"
+      changed_when: true
+      register: build_res
+      retries: 2
+      delay: 10
+      until: build_res.rc == 0
+
+    - name: Отправить образы в реестр
+      ansible.builtin.command:
+        cmd: docker push {{ registry }}/{{ registry_user }}/{{ item.name }}:{{ pdfutil_tag }}
+      loop: "{{ images }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      register: push_res
+      retries: 2
+      delay: 10
+      until: push_res.rc == 0
+
+- name: Развернуть PDFUtil на целевом сервере
+  hosts: pdfutil
+  become: true
+  # Для публикации порта Compose нужен числовой адрес петлевого интерфейса целевого узла.
+  gather_facts: true
+  gather_subset: ['!all', '!min', 'network']
+  roles:
+    - pdfutil

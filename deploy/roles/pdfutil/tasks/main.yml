@@ -1,0 +1,92 @@
+---
+# ============================================================
+#  pdfutil в docker: реестр own-git → compose → проверка → NPM
+# ============================================================
+
+- name: Убедиться, что внешняя docker-сеть существует
+  community.docker.docker_network:
+    name: "{{ pdfutil_network }}"
+    state: present
+
+- name: Создать каталог сервиса
+  ansible.builtin.file:
+    path: "{{ pdfutil_base }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Войти в реестр пакетов Forgejo (own-git)
+  community.docker.docker_login:
+    registry_url: "https://{{ pdfutil_registry }}"
+    username: "{{ pdfutil_registry_user }}"
+    password: "{{ pdfutil_pull_token }}"
+  no_log: true
+
+- name: Развернуть docker-compose
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ pdfutil_base }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: pdfutil_compose
+
+- name: Вытянуть образы из реестра
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ pdfutil_base }}"
+    policy: missing
+
+- name: Поднять сервисы
+  community.docker.docker_compose_v2:
+    project_src: "{{ pdfutil_base }}"
+    state: present
+    recreate: "{{ 'always' if pdfutil_compose.changed else 'auto' }}"
+    remove_orphans: true
+
+- name: Дождаться web (статика)
+  ansible.builtin.uri:
+    url: "http://localhost:{{ pdfutil_web_port }}/"
+    status_code: 200
+  register: pdfutil_web_ready
+  retries: 20
+  delay: 3
+  until: pdfutil_web_ready.status == 200
+
+- name: Дождаться api через web (/api/health)
+  ansible.builtin.uri:
+    url: "http://localhost:{{ pdfutil_web_port }}/api/health"
+    status_code: 200
+    return_content: true
+  register: pdfutil_api_ready
+  retries: 30
+  delay: 3
+  until: pdfutil_api_ready.status == 200
+
+- name: Проверить серверный инструмент целиком (PDF → текст)
+  ansible.builtin.shell:
+    cmd: >-
+      python3 -c "import base64,sys;sys.stdout.buffer.write(base64.b64decode('JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMjAwIDEwMF0vQ29udGVudHMgNCAwIFIvUmVzb3VyY2VzPDwvRm9udDw8L0YxIDUgMCBSPj4+Pj4+ZW5kb2JqCjQgMCBvYmo8PC9MZW5ndGggNDI+PnN0cmVhbQpCVCAvRjEgMTIgVGYgMjAgNTAgVGQgKHBkZnV0aWwgb2spIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iajw8L1R5cGUvRm9udC9TdWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYT4+ZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4K'))" > /tmp/pdfutil-smoke.pdf
+      && curl -sf -F files=@/tmp/pdfutil-smoke.pdf -F 'params={"format":"txt"}'
+      http://localhost:{{ pdfutil_web_port }}/api/tools/toText
+      ; rc=$?; rm -f /tmp/pdfutil-smoke.pdf; exit $rc
+  register: pdfutil_smoke
+  changed_when: false
+  failed_when: "'pdfutil ok' not in pdfutil_smoke.stdout"
+
+- name: Убрать висячие образы после обновления
+  ansible.builtin.command:
+    cmd: docker image prune -f
+  when: pdfutil_compose.changed | bool
+  changed_when: false
+
+- name: Опубликовать через Nginx Proxy Manager
+  ansible.builtin.include_tasks: npm.yml
+  when: pdfutil_npm_enabled | bool
+
+- name: Итог
+  ansible.builtin.debug:
+    msg:
+      - "pdfutil — https://{{ pdfutil_domain }}/{{ '' if pdfutil_npm_enabled | bool else ' (NPM пропущен)' }}"
+      - "локально на сервере: http://{{ pdfutil_http_bind }}:{{ pdfutil_web_port }}/"
+      - "образы: {{ pdfutil_image_web }} , {{ pdfutil_image_api }}"

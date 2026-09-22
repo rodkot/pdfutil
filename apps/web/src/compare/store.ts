@@ -1,0 +1,101 @@
+import * as Comlink from 'comlink'
+import { create } from 'zustand'
+import { engine } from '../engine/client'
+import { useDocuments } from '../store/documents'
+import type { ChangeKind, CompareResult } from './diff'
+
+export type CompareView = 'side' | 'overlay'
+
+export const ALL_KINDS: ChangeKind[] = ['replace', 'insert', 'delete', 'format', 'visual']
+
+interface CompareState {
+  aId: string | null
+  bId: string | null
+  ignoreCase: boolean
+  formatting: boolean
+  visual: boolean
+
+  status: 'idle' | 'running' | 'done' | 'error'
+  progress: number
+  error: string | null
+  result: CompareResult | null
+  /** Версии документов на момент расчёта. При несовпадении результат устарел. */
+  versions: { a: number; b: number } | null
+
+  view: CompareView
+  kinds: ChangeKind[]
+  active: number | null
+  /** Для наложения задаём прозрачность B над A или режим разности. */
+  opacity: number
+  difference: boolean
+  /** Множитель масштаба относительно подгонки по ширине. */
+  zoom: number
+
+  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'ignoreCase' | 'formatting' | 'visual' | 'view' | 'opacity' | 'difference' | 'zoom'>>): void
+  swap(): void
+  run(): Promise<void>
+  reset(): void
+  toggleKind(kind: ChangeKind): void
+  setActive(id: number | null): void
+  step(delta: number): void
+}
+
+export const useCompare = create<CompareState>((set, get) => ({
+  aId: null,
+  bId: null,
+  ignoreCase: false,
+  formatting: true,
+  visual: true,
+  status: 'idle',
+  progress: 0,
+  error: null,
+  result: null,
+  versions: null,
+  view: 'side',
+  kinds: ALL_KINDS,
+  active: null,
+  opacity: 0.5,
+  difference: false,
+  zoom: 1,
+
+  set: (patch) => set(patch),
+  swap: () => set((s) => ({ aId: s.bId, bId: s.aId })),
+  reset: () => set({ status: 'idle', result: null, versions: null, active: null, error: null }),
+
+  run: async () => {
+    const { aId, bId, ignoreCase, formatting, visual } = get()
+    const docs = useDocuments.getState().docs
+    const a = docs.find((d) => d.id === aId)
+    const b = docs.find((d) => d.id === bId)
+    if (!a || !b || a.id === b.id) return
+    set({ status: 'running', progress: 0, error: null, active: null })
+    try {
+      const result = await engine().compare(
+        a.id,
+        b.id,
+        { ignoreCase, formatting, visual },
+        Comlink.proxy((progress: number) => set({ progress })),
+      )
+      set({ status: 'done', result, versions: { a: a.version, b: b.version }, active: result.changes[0]?.id ?? null })
+    } catch (e) {
+      set({ status: 'error', error: e instanceof Error ? e.message : String(e) })
+    }
+  },
+
+  toggleKind: (kind) =>
+    set((s) => {
+      const kinds = s.kinds.includes(kind) ? s.kinds.filter((k) => k !== kind) : [...s.kinds, kind]
+      return { kinds: kinds.length ? kinds : ALL_KINDS }
+    }),
+
+  setActive: (active) => set({ active }),
+
+  step: (delta) => {
+    const { result, kinds, active } = get()
+    const visible = result?.changes.filter((c) => kinds.includes(c.kind)) ?? []
+    if (!visible.length) return
+    const at = visible.findIndex((c) => c.id === active)
+    const next = at < 0 ? (delta > 0 ? 0 : visible.length - 1) : (at + delta + visible.length) % visible.length
+    set({ active: visible[next].id })
+  },
+}))

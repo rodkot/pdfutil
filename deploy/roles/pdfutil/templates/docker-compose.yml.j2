@@ -1,0 +1,44 @@
+# Файл создаёт Ansible. Изменяйте шаблон в deploy/roles/pdfutil.
+services:
+  web:
+    image: {{ pdfutil_image_web }}
+    container_name: {{ pdfutil_container_web }}
+    restart: unless-stopped
+    mem_limit: {{ pdfutil_mem_limit_web }}
+    environment:
+      TZ: "{{ pdfutil_tz }}"
+    ports:
+      - "{{ pdfutil_http_bind }}:{{ pdfutil_web_port }}:80"
+    depends_on:
+      - api
+    networks:
+      - {{ pdfutil_network }}
+
+  # Сервер без состояния: файл приходит в запросе, результат уходит в ответе,
+  # временные файлы — только в tmpfs и удаляются сразу после ответа.
+  api:
+    image: {{ pdfutil_image_api }}
+    container_name: {{ pdfutil_container_api }}
+    restart: unless-stopped
+    mem_limit: {{ pdfutil_mem_limit_api }}
+    read_only: true
+    environment:
+      TZ: "{{ pdfutil_tz }}"
+      PDFUTIL_SCRATCH_DIR: /scratch
+      PDFUTIL_MAX_CONCURRENT: "{{ pdfutil_max_concurrent }}"
+      PDFUTIL_QUEUE_TIMEOUT: "{{ pdfutil_queue_timeout }}"
+      PDFUTIL_MAX_UPLOAD_MB: "{{ pdfutil_max_upload_mb }}"
+      OMP_THREAD_LIMIT: "1"
+    tmpfs:
+      - /scratch:size={{ pdfutil_scratch_size }},mode=1777
+      - /tmp:size=256m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+    networks:
+      - {{ pdfutil_network }}
+
+networks:
+  {{ pdfutil_network }}:
+    external: true

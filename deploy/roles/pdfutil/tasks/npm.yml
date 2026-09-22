@@ -1,0 +1,173 @@
+---
+# ============================================================
+#  Публикация через Nginx Proxy Manager (LE-сертификат + proxy-host).
+#  Схема та же, что в own-git/roles/forgejo/tasks/npm.yml и jasperagent/deploy.
+#  A-запись домена уже должна указывать на этот сервер: Let's Encrypt
+#  проверяет владение по HTTP-01 через 80-й порт NPM.
+# ============================================================
+
+- name: Проверить, что домен указывает на этот сервер
+  ansible.builtin.command:
+    cmd: getent ahostsv4 {{ pdfutil_domain }}
+  register: pdfutil_dns
+  changed_when: false
+  failed_when: false
+
+- name: Прервать, если DNS ещё не настроен
+  ansible.builtin.assert:
+    that: ansible_host in pdfutil_dns.stdout
+    fail_msg: >-
+      {{ pdfutil_domain }} не резолвится в {{ ansible_host }}
+      (получено: {{ pdfutil_dns.stdout | default('пусто') | trim }}).
+      Заведи A-запись у регистратора
+      и повтори прогон — до этого Let's Encrypt не выдаст сертификат.
+
+- name: Войти в NPM
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/tokens"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ npm_admin_email }}"
+      secret: "{{ npm_admin_password }}"
+    status_code: 200
+  register: pdfutil_npm_login
+  no_log: true
+
+- name: Зафиксировать токен
+  ansible.builtin.set_fact:
+    pdfutil_npm_token: "{{ pdfutil_npm_login.json.token }}"
+  no_log: true
+
+- name: Получить список сертификатов
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/certificates"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    status_code: 200
+  register: pdfutil_certs
+
+- name: Выпустить LE-сертификат (HTTP-01)
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/certificates"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    body_format: json
+    body:
+      provider: letsencrypt
+      domain_names: ["{{ pdfutil_domain }}"]
+      meta:
+        dns_challenge: false
+    status_code: [200, 201]
+    timeout: 180
+  when: >-
+    pdfutil_certs.json
+    | selectattr('nice_name', 'equalto', pdfutil_domain)
+    | list | length == 0
+
+- name: Перечитать сертификаты (получить id)
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/certificates"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    status_code: 200
+  register: pdfutil_certs2
+
+- name: Получить список proxy-хостов
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/proxy-hosts"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    status_code: 200
+  register: pdfutil_hosts
+
+- name: Создать proxy-host
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/proxy-hosts"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    body_format: json
+    body:
+      domain_names: ["{{ pdfutil_domain }}"]
+      forward_scheme: "http"
+      forward_host: "{{ pdfutil_npm_forward_host }}"
+      forward_port: "{{ pdfutil_npm_forward_port }}"
+      certificate_id: >-
+        {{ (pdfutil_certs2.json
+            | selectattr('nice_name', 'equalto', pdfutil_domain)
+            | map(attribute='id') | first) }}
+      ssl_forced: true
+      http2_support: true
+      allow_websocket_upgrade: true
+      caching_enabled: false
+      block_exploits: false
+      hsts_enabled: false
+      hsts_subdomains: false
+      access_list_id: 0
+      advanced_config: "{{ pdfutil_npm_advanced_config }}"
+      locations: []
+      meta:
+        letsencrypt_agree: false
+        dns_challenge: false
+    status_code: [200, 201]
+  when: >-
+    pdfutil_hosts.json
+    | map(attribute='domain_names') | flatten
+    | select('equalto', pdfutil_domain) | list | length == 0
+
+- name: Найти существующий proxy-host
+  ansible.builtin.set_fact:
+    pdfutil_npm_host: >-
+      {{ (pdfutil_hosts.json
+          | selectattr('domain_names', 'contains', pdfutil_domain)
+          | list | first) | default({}) }}
+
+- name: Привести существующий proxy-host к нужным настройкам
+  ansible.builtin.uri:
+    url: "{{ pdfutil_npm_api }}/nginx/proxy-hosts/{{ pdfutil_npm_host.id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ pdfutil_npm_token }}"
+    body_format: json
+    body:
+      domain_names: ["{{ pdfutil_domain }}"]
+      forward_scheme: "http"
+      forward_host: "{{ pdfutil_npm_forward_host }}"
+      forward_port: "{{ pdfutil_npm_forward_port }}"
+      certificate_id: "{{ pdfutil_npm_host.certificate_id }}"
+      ssl_forced: true
+      http2_support: true
+      allow_websocket_upgrade: true
+      caching_enabled: false
+      block_exploits: false
+      hsts_enabled: false
+      hsts_subdomains: false
+      access_list_id: 0
+      advanced_config: "{{ pdfutil_npm_advanced_config }}"
+      locations: []
+      meta:
+        letsencrypt_agree: false
+        dns_challenge: false
+    status_code: 200
+  when:
+    - pdfutil_npm_host.id is defined
+    - >-
+      pdfutil_npm_host.advanced_config != pdfutil_npm_advanced_config
+      or pdfutil_npm_host.forward_host != pdfutil_npm_forward_host
+      or pdfutil_npm_host.forward_port != pdfutil_npm_forward_port
+      or not pdfutil_npm_host.ssl_forced
+
+- name: Проверить https снаружи контейнера
+  ansible.builtin.uri:
+    url: "https://{{ pdfutil_domain }}/"
+    method: GET
+    status_code: 200
+  register: pdfutil_https
+  retries: 10
+  delay: 3
+  until: pdfutil_https.status == 200

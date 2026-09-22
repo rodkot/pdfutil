@@ -1,0 +1,194 @@
+import os
+import shutil
+import subprocess
+import zipfile
+from typing import Literal
+
+import pymupdf
+from pydantic import BaseModel, Field
+
+from . import Context, Output, ToolError, tool
+
+OFFICE_TYPES = (
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.oasis.opendocument.text",
+    "application/vnd.oasis.opendocument.spreadsheet",
+    "application/vnd.oasis.opendocument.presentation",
+    "application/rtf",
+    "text/plain",
+    "text/html",
+)
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/tiff", "image/bmp", "image/gif", "image/webp")
+
+
+class ToImagesParams(BaseModel):
+    format: Literal["png", "jpg"] = "png"
+    dpi: int = Field(150, ge=36, le=600)
+
+
+@tool("toImages", "convert", ToImagesParams)
+def to_images(ctx: Context) -> list[Output]:
+    p = ctx.params
+    doc = pymupdf.open(ctx.inputs[0])
+    archive = ctx.out(f"{ctx.stem()}-{p.format}.zip")
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:  # Изображения уже сжаты.
+        for i, page in enumerate(doc):
+            pix = page.get_pixmap(dpi=p.dpi, alpha=False)
+            data = pix.tobytes("jpg", jpg_quality=90) if p.format == "jpg" else pix.tobytes("png")
+            z.writestr(f"{ctx.stem()}-{i + 1:0{len(str(doc.page_count))}d}.{p.format}", data)
+            ctx.progress((i + 1) / doc.page_count, "render")
+    return [Output(archive, archive.name, "application/zip")]
+
+
+class ToTextParams(BaseModel):
+    format: Literal["txt", "html", "md"] = "txt"
+
+
+@tool("toText", "convert", ToTextParams)
+def to_text(ctx: Context) -> list[Output]:
+    fmt = ctx.params.format
+    doc = pymupdf.open(ctx.inputs[0])
+    out = ctx.out(f"{ctx.stem()}.{fmt}")
+    if fmt == "txt":
+        out.write_text("\f".join(page.get_text("text", sort=True) for page in doc), encoding="utf-8")
+        media = "text/plain"
+    elif fmt == "html":
+        body = "\n".join(page.get_text("xhtml") for page in doc)
+        out.write_text(
+            f'<!doctype html><meta charset="utf-8"><title>{ctx.stem()}</title>{body}', encoding="utf-8"
+        )
+        media = "text/html"
+    else:
+        out.write_text(_markdown(doc), encoding="utf-8")
+        media = "text/markdown"
+    return [Output(out, out.name, media)]
+
+
+def _markdown(doc: pymupdf.Document) -> str:
+    """При выводе Markdown определяем заголовки по заметно более крупному шрифту."""
+    sizes: dict[float, int] = {}
+    blocks = []
+    for page in doc:
+        for b in page.get_text("dict", sort=True)["blocks"]:
+            for line in b.get("lines", []):
+                text = "".join(s["text"] for s in line["spans"]).strip()
+                if not text:
+                    continue
+                size = round(max(s["size"] for s in line["spans"]), 1)
+                bold = all(s["flags"] & 16 for s in line["spans"])
+                sizes[size] = sizes.get(size, 0) + len(text)
+                blocks.append((size, bold, text))
+    body = max(sizes, key=sizes.get) if sizes else 0
+    lines = []
+    for size, bold, text in blocks:
+        if size >= body * 1.6:
+            lines.append(f"\n# {text}\n")
+        elif size >= body * 1.25:
+            lines.append(f"\n## {text}\n")
+        elif size > body * 1.05 or (bold and len(text) < 80):
+            lines.append(f"\n### {text}\n")
+        else:
+            lines.append(text)
+    return "\n".join(lines).strip() + "\n"
+
+
+@tool("toWord", "convert")
+def to_word(ctx: Context) -> list[Output]:
+    from pdf2docx import Converter  # Тяжёлый модуль загружаем по требованию.
+
+    out = ctx.out(f"{ctx.stem()}.docx")
+    cv = Converter(str(ctx.inputs[0]))
+    try:
+        cv.convert(str(out), multi_processing=False)
+    finally:
+        cv.close()
+    return [Output(out, out.name, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+
+
+@tool("fromOffice", "convert", accepts=OFFICE_TYPES, max_files=20)
+def from_office(ctx: Context) -> list[Output]:
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise ToolError("LibreOffice is not installed on this server")
+    outputs = []
+    # Каждой операции нужен отдельный профиль. Параллельные процессы soffice с общим профилем могут
+    # заблокировать друг друга.
+    profile = ctx.out_dir / "lo-profile"
+    for i, src in enumerate(ctx.inputs):
+        # Восстанавливаем исходное расширение для выбора фильтра импорта LibreOffice.
+        named = ctx.out_dir / f"in-{i}{os.path.splitext(ctx.names[i])[1] or '.txt'}"
+        shutil.copy(src, named)
+        res = subprocess.run(
+            [
+                soffice,
+                f"-env:UserInstallation=file://{profile}",
+                "--headless",
+                "--convert-to",
+                "pdf",
+                "--outdir",
+                str(ctx.out_dir),
+                str(named),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        produced = named.with_suffix(".pdf")
+        if res.returncode != 0 or not produced.exists():
+            raise ToolError(f"Could not convert {ctx.names[i]}: {res.stderr.strip() or res.stdout.strip()}")
+        final = ctx.out(f"{ctx.stem(i)}.pdf")
+        produced.rename(final)
+        outputs.append(Output(final, final.name))
+        ctx.progress((i + 1) / len(ctx.inputs), "convert")
+    return outputs
+
+
+class FromImagesParams(BaseModel):
+    page_size: Literal["fit", "a4", "letter"] = Field("fit", description="fit: page matches the image size")
+    margin: int = Field(0, ge=0, le=144, description="Margin in points (for fixed page sizes)")
+
+
+@tool("fromImages", "convert", FromImagesParams, accepts=IMAGE_TYPES, max_files=500)
+def from_images(ctx: Context) -> list[Output]:
+    p = ctx.params
+    out_doc = pymupdf.open()
+    for i, src in enumerate(ctx.inputs):
+        img = pymupdf.open(src)
+        rect = img[0].rect
+        if p.page_size == "fit":
+            page = out_doc.new_page(width=rect.width, height=rect.height)
+            target = page.rect
+        else:
+            w, h = pymupdf.paper_size(p.page_size)
+            if rect.width > rect.height:
+                w, h = h, w  # Для горизонтальных изображений создаём альбомные страницы.
+            page = out_doc.new_page(width=w, height=h)
+            target = page.rect + (p.margin, p.margin, -p.margin, -p.margin)
+        page.insert_image(target, filename=str(src), keep_proportion=True)
+        img.close()
+        ctx.progress((i + 1) / len(ctx.inputs), "images")
+    out = ctx.out(f"{ctx.stem()}.pdf")
+    out_doc.save(out, garbage=3, deflate=True)
+    return [Output(out, out.name)]
+
+
+class PdfaParams(BaseModel):
+    level: Literal["1", "2", "3"] = Field("2", description="PDF/A part (conformance level b)")
+
+
+@tool("pdfa", "convert", PdfaParams)
+def pdfa(ctx: Context) -> list[Output]:
+    import ocrmypdf
+
+    out = ctx.out(f"{ctx.stem()}-pdfa.pdf")
+    # Для преобразования в PDF/A ocrmypdf запускает Ghostscript. Параметр skip_text пропускает
+    # распознавание.
+    ocrmypdf.ocr(
+        ctx.inputs[0], out, skip_text=True, output_type=f"pdfa-{ctx.params.level}", progress_bar=False
+    )
+    return [Output(out, out.name)]

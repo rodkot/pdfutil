@@ -1,0 +1,151 @@
+import type { LucideIcon } from 'lucide-react'
+import {
+  ArrowDownUp, Combine, Copy, Download, FileDiff, FileInput, FileLock2, FileOutput, FileSearch, FileText,
+  FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
+  ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
+  ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch,
+} from 'lucide-react'
+import { engine } from '../engine/client'
+import { useDocuments, type Mode } from '../store/documents'
+import { useServerTool } from '../server/store'
+import { pickFiles } from '../ui/files'
+
+export type Category =
+  | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'
+
+export interface ToolDefinition {
+  id: string
+  category: Category
+  icon: LucideIcon
+  /** Место обработки. Серверные инструменты требуют работающего API и помечены значком. */
+  runsOn: 'client' | 'server' | 'both'
+  /** Сочетание клавиш для подсказки и обработчика клавиатуры, например Mod+Z. */
+  shortcut?: string
+  needsDoc?: boolean
+  /** Показывать на главном экране. */
+  featured?: boolean
+  /** В каталоге ещё не реализованные возможности помечены «Скоро». */
+  soon?: boolean
+  run?: () => void | Promise<void>
+}
+
+const store = () => useDocuments.getState()
+
+/** Операция применяется к выделению или к текущей странице при его отсутствии. */
+function targetPages(): number[] {
+  const { selection, currentPage } = store()
+  return selection.length ? [...selection].sort((a, b) => a - b) : [currentPage]
+}
+
+function pageCount(): number {
+  const s = store()
+  return s.docs.find((d) => d.id === s.activeId)?.info.pages.length ?? 0
+}
+
+const switchMode = (mode: Mode) => () => store().setMode(mode)
+const server = (id: string) => () => useServerTool.getState().open(id)
+
+export const tools: ToolDefinition[] = [
+  // Файл
+  { id: 'open', category: 'file', icon: FileInput, runsOn: 'client', shortcut: 'Mod+O',
+    run: async () => store().openFiles(await pickFiles({ accept: 'application/pdf', multiple: true })) },
+  { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
+    run: () => store().download() },
+  { id: 'undo', category: 'file', icon: Undo2, runsOn: 'client', shortcut: 'Mod+Z', needsDoc: true, run: () => store().undo() },
+  { id: 'redo', category: 'file', icon: Redo2, runsOn: 'client', shortcut: 'Mod+Shift+Z', needsDoc: true, run: () => store().redo() },
+
+  // Вид
+  { id: 'zoomIn', category: 'view', icon: ZoomIn, runsOn: 'client', shortcut: 'Mod+=', needsDoc: true,
+    run: () => store().setZoom(store().zoom * 1.25) },
+  { id: 'zoomOut', category: 'view', icon: ZoomOut, runsOn: 'client', shortcut: 'Mod+-', needsDoc: true,
+    run: () => store().setZoom(store().zoom / 1.25) },
+  { id: 'search', category: 'view', icon: FileSearch, runsOn: 'client', shortcut: 'Mod+F', needsDoc: true,
+    run: () => window.dispatchEvent(new CustomEvent('pdfutil:focus-search')) },
+
+  // Страницы
+  { id: 'merge', category: 'pages', icon: Combine, runsOn: 'client', featured: true,
+    run: async () => {
+      const files = await pickFiles({ accept: 'application/pdf', multiple: true })
+      if (!files.length) return
+      if (!store().activeId) {
+        await store().openFiles([files[0]])
+        files.shift()
+      }
+      for (const f of files) await store().apply({ type: 'insertFrom', at: pageCount(), data: new Uint8Array(await f.arrayBuffer()) })
+      store().setMode('pages')
+    } },
+  { id: 'split', category: 'pages', icon: Scissors, runsOn: 'client', featured: true, needsDoc: true,
+    run: switchMode('pages') },
+  { id: 'rotateCw', category: 'pages', icon: RotateCw, runsOn: 'client', shortcut: 'R', needsDoc: true, featured: true,
+    run: () => store().apply({ type: 'rotate', pages: targetPages(), delta: 90 }) },
+  { id: 'rotateCcw', category: 'pages', icon: RotateCcw, runsOn: 'client', shortcut: 'Shift+R', needsDoc: true,
+    run: () => store().apply({ type: 'rotate', pages: targetPages(), delta: 270 }) },
+  { id: 'delete', category: 'pages', icon: Trash2, runsOn: 'client', shortcut: 'Delete', needsDoc: true, featured: true,
+    run: () => {
+      const pages = targetPages()
+      if (pages.length >= pageCount()) return // В PDF должна остаться хотя бы одна страница.
+      return store().apply({ type: 'delete', pages }).then(() => store().setSelection([]))
+    } },
+  { id: 'extract', category: 'pages', icon: FileOutput, runsOn: 'client', needsDoc: true, featured: true,
+    run: async () => {
+      const s = store()
+      const doc = s.docs.find((d) => d.id === s.activeId)
+      if (!doc) return
+      const bytes = await engine().save(doc.id)
+      const base = doc.name.replace(/\.pdf$/i, '')
+      await s.openBytes(`${base}-extract.pdf`, bytes, [{ type: 'rearrange', order: targetPages() }])
+    } },
+  { id: 'duplicate', category: 'pages', icon: Copy, runsOn: 'client', shortcut: 'Mod+D', needsDoc: true,
+    run: () => {
+      const pages = targetPages()
+      const order: number[] = []
+      for (let i = 0; i < pageCount(); i++) order.push(...(pages.includes(i) ? [i, i] : [i]))
+      return store().apply({ type: 'rearrange', order })
+    } },
+  { id: 'insertBlank', category: 'pages', icon: FilePlus2, runsOn: 'client', needsDoc: true,
+    run: () => {
+      const s = store()
+      const info = s.docs.find((d) => d.id === s.activeId)!.info
+      const ref = info.pages[s.currentPage]
+      return s.apply({ type: 'insertBlank', at: s.currentPage + 1, width: ref.width, height: ref.height })
+    } },
+  { id: 'reverse', category: 'pages', icon: ArrowDownUp, runsOn: 'client', needsDoc: true,
+    run: () => store().apply({ type: 'rearrange', order: Array.from({ length: pageCount() }, (_, i) => pageCount() - 1 - i) }) },
+
+  // Режимы, запланированные на следующие этапы
+  { id: 'annotate', category: 'annotate', icon: Highlighter, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('annotate') },
+  { id: 'editText', category: 'edit', icon: PenLine, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('edit') },
+  { id: 'fillForm', category: 'forms', icon: ClipboardList, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('forms') },
+  { id: 'compare', category: 'compare', icon: FileDiff, runsOn: 'client', featured: true, shortcut: 'Mod+Shift+C',
+    run: async () => {
+      // Если открыто меньше двух документов, сразу запрашиваем недостающие файлы.
+      const missing = 2 - store().docs.length
+      if (missing > 0) {
+        const files = await pickFiles({ accept: 'application/pdf', multiple: true })
+        if (files.length) await store().openFiles(files.slice(0, Math.max(missing, 1)))
+      }
+      store().setMode('compare')
+    } },
+  { id: 'inspect', category: 'inspect', icon: ScanSearch, runsOn: 'client', featured: true, needsDoc: true, shortcut: 'Mod+I', run: switchMode('inspect') },
+
+  // Диалог серверного инструмента отправляет текущий документ или выбранные файлы на обработку.
+  { id: 'ocr', category: 'ocr', icon: ScanText, runsOn: 'server', featured: true, run: server('ocr') },
+  { id: 'compress', category: 'optimize', icon: Minimize2, runsOn: 'server', featured: true, run: server('compress') },
+  { id: 'repair', category: 'optimize', icon: Wrench, runsOn: 'server', run: server('repair') },
+  { id: 'linearize', category: 'optimize', icon: Gauge, runsOn: 'server', run: server('linearize') },
+  { id: 'toWord', category: 'convert', icon: FileText, runsOn: 'server', featured: true, run: server('toWord') },
+  { id: 'toImages', category: 'convert', icon: ImageDown, runsOn: 'server', featured: true, run: server('toImages') },
+  { id: 'toText', category: 'convert', icon: FileCode2, runsOn: 'server', run: server('toText') },
+  { id: 'fromOffice', category: 'convert', icon: FileType, runsOn: 'server', featured: true, run: server('fromOffice') },
+  { id: 'fromImages', category: 'convert', icon: Images, runsOn: 'server', featured: true, run: server('fromImages') },
+  { id: 'pdfa', category: 'convert', icon: FileBadge, runsOn: 'server', run: server('pdfa') },
+  { id: 'protect', category: 'security', icon: FileLock2, runsOn: 'server', featured: true, run: server('protect') },
+  { id: 'unlock', category: 'security', icon: KeyRound, runsOn: 'server', run: server('unlock') },
+  { id: 'sanitize', category: 'security', icon: Eraser, runsOn: 'server', run: server('sanitize') },
+  { id: 'redact', category: 'security', icon: SquareDashedMousePointer, runsOn: 'client', featured: true, soon: true },
+  { id: 'sign', category: 'security', icon: Signature, runsOn: 'both', featured: true, soon: true },
+  { id: 'watermark', category: 'security', icon: Stamp, runsOn: 'client', featured: true, soon: true },
+  { id: 'pageNumbers', category: 'security', icon: Hash, runsOn: 'client', soon: true },
+]
+
+export const toolById = (id: string) => tools.find((t) => t.id === id)

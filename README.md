@@ -1,0 +1,109 @@
+# PDFUtil
+
+Open-source (AGPL-3.0) online service for viewing, editing and comparing PDFs.
+
+The same engine, [MuPDF](https://mupdf.com), runs in the browser (`mupdf.js`, WebAssembly) and on the
+server (PyMuPDF), so a page looks identical on both sides and edits can be replayed on either.
+**Documents are stored only in the user's browser tab.** They survive a reload of the tab (IndexedDB,
+scoped to the tab via sessionStorage) and are deleted once the tab is closed. Everything a browser can
+do runs locally. Heavy work (OCR, Office conversion, PDF/A, compression) is sent to a **stateless**
+server: the file travels with the request, is processed in a per-request scratch directory (tmpfs in
+Docker), the result comes back in the response, and the directory is deleted. There is no file storage,
+no job store and no queue on the server.
+
+## Status
+
+| Area | State |
+|---|---|
+| Viewer: virtualized scroll, zoom (Ctrl+wheel, fit width/page), thumbnails, outline, properties, selectable text layer | ✅ |
+| Search: case-insensitive/regex, highlights, results with context | ✅ |
+| Pages: rotate, delete, reorder (drag & drop), duplicate, extract to new document, insert blank, reverse, merge | ✅ |
+| Undo/redo (operation log), multi-document tabs, download, password-protected files | ✅ |
+| Tab session: open documents and their history survive a reload; closed tabs are purged | ✅ |
+| Command palette (Ctrl+K), keyboard shortcuts, RU/EN, light/dark theme | ✅ |
+| Server tools: OCR, compress, repair, linearize, sanitize, protect/unlock, PDF→Word/images/text/Markdown, Office→PDF, images→PDF, PDF/A | ✅ |
+| Annotations: highlight/underline/strike-out/squiggly over selected text, notes, text boxes (edited in place), rectangles, ellipses, lines, arrows, pen, stamps; colour/fill/width/font size/opacity; select, move, resize, delete; comments panel with authors, dates, marked text and threaded replies | ✅ |
+| Forms: fill text/multiline/checkbox/radio/combo/list fields in place (read-only, required, max length respected), export/import values as JSON (one undo step), reset, flatten, create text/checkbox/drop-down fields | ✅ |
+| Compare (in the browser): word diff across the whole document (reflow-safe), page alignment (inserted/removed pages), formatting changes (font/size/colour), graphics changes (pixel diff of non-text areas); side-by-side and overlay/difference views, change list with filters and N/Shift+N navigation, HTML report | ✅ |
+| Structure inspector: fonts (type, embedding, subset, encoding, ToUnicode, warnings, download program), form fields (type, value, DA font/size/colour, flags, MaxLen, options, scripts, widgets → show on page), images, document properties (version, permissions, PDF/A, tags, layers, attachments, JavaScript, pages), raw object browser with stream preview/download | ✅ |
+| Editing existing text: click a paragraph and type in place (same font, size, colour, line spacing, alignment); the embedded font is reused when it has every glyph, otherwise a similar standard font is used with a warning; add new text; change font/size/colour/alignment; find & replace across the document (one undo step); edited fonts are subset on download | ✅ |
+| Digital signatures (PAdES), redaction | planned (stage 6) |
+
+## Layout
+
+```
+apps/web/          React + TypeScript + Vite
+  src/engine/      mupdf.js in a Web Worker (Comlink); ops.ts = edit operations (the history log)
+  src/viewer/      viewer, sidebar, page grid
+  src/tools/       tool registry — drives the home grid, command palette, shortcuts
+  src/server/      API client and the server-tool dialog (form generated from JSON Schema)
+  src/store/       documents store; session.ts = tab-scoped persistence in IndexedDB
+  src/compare/     diff.ts (patience+Myers word diff, page alignment), visual.ts (pixel diff), run.ts, UI
+  src/inspect/     inspect.ts (fonts, fields, images, doc info, object browser), UI
+  src/engine/annots.ts  annotations and form fields over mupdf.js (ops: addAnnot, updateAnnot, setField…)
+  src/engine/textedit.ts  text editing: paragraphs, font planning, layout, redact + re-set (op: editText)
+  src/edit/        in-place text editor, edit toolbar, find & replace
+  src/annotate/    annotation tools layer, toolbar, comments panel
+  src/forms/       live form inputs over the page, form toolbar, field creation
+services/pdfutil/  FastAPI, stateless: POST /api/tools/{id} with files → result in the response
+  tools/           server tools; each declares a pydantic params model published at GET /api/tools
+tests/fixtures/    generated PDF corpus (make_fixtures.py)
+deploy/            Dockerfiles, nginx config
+```
+
+## Development
+
+Requirements: Node 24 + pnpm, Python 3.12, and for server tools Tesseract (`tesseract-ocr-rus`),
+Ghostscript, qpdf and LibreOffice (Writer/Calc/Impress).
+
+```bash
+pnpm install
+python3 -m venv services/.venv && services/.venv/bin/pip install -e 'services[dev]'
+
+# API
+services/.venv/bin/uvicorn pdfutil.api:app --app-dir services --reload
+# Web app on http://localhost:5173 (proxies /api to :8000)
+pnpm dev
+```
+
+Tests:
+
+```bash
+pnpm --filter web test          # unit (vitest, real mupdf in Node)
+pnpm --filter web e2e           # Playwright; starts Vite and the API itself
+services/.venv/bin/pytest services
+services/.venv/bin/python tests/fixtures/make_fixtures.py   # regenerate fixtures
+```
+
+## Running the full stack
+
+```bash
+docker compose up --build       # http://localhost:8080 (PDFUTIL_PORT=… to change)
+```
+
+`web` (nginx + static build) → `api` (FastAPI). The API container has a read-only filesystem; uploads
+exist only in a tmpfs scratch directory for the duration of one request. nginx streams uploads through
+and never spools responses to disk. Scale by running more `api` replicas behind the proxy.
+
+API: `GET /api/tools` (catalogue with JSON Schema params), `POST /api/tools/{id}` (multipart `files` +
+JSON `params`). One result is returned as the response body; several are zipped and marked with
+`X-PDFUtil-Bundle: 1`. Tool errors come back as `422 {"detail": "..."}`.
+
+Server settings (environment, prefix `PDFUTIL_`): `SCRATCH_DIR`, `MAX_UPLOAD_MB`, `MAX_FILES_PER_REQUEST`,
+`MAX_CONCURRENT` (tools running at once per process), `QUEUE_TIMEOUT` (seconds to wait for a slot → 503).
+
+## Adding a tool
+
+- **Browser tool:** add an entry to `apps/web/src/tools/registry.ts`. If it changes the document, add an
+  `Op` to `src/engine/ops.ts` so it gets undo/redo for free.
+- **Server tool:** add a function with `@tool(...)` in `services/pdfutil/tools/`, plus a registry entry
+  with `run: server('<id>')` in the web app. The settings form is generated from the params model; labels
+  come from `param.*` keys in `src/i18n`.
+
+## Notes
+
+- Server tools report upload/download progress; processing itself shows an indeterminate bar (no job
+  state is kept on the server, so there is nothing to poll).
+- A password-protected document asks for its password again after a reload: passwords are never stored.
+- The MuPDF WebAssembly module is about 10 MB (4.8 MB gzipped). It is loaded once and cached.
+- AGPL-3.0: if you run a modified version as a network service, you must offer its source to users.

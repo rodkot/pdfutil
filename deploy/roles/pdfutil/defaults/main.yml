@@ -1,0 +1,53 @@
+---
+# ============================================================
+#  pdfutil — web (nginx + статика) и api (FastAPI без состояния)
+# ============================================================
+
+# Каталог развёртывания
+pdfutil_base: /root/pdfutil
+pdfutil_network: common-network
+
+# Образы собираются локально (play «Сборка») и лежат в реестре пакетов
+# Forgejo на этом же сервере (own-git). Теги приходят из play «Сборка».
+pdfutil_registry: "registry.example"
+pdfutil_registry_user: "rodkot"
+pdfutil_image_prefix: "{{ pdfutil_registry }}/{{ pdfutil_registry_user }}/pdfutil"
+pdfutil_image_web: "{{ pdfutil_image_prefix }}-web:{{ hostvars['localhost'].pdfutil_tag }}"
+pdfutil_image_api: "{{ pdfutil_image_prefix }}-api:{{ hostvars['localhost'].pdfutil_tag }}"
+pdfutil_pull_token: "{{ hostvars['localhost'].pdfutil_pull_token }}"
+
+pdfutil_container_web: pdfutil-web
+pdfutil_container_api: pdfutil-api
+
+# Наружу только через NPM; на хосте — петля для диагностики.
+pdfutil_http_bind: "{{ ansible_facts.lo.ipv4.address }}"
+pdfutil_web_port: 8791
+
+pdfutil_domain: "pdfutil.example"
+pdfutil_tz: "Asia/Novosibirsk"
+
+# --- Ограничения ресурсов контейнеров.
+# Серверные инструменты (OCR, LibreOffice) тяжёлые, поэтому по одному за раз,
+# остальные запросы ждут в очереди до pdfutil_queue_timeout секунд.
+pdfutil_max_concurrent: 1
+pdfutil_queue_timeout: 300
+pdfutil_max_upload_mb: 100
+pdfutil_mem_limit_api: "1200m"
+pdfutil_mem_limit_web: "64m"
+# Загруженные файлы живут только в tmpfs и только на время запроса
+# (сервер ничего не хранит). Лимит tmpfs учитывается в памяти контейнера.
+pdfutil_scratch_size: "400m"
+
+# --- Публикация через Nginx Proxy Manager (тот же хост, docker).
+pdfutil_npm_enabled: true
+pdfutil_npm_api: "http://localhost:81/api"
+pdfutil_npm_forward_host: "{{ pdfutil_container_web }}"
+pdfutil_npm_forward_port: 80
+# Загрузки идут потоком до api и не пишутся на диск прокси (документы не хранятся).
+pdfutil_npm_advanced_config: |-
+  client_max_body_size {{ pdfutil_max_upload_mb + 10 }}m;
+  proxy_request_buffering off;
+  proxy_max_temp_file_size 0;
+  proxy_read_timeout 600s;
+  proxy_send_timeout 600s;
+# npm_admin_email / npm_admin_password — в host_vars

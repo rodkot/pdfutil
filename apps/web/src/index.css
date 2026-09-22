@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --canvas: #e9eaee;
+  --text: #1b1c20;
+  --muted: #6b6f7a;
+  --border: #e2e3e8;
+  --hover: #f0f1f4;
+  --accent: #e5484d;
+  --hl: rgb(255 214 0 / 0.4);
+  --hl-active: rgb(255 120 0 / 0.55);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131417; --panel: #1b1c20; --canvas: #0f1012; --text: #ececef; --muted: #9a9ea8;
+    --border: #2b2d33; --hover: #25272c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131417; --panel: #1b1c20; --canvas: #0f1012; --text: #ececef; --muted: #9a9ea8;
+  --border: #2b2d33; --hover: #25272c; color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text)] hover:bg-[var(--hover)] disabled:opacity-35 disabled:hover:bg-transparent;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-[var(--hover)] disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:brightness-110;
+  }
+  .input {
+    @apply rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 outline-none focus:border-[var(--accent)];
+  }
+  .sep { @apply mx-1 h-5 w-px bg-[var(--border)]; }
+}
+
+/* Невидимый слой поверх растра для выделения текста. */
+.text-layer span {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  font-family: sans-serif;
+  cursor: text;
+}
+.text-layer span::selection { background: rgb(0 100 255 / 0.3); }
+
+.hl { background: var(--hl); border-radius: 2px; mix-blend-mode: multiply; }
+.hl-active { background: var(--hl-active); outline: 2px solid rgb(255 120 0); }
+
+/* Даже в тёмной теме сохраняем белую бумагу, слегка приглушая её для удобства чтения. */
+[data-theme="dark"] .page canvas { filter: brightness(0.92); }
+
+/* Цвет типа изменения совпадает на страницах, в списке и на метках. */
+:root {
+  --k-insert: 48 164 108; --k-delete: 229 72 77; --k-replace: 230 160 0; --k-format: 59 110 230; --k-visual: 142 78 198;
+}
+.mark { position: absolute; border-radius: 2px; cursor: pointer; }
+.mark-insert { background: rgb(var(--k-insert) / 0.28); }
+.mark-delete { background: rgb(var(--k-delete) / 0.28); }
+.mark-replace { background: rgb(var(--k-replace) / 0.3); }
+.mark-format { outline: 2px solid rgb(var(--k-format) / 0.8); outline-offset: -1px; }
+.mark-visual { outline: 2px dashed rgb(var(--k-visual)); outline-offset: 2px; background: rgb(var(--k-visual) / 0.08); }
+.mark-active { box-shadow: 0 0 0 3px rgb(var(--k-replace)), 0 0 12px 2px rgb(var(--k-replace) / 0.6); animation: mark-pulse 1.2s ease-out 1; }
+@keyframes mark-pulse { from { box-shadow: 0 0 0 10px rgb(var(--k-replace) / 0.1); } }
+@media (prefers-reduced-motion: reduce) { .mark-active { animation: none; } }
+.chip { border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 500; }
+.chip-insert { background: rgb(var(--k-insert) / 0.18); } .chip-delete { background: rgb(var(--k-delete) / 0.18); }
+.chip-replace { background: rgb(var(--k-replace) / 0.22); } .chip-format { background: rgb(var(--k-format) / 0.18); }
+.chip-visual { background: rgb(var(--k-visual) / 0.18); }
+.border-kind-insert { border-left-color: rgb(var(--k-insert)); } .border-kind-delete { border-left-color: rgb(var(--k-delete)); }
+.border-kind-replace { border-left-color: rgb(var(--k-replace)); } .border-kind-format { border-left-color: rgb(var(--k-format)); }
+.border-kind-visual { border-left-color: rgb(var(--k-visual)); }
+.diff-ins { background: rgb(var(--k-insert) / 0.2); text-decoration: none; border-radius: 2px; }
+.diff-del { background: rgb(var(--k-delete) / 0.2); border-radius: 2px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+[data-theme="dark"] .compare canvas { filter: brightness(0.92); }
+
+.code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow: auto; }
+
+/* Выделение аннотаций инструментом выбора. */
+.annot-hit { position: absolute; cursor: move; border-radius: 2px; }
+.annot-hit:hover { outline: 1px solid rgb(59 110 230 / 0.6); }
+.annot-selected, .annot-selected:hover { outline: 2px dashed rgb(59 110 230); outline-offset: 2px; }
+.annot-handle { position: absolute; width: 9px; height: 9px; background: #fff; border: 1.5px solid rgb(59 110 230); border-radius: 2px; }
+.annot-handle.h0 { left: -7px; top: -7px; cursor: nwse-resize; } .annot-handle.h1 { right: -7px; top: -7px; cursor: nesw-resize; }
+.annot-handle.h2 { right: -7px; bottom: -7px; cursor: nwse-resize; } .annot-handle.h3 { left: -7px; bottom: -7px; cursor: nesw-resize; }
+
+/* Интерактивные поля формы поверх страницы. */
+.field-input, .field-static { position: absolute; pointer-events: auto; box-sizing: border-box; margin: 0; background: transparent; color: #000;
+  border: 1px solid transparent; border-radius: 1px; padding: 0 2px; font-family: Helvetica, Arial, sans-serif; line-height: 1.1; outline: none; }
+textarea.field-input { resize: none; padding: 1px 2px; }
+select.field-input { padding: 0; }
+.form-highlight .field-input:not(:disabled), .form-highlight .field-static { background: rgb(204 215 255 / 0.55); }
+.form-highlight .field-required { border-color: rgb(229 72 77 / 0.8); }
+.field-input:focus { background: rgb(255 255 255 / 0.95); border-color: rgb(59 110 230); box-shadow: 0 0 0 2px rgb(59 110 230 / 0.25); }
+.field-input:disabled { cursor: not-allowed; }
+input[type="checkbox"].field-input, input[type="radio"].field-input { accent-color: rgb(59 110 230); cursor: pointer; }
+
+/* При наведении подсвечиваем абзац. Редактор перекрывает исходный текст. */
+.edit-block { position: absolute; pointer-events: auto; cursor: text; border-radius: 2px; margin: -2px; padding: 2px; box-sizing: content-box; }
+.edit-block:hover { outline: 1px dashed rgb(59 110 230); background: rgb(59 110 230 / 0.06); }
+.text-editor { box-sizing: content-box; margin: 0; padding: 0 1px; border: none; outline: 2px solid rgb(59 110 230); outline-offset: 2px;
+  background: #fff; resize: none; overflow: hidden; white-space: pre-wrap; border-radius: 1px; }
+.text-editor[wrap="off"] { white-space: pre; }
+
+[cmdk-group-heading] { padding: 8px 12px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }

@@ -1,0 +1,20 @@
+# Запустите docker compose up --build и откройте http://localhost:8080. Документы хранятся во вкладке
+# браузера. Сервер держит загруженные файлы в tmpfs на время запроса и удаляет после ответа.
+services:
+  web:
+    build: { context: ., dockerfile: deploy/web.Dockerfile }
+    ports: ["${PDFUTIL_PORT:-8080}:80"]
+    depends_on: [api]
+
+  api:
+    build: { context: ., dockerfile: deploy/server.Dockerfile }
+    environment:
+      PDFUTIL_SCRATCH_DIR: /scratch
+      PDFUTIL_MAX_CONCURRENT: "2"
+    read_only: true
+    tmpfs:
+      - /scratch:size=2g,mode=1777
+      - /tmp:size=512m,mode=1777 # Временные файлы LibreOffice и Tesseract
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
