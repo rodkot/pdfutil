@@ -161,7 +161,7 @@
           {%- set out = [] -%}
           {%- for name in packages -%}
             {%- set versions = all | selectattr('name', 'equalto', name) | sort(attribute='created_at', reverse=true) | list -%}
-            {%- for v in versions[keep:] if v.version != pdfutil_tag -%}
+            {%- for v in versions[keep | int:] if v.version != pdfutil_tag -%}
               {%- set _ = out.append({'name': name, 'version': v.version}) -%}
             {%- endfor -%}
           {%- endfor -%}
