@@ -1,6 +1,6 @@
 import type * as mupdf from 'mupdf'
 import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setField, stripMetadata, updateAnnot, type AnnotPatch, type AnnotSpec, type ImageRedaction, type NewField } from './annots'
-import { applyStamp, attachFile, detachFile, impose, insertImage, resizePages, setLayers, type AttachSpec, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
+import { applyStamp, attachFile, deleteImage, detachFile, impose, insertImage, replaceImage, resizePages, setLayers, type AttachSpec, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
 import { applyTextEdit, type TextEdit } from './textedit'
 import { sanitize, type SanitizeSpec } from './convert'
 import { importXfdf } from './xfdf'
@@ -49,6 +49,8 @@ export type Op =
   | { type: 'sanitize'; spec: SanitizeSpec }
   /** Аннотации и значения полей из файла XFDF. */
   | { type: 'importXfdf'; xml: string }
+  | { type: 'replaceImage'; ref: number; data: Uint8Array }
+  | { type: 'deleteImage'; page: number; bbox: Box }
   /** Несколько операций за один шаг истории, например импорт данных формы. */
   | { type: 'batch'; label: string; ops: Op[] }
 
@@ -161,6 +163,12 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'importXfdf':
       importXfdf(doc, op.xml)
       break
+    case 'replaceImage':
+      replaceImage(ctx.lib, doc, op.ref, op.data)
+      break
+    case 'deleteImage':
+      deleteImage(doc, op.page, op.bbox)
+      break
     case 'batch':
       for (const o of op.ops) applyOp(doc, o, ctx)
       break
@@ -222,6 +230,10 @@ export function describeOp(op: Op): string {
       return 'Sanitize'
     case 'importXfdf':
       return 'Import XFDF'
+    case 'replaceImage':
+      return 'Replace image'
+    case 'deleteImage':
+      return 'Delete image'
     case 'batch':
       return op.label
   }

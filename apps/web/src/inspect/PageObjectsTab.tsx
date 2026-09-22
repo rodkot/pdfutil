@@ -1,10 +1,12 @@
-import { Copy, ExternalLink, MousePointerClick } from 'lucide-react'
+import { Copy, ExternalLink, ImageUp, MousePointerClick, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 import { engine } from '../engine/client'
 import type { Box, PageInfo } from '../engine/types'
-import type { OpenDoc } from '../store/documents'
+import { useDocuments, type OpenDoc } from '../store/documents'
+import { pickFiles } from '../ui/files'
+import { imageBytes } from '../ui/images'
 import { Viewer } from '../viewer/Viewer'
 import { gotoPage } from '../viewer/navigation'
 import { hitTest, type PageObject, type PageObjectKind } from './pageObjects'
@@ -238,6 +240,19 @@ function ObjectDetails({ doc, picked, pinned, onObject }: { doc: OpenDoc; picked
         {o.ref !== undefined && (
           <button className="btn border border-[var(--border)] text-xs" onClick={() => onObject(o.ref!)}>
             {t(o.kind === 'text' ? 'objects.openFont' : 'objects.openObject', { ref: `${o.ref} 0 R` })}
+          </button>
+        )}
+        {o.kind === 'image' && o.ref !== undefined && (
+          <button className="btn border border-[var(--border)] text-xs" onClick={async () => {
+            const [file] = await pickFiles({ accept: 'image/*' })
+            if (file) await useDocuments.getState().apply({ type: 'replaceImage', ref: o.ref!, data: await imageBytes(file) })
+          }}>
+            <ImageUp size={13} /> {t('objects.replaceImage')}
+          </button>
+        )}
+        {o.kind === 'image' && (
+          <button className="btn border border-[var(--border)] text-xs" onClick={() => void useDocuments.getState().apply({ type: 'deleteImage', page: picked.page, bbox: o.bbox })}>
+            <Trash2 size={13} /> {t('objects.deleteImage')}
           </button>
         )}
         {o.kind === 'link' && o.targetPage !== undefined && <button className="btn border border-[var(--border)] text-xs" onClick={() => gotoPage({ page: o.targetPage! })}>{t('objects.goTo')}</button>}

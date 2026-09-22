@@ -167,3 +167,34 @@ describe('attachments', () => {
     expect(new TextDecoder().decode(attachmentData(doc, 'note.txt')!)).toBe('v2')
   })
 })
+
+describe('image replace and delete', () => {
+  const png = () => {
+    const src = open(bytes('sample.pdf'))
+    return src.loadPage(0).toPixmap(mupdf.Matrix.scale(0.1, 0.1), mupdf.ColorSpace.DeviceRGB).asPNG()
+  }
+  const imageRefs = (d: mupdf.PDFDocument) => listImages(d).filter((i) => i.ref !== null).map((i) => i.ref!)
+
+  it('replaces the picture of an image object in place', () => {
+    const doc = open(bytes('scan.pdf'))
+    const [ref] = imageRefs(doc)
+    const before = doc.newIndirect(ref).resolve().get('Width').asNumber()
+    applyOp(doc, { type: 'replaceImage', ref, data: png() }, ctx)
+    const back = open(doc.saveToBuffer('garbage=compact').asUint8Array().slice())
+    const infos = listImages(back)
+    expect(infos).toHaveLength(1)
+    expect(infos[0].width).not.toBe(before)
+    expect(infos[0].pages).toEqual([0])
+  })
+
+  it('deletes an image but keeps the text around it', () => {
+    const doc = run([{ type: 'insertImage', spec: { page: 0, data: png(), rect: [300, 500, 500, 700] } }])
+    expect(listImages(doc).length).toBe(1)
+    applyOp(doc, { type: 'deleteImage', page: 0, bbox: [300, 500, 500, 700] }, ctx)
+    const back = open(doc.saveToBuffer('garbage=compact').asUint8Array().slice())
+    let images = 0
+    back.loadPage(0).run(new mupdf.Device({ fillImage: () => void images++ }), mupdf.Matrix.identity)
+    expect(images).toBe(0)
+    expect(text(back)).toContain('Глава 1')
+  })
+})

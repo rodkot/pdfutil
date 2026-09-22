@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight, Download, Eye, Loader2 } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, ExternalLink, Eye, Loader2 } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { engine } from '../engine/client'
@@ -8,6 +8,8 @@ import { toolFilter } from '../ui/filter'
 import { gotoPage } from '../viewer/navigation'
 import type { DocInfo, FieldInfo, FontInfo, ImageInfo, ObjNode } from './inspect'
 import { PageObjectsTab } from './PageObjectsTab'
+import { fontutilCanOpen, FONTUTIL_URL, openInFontutil } from './fontutil'
+import { usePrivacy } from '../store/privacy'
 
 type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'objects'
 
@@ -287,6 +289,7 @@ function FontsTab({ doc, fonts, onObject }: { doc: OpenDoc; fonts: FontInfo[]; o
                             <Download size={15} />
                           </button>
                         )}
+                        {f.programRef !== undefined && <FontutilButton doc={doc} font={f} />}
                       </Td>
                     </tr>
                     {expanded && (
@@ -522,5 +525,37 @@ function ObjectsTab({ doc, target, onNavigate }: { doc: OpenDoc; target: ObjTarg
         </div>
       )}
     </div>
+  )
+}
+
+/** Открывает встроенный шрифт в отдельном сервисе Fontutil после явного подтверждения. */
+function FontutilButton({ doc, font }: { doc: OpenDoc; font: FontInfo }) {
+  const { t } = useTranslation()
+  const localOnly = usePrivacy((s) => s.localOnly)
+  const setError = useDocuments((s) => s.setError)
+  const host = new URL(FONTUTIL_URL).host
+  const supported = font.program === 'TrueType' || font.program === 'OpenType'
+  const title = localOnly ? t('privacy.blocked') : supported ? t('inspect.openFontutil', { host }) : t('inspect.fontutilUnsupported', { format: font.program })
+  return (
+    <button
+      className="icon-btn disabled:opacity-40"
+      disabled={localOnly || !supported}
+      title={title}
+      aria-label={`${t('inspect.openFontutil', { host })} ${font.baseName}`}
+      onClick={() => {
+        if (!confirm(t('inspect.fontutilConfirm', { font: font.baseName, host }))) return
+        const bytes = engine().fontProgram(doc.id, font.programRef!)
+        const pending = bytes.then(({ data, ext }) => {
+          if (!fontutilCanOpen(ext)) throw new Error(t('inspect.fontutilUnsupported', { format: ext }))
+          return { data, name: `${font.baseName}.${ext}` }
+        })
+        openInFontutil(pending).catch((e: Error) => {
+          const m = e.message
+          setError(m === 'popup' ? t('inspect.fontutilPopup') : m === 'timeout' ? t('inspect.fontutilTimeout', { host }) : m === 'localOnly' ? t('privacy.blocked') : m)
+        })
+      }}
+    >
+      <ExternalLink size={15} />
+    </button>
   )
 }

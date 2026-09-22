@@ -58,6 +58,7 @@ There is no file storage, no job store and no queue on the server.
 | Compare → file structure: properties, pages, fonts, form fields, annotations, bookmarks, attachments, layers | ✅ |
 | Accessibility check (PDF/UA, Matterhorn basics): tags, alternative text, language, title, fonts, Unicode, tab order, scanned pages, field tooltips, link descriptions | ✅ |
 | HTML / Markdown → PDF in the browser (MuPDF layout engine, no remote resources), PDF → PowerPoint in the browser, PDF → Excel tables on the server | ✅ |
+| Images: replace or delete an image from Structure → on the page (text and vector art stay); fonts: "Open in fontutil" hands an embedded TrueType/OpenType program to fontutil.example in a new tab (after confirmation; disabled in browser-only mode; `VITE_FONTUTIL_URL` overrides the address) | ✅ |
 | Batch processing: several files through a chain of steps (stamps, crop, resize, N-up, sanitise, rotate, compress, OCR, PDF/A, protect), presets, ZIP or tabs | ✅ |
 
 ## Layout

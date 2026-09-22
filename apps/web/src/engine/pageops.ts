@@ -3,7 +3,7 @@
  * извлечение изображений, спуск полос, изменение формата и слои.
  */
 import type * as M from 'mupdf'
-import type { Rgb } from './annots'
+import { createAnnot, restoreRedactMarks, takeRedactMarks, type Rgb } from './annots'
 import { appendContent, streamsText } from './draw'
 import { BASE_FONTS, type BaseFont } from './textedit'
 import type { Box } from './types'
@@ -395,5 +395,45 @@ export function attachmentData(doc: M.PDFDocument, name: string): Uint8Array | n
     return buf.asUint8Array().slice()
   } finally {
     buf.destroy()
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Замена и удаление изображений.
+
+/**
+ * Меняет содержимое объекта изображения во всех местах его использования. Новая картинка
+ * растягивается до размеров прежних рамок.
+ */
+export function replaceImage(lib: typeof M, doc: M.PDFDocument, ref: number, data: Uint8Array): void {
+  const target = doc.newIndirect(ref)
+  const dict = target.resolve()
+  if (!target.isStream() || !dict.get('Subtype').isName() || dict.get('Subtype').asName() !== 'Image') throw new Error('Not an image')
+  const image = new lib.Image(data)
+  try {
+    const fresh = doc.addImage(image)
+    const keys: string[] = []
+    dict.forEach((_v, k) => keys.push(String(k)))
+    for (const k of keys) dict.delete(k)
+    fresh.resolve().forEach((v, k) => {
+      if (k !== 'Length') dict.put(String(k), v)
+    })
+    target.writeRawStream(fresh.readRawStream())
+  } finally {
+    image.destroy()
+  }
+}
+
+/** Удаляет изображения под рамкой страницы, сохраняя текст и векторную графику. */
+export function deleteImage(doc: M.PDFDocument, pageIndex: number, bbox: Box): void {
+  const page = doc.loadPage(pageIndex)
+  try {
+    const pending = takeRedactMarks(page)
+    createAnnot(doc, page, { id: 'delete-image', kind: 'redact', rect: bbox })
+    // Без закрашивания. Удаляем только изображения, оставляем векторную графику и текст.
+    page.applyRedactions(false, 1, 0, 1)
+    restoreRedactMarks(doc, page, pending)
+  } finally {
+    page.destroy()
   }
 }

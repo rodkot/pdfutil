@@ -96,6 +96,7 @@ const en: Shape<typeof ru> = {
     nameTaken: 'A field with this name already exists', requiredMissing: 'Required fields left empty: {{count}}', count: '{{count}} fields',
   },
   objects: {
+    replaceImage: 'Replace image', deleteImage: 'Delete image',
     panel: 'Page objects', kinds: 'Object kinds', showAll: 'Show outlines of all objects',
     hint: 'Hover over the page to highlight an object; click to pin its details.',
     empty: 'Hover over text, an image or another object on the page.',
@@ -106,6 +107,9 @@ const en: Shape<typeof ru> = {
     copy: 'Copy text', openObject: 'Open object {{ref}}', openFont: 'Open font {{ref}}', goTo: 'Go to', openLink: 'Open link',
   },
   inspect: {
+    openFontutil: 'Open in {{host}}', fontutilUnsupported: 'fontutil opens only TrueType and OpenType; this font is {{format}}',
+    fontutilConfirm: 'The font “{{font}}” will be sent to {{host}}, a separate service that uploads it to its server. The document itself is not sent. Continue?',
+    fontutilPopup: 'The browser blocked the new tab. Allow pop-ups for this site.', fontutilTimeout: '{{host}} did not answer. It may be down or not accept fonts yet.',
     tabPage: 'On the page', tabDoc: 'Document', tabFonts: 'Fonts', tabFields: 'Form fields', tabImages: 'Images', tabObjects: 'Objects',
     warnings: '{{count}} warnings', yes: 'yes', no: 'no',
     general: 'General', version: 'Version', objects: 'Objects', linearized: 'Fast web view', tagged: 'Tagged (accessibility)',
