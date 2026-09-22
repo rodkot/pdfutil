@@ -1,7 +1,7 @@
 import {
   ArrowUpRight, Circle, Highlighter, MessageSquare, MessageSquareReply, MousePointer2, Pencil, Slash, Square, Stamp,
   Strikethrough, Trash2, Type, Underline, Waves,
-} from 'lucide-react'
+Signature, } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { engine } from '../engine/client'
@@ -11,6 +11,9 @@ import { gotoPage } from '../viewer/navigation'
 import { Sidebar } from '../viewer/Sidebar'
 import { Viewer } from '../viewer/Viewer'
 import { AnnotationLayer } from './AnnotationLayer'
+import { SignaturePad } from '../sign/SignaturePad'
+import { useHandwriting } from '../sign/handwriting'
+import { downloadXfdf, importXfdfFile } from './xfdfFiles'
 import { newId, PALETTE, STAMPS, toCss, useAnnotate, type Tool } from './store'
 
 const TOOLS: { id: Tool; icon: typeof Highlighter; key: string }[] = [
@@ -27,6 +30,7 @@ const TOOLS: { id: Tool; icon: typeof Highlighter; key: string }[] = [
   { id: 'arrow', icon: ArrowUpRight, key: 'A' },
   { id: 'ink', icon: Pencil, key: 'P' },
   { id: 'stamp', icon: Stamp, key: 'S' },
+  { id: 'signature', icon: Signature, key: 'G' },
 ]
 
 export function AnnotateView({ doc }: { doc: OpenDoc }) {
@@ -85,6 +89,12 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
   const { tool, style, selected, stamp, setTool, setStyle, setStamp } = useAnnotate()
   const apply = useDocuments((s) => s.apply)
   const [stampMenu, setStampMenu] = useState(false)
+  const [pad, setPad] = useState(false)
+  // Перед установкой подписи нужен рисунок, в том числе при вызове с клавиатуры.
+  const hasHandwriting = useHandwriting((s) => !!s.value)
+  useEffect(() => {
+    if (tool === 'signature' && !hasHandwriting) setPad(true)
+  }, [tool, hasHandwriting])
 
   // Каждое изменение стиля применяется и к выделенной аннотации и отменяется отдельно.
   const restyle = (patch: Partial<{ color: Rgb; fill: Rgb | null; opacity: number; width: number; fontSize: number }>) => {
@@ -105,7 +115,7 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
             aria-pressed={tool === id}
             title={`${t(`annot.tool.${id}`)} (${key})`}
             aria-label={t(`annot.tool.${id}`)}
-            onClick={() => (id === 'stamp' ? setStampMenu((v) => !v) : setTool(id))}
+            onClick={() => (id === 'stamp' ? setStampMenu((v) => !v) : id === 'signature' ? setPad(true) : setTool(id))}
           >
             <Icon size={18} />
           </button>
@@ -120,6 +130,7 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
           )}
         </div>
       ))}
+      {pad && <SignaturePad onCancel={() => { setPad(false); if (!useHandwriting.getState().value) setTool('select') }} onDone={() => { setPad(false); setTool('signature') }} />}
       <span className="sep" />
       <div className="flex items-center gap-1" role="radiogroup" aria-label={t('annot.color')}>
         {PALETTE.map((c) => (
@@ -207,7 +218,11 @@ function CommentsPanel({ doc }: { doc: OpenDoc }) {
   return (
     <aside className="hidden w-80 shrink-0 flex-col border-l border-[var(--border)] bg-[var(--panel)] lg:flex" aria-label={t('annot.comments')}>
       <div className="space-y-2 border-b border-[var(--border)] p-3">
-        <h2 className="font-medium">{t('annot.comments')} <span className="text-[var(--muted)]">{threads.length}</span></h2>
+        <div className="flex items-center gap-1">
+          <h2 className="flex-1 font-medium">{t('annot.comments')} <span className="text-[var(--muted)]">{threads.length}</span></h2>
+          <button className="btn px-2 py-0.5 text-xs" onClick={() => void importXfdfFile()} title={t('tool.importXfdf')}>{t('annot.xfdfImport')}</button>
+          <button className="btn px-2 py-0.5 text-xs" onClick={() => void downloadXfdf()} title={t('tool.exportXfdf')}>{t('annot.xfdfExport')}</button>
+        </div>
         <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
           {t('annot.author')}
           <input className="input flex-1 py-0.5 text-sm" value={author} onChange={(e) => useAnnotate.getState().setAuthor(e.target.value)} placeholder={t('annot.authorPlaceholder')} />

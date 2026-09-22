@@ -569,3 +569,21 @@ export const REDACT_PATTERNS = {
   ip: /(?<![\d.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])/u,
 } as const
 export type RedactPattern = keyof typeof REDACT_PATTERNS
+
+/** Текущие значения заполняемых полей, кроме кнопок и подписей. */
+export function formValuesOf(doc: M.PDFDocument): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (let i = 0, n = doc.countPages(); i < n; i++) {
+    const page = doc.loadPage(i)
+    try {
+      for (const w of listWidgets(page)) {
+        if (w.kind === 'button' || w.kind === 'signature') continue
+        // Переключатели группы имеют общее имя и одинаковое значение у всех виджетов.
+        values[w.name] = w.value
+      }
+    } finally {
+      page.destroy()
+    }
+  }
+  return values
+}

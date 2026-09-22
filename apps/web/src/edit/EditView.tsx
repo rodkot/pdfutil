@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight, AlertTriangle, Check, Plus, Replace, TextCursor, X } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, AlertTriangle, Check, ImagePlus, Plus, Replace, TextCursor, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toCss } from '../annotate/store'
@@ -9,6 +9,8 @@ import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { Sidebar } from '../viewer/Sidebar'
 import { Viewer } from '../viewer/Viewer'
+import { pickFiles } from '../ui/files'
+import { imageBytes, imageSize } from '../ui/images'
 import { cssFont, useEdit, type Editing } from './store'
 
 export function EditView({ doc }: { doc: OpenDoc }) {
@@ -107,6 +109,19 @@ function EditBar({ doc: _doc }: { doc: OpenDoc }) {
       <button className={`btn ${tool === 'add' ? 'bg-[var(--accent)]/15 text-[var(--accent)]' : ''}`} aria-pressed={tool === 'add'} onClick={() => setTool('add')}>
         <Plus size={16} /> {t('edit.addText')}
       </button>
+      <button
+        className={`btn ${tool === 'image' ? 'bg-[var(--accent)]/15 text-[var(--accent)]' : ''}`}
+        aria-pressed={tool === 'image'}
+        onClick={async () => {
+          const [file] = await pickFiles({ accept: 'image/*' })
+          if (!file) return
+          await commit()
+          const [width, height] = await imageSize(file)
+          useEdit.getState().setImage({ data: await imageBytes(file), width, height, name: file.name })
+        }}
+      >
+        <ImagePlus size={16} /> {t('edit.addImage')}
+      </button>
       <span className="sep" />
       <select className="input max-w-52 py-0.5 text-sm" aria-label={t('edit.font')} value={style.font} onChange={(e) => setStyle({ font: e.target.value })}>
         {docFont && <option value={docFont}>{t('edit.docFont', { name: shortName(docFont) })}</option>}
@@ -142,7 +157,7 @@ function EditBar({ doc: _doc }: { doc: OpenDoc }) {
           </span>
         )}
         {editing?.mixed && <span className="inline-flex items-center gap-1 text-[var(--muted)]"><AlertTriangle size={13} /> {t('edit.mixed')}</span>}
-        {!editing && <span className="text-[var(--muted)]">{t(tool === 'edit' ? 'edit.hintEdit' : 'edit.hintAdd')}</span>}
+        {!editing && <span className="text-[var(--muted)]">{t(tool === 'edit' ? 'edit.hintEdit' : tool === 'image' ? 'edit.hintImage' : 'edit.hintAdd')}</span>}
       </div>
     </div>
   )
@@ -199,12 +214,49 @@ function EditLayer({ doc, index, page, zoom, editing }: { doc: OpenDoc; index: n
     })
   }
 
+  // При вставке растягиваем рамку или ставим изображение щелчком в исходном размере, ограниченном
+  // половиной страницы.
+  const [drawing, setDrawing] = useState<Box | null>(null)
+  const toPage = (e: React.PointerEvent): [number, number] => {
+    const r = ref.current!.getBoundingClientRect()
+    return [(e.clientX - r.left) / zoom + page.x, (e.clientY - r.top) / zoom + page.y]
+  }
+  const placeImage = async (box: Box) => {
+    const img = useEdit.getState().image
+    if (!img) return
+    let rect = box
+    if (box[2] - box[0] < 5 || box[3] - box[1] < 5) {
+      const w0 = (img.width * 72) / 96
+      const h0 = (img.height * 72) / 96
+      const s = Math.min(1, (page.width * 0.5) / w0, (page.height * 0.5) / h0)
+      rect = [box[0], box[1], box[0] + w0 * s, box[1] + h0 * s]
+    }
+    useEdit.getState().setImage(null)
+    await useDocuments.getState().apply({ type: 'insertImage', spec: { page: index, data: img.data, rect } })
+  }
+
   return (
     <div
       ref={ref}
       className="edit-layer absolute inset-0"
-      style={{ pointerEvents: tool === 'add' ? 'auto' : 'none', cursor: tool === 'add' ? 'text' : undefined }}
-      onPointerDown={(e) => void add(e)}
+      style={{ pointerEvents: tool === 'add' || tool === 'image' ? 'auto' : 'none', cursor: tool === 'add' ? 'text' : tool === 'image' ? 'crosshair' : undefined }}
+      onPointerDown={(e) => {
+        if (tool !== 'image') return void add(e)
+        const [x, y] = toPage(e)
+        ref.current!.setPointerCapture(e.pointerId)
+        setDrawing([x, y, x, y])
+      }}
+      onPointerMove={(e) => {
+        if (!drawing) return
+        const [x, y] = toPage(e)
+        setDrawing([drawing[0], drawing[1], x, y])
+      }}
+      onPointerUp={() => {
+        if (!drawing) return
+        const [x0, y0, x1, y1] = drawing
+        setDrawing(null)
+        void placeImage([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)])
+      }}
       data-testid={`edit-layer-${index}`}
     >
       {tool === 'edit' && blocks.map((b) => (
@@ -221,6 +273,12 @@ function EditLayer({ doc, index, page, zoom, editing }: { doc: OpenDoc; index: n
           data-block={b.text}
         />
       ))}
+      {drawing && (
+        <div
+          className="pointer-events-none absolute border-2 border-dashed border-[var(--accent)] bg-[var(--accent)]/10"
+          style={px([Math.min(drawing[0], drawing[2]), Math.min(drawing[1], drawing[3]), Math.max(drawing[0], drawing[2]), Math.max(drawing[1], drawing[3])])}
+        />
+      )}
       {/* При вводе замены скрываем исходный текст. */}
       {editing?.region && <div className="absolute bg-white" style={{ ...px(editing.region), margin: -1, padding: 1, boxSizing: 'content-box' }} />}
       {editing && <TextEditor editing={editing} page={page} zoom={zoom} />}

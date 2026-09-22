@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { AnnotInfo, AnnotKind, Rgb } from '../engine/annots'
 
-export type Tool = 'select' | AnnotKind
+/** Режим signature размещает нарисованную от руки подпись как рукописную аннотацию. */
+export type Tool = 'select' | AnnotKind | 'signature'
 
 export interface Style {
   color: Rgb
@@ -25,6 +26,7 @@ export const TOOL_COLORS: Partial<Record<Tool, Rgb>> = {
   arrow: [0.9, 0.1, 0.1],
   ink: [0.1, 0.3, 0.9],
   stamp: [0.8, 0.1, 0.1],
+  signature: [0.1, 0.18, 0.5],
 }
 
 export const PALETTE: Rgb[] = [

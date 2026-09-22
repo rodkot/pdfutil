@@ -13,6 +13,7 @@ import type { BaseFont } from '../../engine/textedit'
 import type { Box } from '../../engine/types'
 import { useDocuments, type OpenDoc } from '../../store/documents'
 import { saveBytes } from '../../ui/files'
+import { imageBytes } from '../../ui/images'
 import { byBookmarks, everyN, parsePageRanges, parseRangeGroups } from '../ranges'
 
 export type Values = Record<string, string | number | boolean | File[]>
@@ -311,22 +312,6 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
-
-/**
- * Оставляем форматы, которые MuPDF декодирует сам. Остальные доступные браузеру изображения сначала
- * переводим в PNG.
- */
-const NATIVE_IMAGE = /^image\/(jpeg|png|gif|bmp|tiff|x-portable-\w+|vnd\.ms-photo|jxr)$/
-
-async function imageBytes(file: File): Promise<Uint8Array> {
-  if (NATIVE_IMAGE.test(file.type)) return new Uint8Array(await file.arrayBuffer())
-  const bitmap = await createImageBitmap(file)
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
-  bitmap.close()
-  const blob = await canvas.convertToBlob({ type: 'image/png' })
-  return new Uint8Array(await blob.arrayBuffer())
 }
 
 const COMPRESS: Record<string, { dpi: number; quality: number }> = {

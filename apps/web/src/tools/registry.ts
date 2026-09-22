@@ -4,13 +4,15 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp,
+  BookOpen, PanelTop, Barcode, ImageUp, Presentation, MoonStar, Columns2,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
 import { useServerTool } from '../server/store'
 import { pickFiles } from '../ui/files'
 import { useClientTool } from './dialogs/store'
+import { useView } from '../viewer/viewSettings'
+import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
 
 export type Category =
   | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'
@@ -62,6 +64,11 @@ export const tools: ToolDefinition[] = [
     run: () => store().setZoom(store().zoom * 1.25) },
   { id: 'zoomOut', category: 'view', icon: ZoomOut, runsOn: 'client', shortcut: 'Mod+-', needsDoc: true,
     run: () => store().setZoom(store().zoom / 1.25) },
+  { id: 'present', category: 'view', icon: Presentation, runsOn: 'client', shortcut: 'F5', needsDoc: true,
+    run: () => useView.getState().setPresenting(true) },
+  { id: 'nightMode', category: 'view', icon: MoonStar, runsOn: 'client', needsDoc: true, run: () => useView.getState().toggleNight() },
+  { id: 'twoPages', category: 'view', icon: Columns2, runsOn: 'client', needsDoc: true,
+    run: () => useView.getState().setLayout(useView.getState().layout === 'single' ? 'book' : 'single') },
   { id: 'search', category: 'view', icon: FileSearch, runsOn: 'client', shortcut: 'Mod+F', needsDoc: true,
     run: () => window.dispatchEvent(new CustomEvent('pdfutil:focus-search')) },
 
@@ -121,6 +128,8 @@ export const tools: ToolDefinition[] = [
 
   // Режимы, запланированные на следующие этапы
   { id: 'annotate', category: 'annotate', icon: Highlighter, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('annotate') },
+  { id: 'exportXfdf', category: 'annotate', icon: FileOutput, runsOn: 'client', needsDoc: true, run: downloadXfdf },
+  { id: 'importXfdf', category: 'annotate', icon: FileInput, runsOn: 'client', needsDoc: true, run: importXfdfFile },
   { id: 'editText', category: 'edit', icon: PenLine, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('edit') },
   { id: 'fillForm', category: 'forms', icon: ClipboardList, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('forms') },
   { id: 'compare', category: 'compare', icon: FileDiff, runsOn: 'client', featured: true, shortcut: 'Mod+Shift+C',

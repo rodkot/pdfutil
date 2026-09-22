@@ -5,6 +5,7 @@
  * диапазон и подпись через embed() в выделенное место без изменения смещений.
  */
 import type * as M from 'mupdf'
+import { fitStrokes, type Handwriting } from './handwriting'
 import type { Box } from '../engine/types'
 
 /** Для подписи CMS в DER, цепочки сертификатов и метки времени резервируем 16 КиБ. */
@@ -19,6 +20,8 @@ export interface SignatureOptions {
   rect?: Box
   /** Строки текста в рамке видимой подписи. */
   appearance?: string[]
+  /** Рукописная подпись слева от текста или во всей рамке, если текста нет. */
+  handwriting?: Handwriting
   name?: string
   reason?: string
   location?: string
@@ -34,7 +37,7 @@ export function pdfDate(d: Date): string {
 }
 
 /** Рисует видимую подпись в объекте Form XObject размером w×h. */
-function appearanceStream(lib: typeof M, doc: M.PDFDocument, w: number, h: number, lines: string[]): M.PDFObject {
+function appearanceStream(lib: typeof M, doc: M.PDFDocument, w: number, h: number, lines: string[], hw?: Handwriting): M.PDFObject {
   const buf = new lib.Buffer()
   const writer = new lib.DocumentWriter(buf, 'pdf', '')
   const dev = writer.beginPage([0, 0, w, h])
@@ -43,18 +46,31 @@ function appearanceStream(lib: typeof M, doc: M.PDFDocument, w: number, h: numbe
   const stroke = new lib.StrokeState({ lineCap: 'Butt', lineJoin: 'Miter', lineWidth: 1, miterLimit: 10 })
   dev.strokePath(border, stroke, lib.Matrix.identity, lib.ColorSpace.DeviceRGB, [0.1, 0.3, 0.7], 1)
 
+  const pad = Math.min(6, h * 0.1)
+  // Рукописная подпись занимает левую часть поля, а при отсутствии текста — поле целиком.
+  let textX = pad
+  if (hw) {
+    const area = lines.length ? Math.min(w * 0.45, (h - 2 * pad) * hw.aspect + 2 * pad) : w
+    const ink = new lib.Path()
+    for (const s of fitStrokes(hw, [0, 0, area, h], pad)) {
+      s.forEach(([x, y], i) => (i ? ink.lineTo(x, y) : ink.moveTo(x, y)))
+    }
+    const pen = new lib.StrokeState({ lineCap: 'Round', lineJoin: 'Round', lineWidth: Math.max(0.8, Math.min(2, h / 35)), miterLimit: 10 })
+    dev.strokePath(ink, pen, lib.Matrix.identity, lib.ColorSpace.DeviceRGB, [0.05, 0.12, 0.45], 1)
+    textX = area
+  }
+
   const font = new lib.Font('Helvetica')
   const bold = new lib.Font('Helvetica-Bold')
-  const pad = Math.min(6, h * 0.1)
   // Уменьшаем текст, пока самая длинная строка не поместится по ширине, а все строки — по высоте.
   const width = (f: M.Font, s: string, size: number) => [...s].reduce((acc, c) => acc + f.advanceGlyph(Math.max(0, f.encodeCharacter(c.codePointAt(0)!)), 0) * size, 0)
   let size = Math.min(14, (h - 2 * pad) / (lines.length * 1.25))
-  while (size > 4 && lines.some((l, i) => width(i === 0 ? bold : font, l, size) > w - 2 * pad)) size -= 0.5
+  while (size > 4 && lines.some((l, i) => width(i === 0 ? bold : font, l, size) > w - textX - pad)) size -= 0.5
   const text = new lib.Text()
   lines.forEach((line, i) => {
-    text.showString(i === 0 ? bold : font, [size, 0, 0, -size, pad, pad + size * (i + 1) * 1.2 - size * 0.2], line)
+    text.showString(i === 0 ? bold : font, [size, 0, 0, -size, textX, pad + size * (i + 1) * 1.2 - size * 0.2], line)
   })
-  dev.fillText(text, lib.Matrix.identity, lib.ColorSpace.DeviceRGB, [0.05, 0.15, 0.4], 1)
+  if (lines.length) dev.fillText(text, lib.Matrix.identity, lib.ColorSpace.DeviceRGB, [0.05, 0.15, 0.4], 1)
   dev.close()
   writer.endPage()
   writer.close()
@@ -113,10 +129,10 @@ export function prepareSignature(lib: typeof M, doc: M.PDFDocument, opts: Signat
     if (opts.contactInfo) v.put('ContactInfo', doc.newString(opts.contactInfo))
     w.put('V', v)
 
-    if (opts.rect && opts.appearance?.length) {
+    if (opts.rect && (opts.appearance?.length || opts.handwriting)) {
       const [x0, y0, x1, y1] = opts.rect
       const ap = doc.newDictionary()
-      ap.put('N', appearanceStream(lib, doc, x1 - x0, y1 - y0, opts.appearance))
+      ap.put('N', appearanceStream(lib, doc, x1 - x0, y1 - y0, opts.appearance ?? [], opts.handwriting))
       w.put('AP', ap)
     }
     form.get('Fields').push(w)

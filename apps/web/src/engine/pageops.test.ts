@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
 import { applyOp, type Op } from './ops'
-import { bookletOrder, extractImages, stampText, type StampSpec } from './pageops'
+import { attachmentData, bookletOrder, extractImages, listAttachments, stampText, type StampSpec } from './pageops'
 import { listImages } from '../inspect/inspect'
 
 const bytes = (name: string) => new Uint8Array(readFileSync(fileURLToPath(new URL(`../../../../tests/fixtures/${name}`, import.meta.url))))
@@ -162,5 +162,8 @@ describe('attachments', () => {
     const files = doc.getEmbeddedFiles()
     expect(Object.keys(files)).toEqual(['note.txt'])
     expect(doc.getEmbeddedFileContents(files['note.txt'])!.asString()).toBe('v2')
+    const [info] = listAttachments(doc)
+    expect(info).toMatchObject({ name: 'note.txt', mimeType: 'text/plain', size: 2 })
+    expect(new TextDecoder().decode(attachmentData(doc, 'note.txt')!)).toBe('v2')
   })
 })

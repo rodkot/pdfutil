@@ -360,3 +360,40 @@ function safeEmbedded(doc: M.PDFDocument): Record<string, M.PDFObject> {
     return {}
   }
 }
+
+export interface AttachmentInfo {
+  name: string
+  mimeType: string
+  size: number
+  description: string
+}
+
+export function listAttachments(doc: M.PDFDocument): AttachmentInfo[] {
+  return Object.entries(safeEmbedded(doc)).map(([name, fs]) => {
+    let mimeType = ''
+    let size = 0
+    try {
+      mimeType = doc.getFilespecParams(fs).mimetype
+      // В mupdf.js поле getFilespecParams().size содержит указатель. Читаем размер из /Params /Size.
+      const s = fs.get('EF', 'F', 'Params', 'Size')
+      if (s.isNumber()) size = s.asNumber()
+      else size = doc.getEmbeddedFileContents(fs)?.getLength() ?? 0
+    } catch {
+      /* Даже повреждённая запись файла остаётся в списке. */
+    }
+    const desc = fs.get('Desc')
+    return { name, mimeType, size, description: desc.isString() ? desc.asString() : '' }
+  })
+}
+
+export function attachmentData(doc: M.PDFDocument, name: string): Uint8Array | null {
+  const fs = safeEmbedded(doc)[name]
+  if (!fs) return null
+  const buf = doc.getEmbeddedFileContents(fs)
+  if (!buf) return null
+  try {
+    return buf.asUint8Array().slice()
+  } finally {
+    buf.destroy()
+  }
+}

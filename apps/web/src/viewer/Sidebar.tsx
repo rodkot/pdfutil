@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, ChevronRight, Info, List, Search, LayoutGrid } from 'lucide-react'
+import { ChevronDown, ChevronRight, Info, Layers, List, Paperclip, Search, LayoutGrid } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { OutlineNode } from '../engine/types'
@@ -8,8 +8,9 @@ import { useSearch } from '../store/search'
 import { gotoPage } from './navigation'
 import { nextSelection } from './selection'
 import { Thumbnail } from './Thumbnail'
+import { AttachmentsPanel, LayersPanel } from './DocPanels'
 
-type Tab = 'thumbs' | 'outline' | 'search' | 'info'
+type Tab = 'thumbs' | 'outline' | 'search' | 'files' | 'layers' | 'info'
 
 const THUMB_W = 132
 
@@ -27,6 +28,8 @@ export function Sidebar({ doc }: { doc: OpenDoc }) {
     { id: 'thumbs', icon: LayoutGrid, label: t('sidebar.thumbs') },
     { id: 'outline', icon: List, label: t('sidebar.outline') },
     { id: 'search', icon: Search, label: t('sidebar.search') },
+    { id: 'files', icon: Paperclip, label: t('sidebar.attachments') },
+    { id: 'layers', icon: Layers, label: t('sidebar.layers') },
     { id: 'info', icon: Info, label: t('sidebar.info') },
   ]
 
@@ -50,6 +53,8 @@ export function Sidebar({ doc }: { doc: OpenDoc }) {
         {tab === 'thumbs' && <ThumbStrip doc={doc} />}
         {tab === 'outline' && <Outline doc={doc} />}
         {tab === 'search' && <SearchPanel doc={doc} />}
+        {tab === 'files' && <AttachmentsPanel doc={doc} />}
+        {tab === 'layers' && <LayersPanel doc={doc} />}
         {tab === 'info' && <InfoPanel doc={doc} />}
       </div>
     </aside>

@@ -115,3 +115,16 @@ test('pixel mode lists text differences as visual changes', async ({ page }) => 
   await page.getByRole('button', { name: 'Сравнить', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Изменения' }).getByRole('button', { name: 'Графика 2' })).toBeVisible()
 })
+
+test('structure view lists differences in properties and pages', async ({ page }) => {
+  await startCompare(page)
+  await page.getByRole('tab', { name: 'Структура файла' }).click()
+  const view = page.getByTestId('structure-diff')
+  await expect(view.getByRole('status')).toBeVisible()
+  // По умолчанию видны только изменения. При показе всех элементов строк становится больше.
+  const rows = view.locator('tr[data-status]')
+  const changedRows = await rows.count()
+  await view.getByLabel('Показать и совпадающее').check()
+  await expect.poll(() => rows.count()).toBeGreaterThan(changedRows)
+  await expect(view.getByRole('region', { name: 'Шрифты' })).toBeVisible()
+})

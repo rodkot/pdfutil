@@ -4,7 +4,7 @@ import { engine } from '../engine/client'
 import { useDocuments } from '../store/documents'
 import type { ChangeKind, CompareResult } from './diff'
 
-export type CompareView = 'side' | 'overlay' | 'pixels'
+export type CompareView = 'side' | 'overlay' | 'pixels' | 'structure'
 
 export const ALL_KINDS: ChangeKind[] = ['replace', 'insert', 'delete', 'format', 'visual']
 

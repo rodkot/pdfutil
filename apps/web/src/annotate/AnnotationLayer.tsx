@@ -5,11 +5,12 @@ import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { usePageAnnots } from './hooks'
 import { newId, toCss, useAnnotate, type Tool } from './store'
+import { fitStrokes, useHandwriting } from '../sign/handwriting'
 
 const MARKUP: Tool[] = ['highlight', 'underline', 'strikeout', 'squiggly']
-const RECT_TOOLS: Tool[] = ['square', 'circle', 'freetext', 'stamp']
+const RECT_TOOLS: Tool[] = ['square', 'circle', 'freetext', 'stamp', 'signature']
 /** Размер в пунктах при создании прямоугольника щелчком без перетаскивания. */
-const CLICK_SIZE: Partial<Record<Tool, [number, number]>> = { freetext: [200, 40], stamp: [150, 50], square: [80, 60], circle: [70, 70] }
+const CLICK_SIZE: Partial<Record<Tool, [number, number]>> = { freetext: [200, 40], stamp: [150, 50], square: [80, 60], circle: [70, 70], signature: [160, 60] }
 
 type Draft =
   | { kind: 'rect'; a: Point; b: Point }
@@ -137,6 +138,12 @@ export function AnnotationLayer({ doc, index, page, zoom }: { doc: OpenDoc; inde
         if (rect[2] - rect[0] < 4 && rect[3] - rect[1] < 4) {
           const [w, h] = CLICK_SIZE[tool] ?? [80, 60]
           rect = [p[0], p[1], p[0] + w, p[1] + h]
+        }
+        if (tool === 'signature') {
+          const hw = useHandwriting.getState().value
+          if (hw) await create({ kind: 'ink', ink: fitStrokes(hw, rect, 2), color: style.color, width: Math.max(1, Math.min(2.5, (rect[3] - rect[1]) / 30)), opacity: 1 })
+          useAnnotate.getState().setTool('select')
+          break
         }
         await create({ kind: tool as AnnotSpec['kind'], rect, stamp: tool === 'stamp' ? stamp : undefined, contents: tool === 'freetext' ? '' : undefined, ...styleFor(tool) })
         break

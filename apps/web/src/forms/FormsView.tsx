@@ -9,6 +9,7 @@ import { useDocuments, type OpenDoc } from '../store/documents'
 import { pickFiles, saveBytes } from '../ui/files'
 import { Sidebar } from '../viewer/Sidebar'
 import { Viewer } from '../viewer/Viewer'
+import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
 import { useForms } from './store'
 
 export function FormsView({ doc }: { doc: OpenDoc }) {
@@ -96,6 +97,8 @@ function FormsBar({ doc }: { doc: OpenDoc }) {
       </div>
       <button className="btn" onClick={() => void exportData()} disabled={!count}><Download size={16} /> {t('forms.export')}</button>
       <button className="btn" onClick={() => void importData()} disabled={!count}><Upload size={16} /> {t('forms.import')}</button>
+      <button className="btn" onClick={() => void downloadXfdf()} disabled={!count} title={t('tool.exportXfdf')}>{t('annot.xfdfExport')}</button>
+      <button className="btn" onClick={() => void importXfdfFile()} disabled={!count} title={t('tool.importXfdf')}>{t('annot.xfdfImport')}</button>
       <button className="btn" disabled={!count} onClick={() => confirm(t('forms.resetConfirm')) && void apply({ type: 'resetForm' })}><Eraser size={16} /> {t('forms.reset')}</button>
       <button className="btn" disabled={!count} onClick={() => confirm(t('forms.flattenConfirm')) && void apply({ type: 'flatten', annots: false, widgets: true })}><Stamp size={16} /> {t('forms.flatten')}</button>
       <span className="ml-auto text-sm text-[var(--muted)]" role="status">

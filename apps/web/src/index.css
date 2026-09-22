@@ -134,3 +134,7 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
 .obj-selected { border-width: 2px; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); }
 
 [cmdk-group-heading] { padding: 8px 12px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+
+/* В ночном режиме страницы тёмные, текст светлый, цвета изображений близки к исходным. */
+.viewer.night .page { background: #1b1b1b; }
+.viewer.night .page canvas { filter: invert(0.9) hue-rotate(180deg); }

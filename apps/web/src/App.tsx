@@ -15,6 +15,7 @@ import { Toolbar } from './ui/Toolbar'
 import { PagesGrid } from './viewer/PagesGrid'
 import { Sidebar } from './viewer/Sidebar'
 import { Viewer } from './viewer/Viewer'
+import { Presentation } from './viewer/Presentation'
 
 // Тяжёлые режимы загружаются при первом обращении, чтобы уменьшить начальную загрузку.
 const AnnotateView = lazy(() => import('./annotate/AnnotateView').then((m) => ({ default: m.AnnotateView })))
@@ -125,6 +126,7 @@ export default function App() {
       <ServerToolDialog />
       <ClientToolDialog />
       <PrivacyDialog />
+      <Presentation />
 
       {dragOver && (
         <div className="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-2xl border-4 border-dashed border-[var(--accent)] bg-[var(--accent)]/10 text-xl font-medium">

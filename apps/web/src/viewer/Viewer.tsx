@@ -7,6 +7,7 @@ import { takePendingGoto, type GotoDetail } from './navigation'
 import { PageView } from './PageView'
 
 import { GAP, PAD } from './layout'
+import { pageRows, useView } from './viewSettings'
 
 /** При непрерывной вертикальной прокрутке монтируем только видимые страницы. */
 export interface ViewerProps {
@@ -24,11 +25,20 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
   const activeHit = useSearch((s) => s.active)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pages = doc.info.pages
+  const layout = useView((s) => s.layout)
+  const night = useView((s) => s.night)
+  // Виртуализация работает со строками из одной страницы или пары страниц разворота.
+  const rows = useMemo(() => pageRows(pages.length, layout), [pages.length, layout])
+  const rowOf = useMemo(() => {
+    const m: number[] = []
+    rows.forEach((r, i) => r.forEach((p) => (m[p] = i)))
+    return m
+  }, [rows])
 
   const virtualizer = useVirtualizer({
-    count: pages.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => pages[i].height * zoom + GAP,
+    estimateSize: (i) => Math.max(...rows[i].map((p) => pages[p].height)) * zoom + GAP,
     overscan: 2,
     paddingStart: PAD,
     paddingEnd: PAD,
@@ -40,9 +50,9 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
   const geometry = pages.map((p) => `${p.width}x${p.height}`).join(',')
   useEffect(() => {
     virtualizer.measure()
-    virtualizer.scrollToIndex(anchor.current, { align: 'start' })
+    virtualizer.scrollToIndex(rowOf[anchor.current] ?? 0, { align: 'start' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, geometry])
+  }, [zoom, geometry, layout])
 
   const items = virtualizer.getVirtualItems()
   useEffect(() => {
@@ -51,9 +61,10 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
     // Текущей считаем страницу на уровне верхней трети видимой области.
     const probe = el.scrollTop + el.clientHeight / 3
     const current = items.find((it) => it.start <= probe && it.end >= probe) ?? items[0]
-    anchor.current = current.index
-    setCurrentPage(current.index)
-  }, [items, setCurrentPage])
+    const page = rows[current.index]?.[0] ?? 0
+    anchor.current = page
+    setCurrentPage(page)
+  }, [items, rows, setCurrentPage])
 
   const [flash, setFlash] = useState<{ page: number; box: Box } | null>(null)
   useEffect(() => {
@@ -69,9 +80,9 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
       if (box) setFlash({ page, box })
       anchor.current = page
       if (y === undefined) {
-        virtualizer.scrollToIndex(page, { align: 'start' })
+        virtualizer.scrollToIndex(rowOf[page], { align: 'start' })
       } else {
-        const offset = virtualizer.getOffsetForIndex(page, 'start')?.[0] ?? 0
+        const offset = virtualizer.getOffsetForIndex(rowOf[page], 'start')?.[0] ?? 0
         const el = scrollRef.current!
         virtualizer.scrollToOffset(offset + (y - pages[page].y) * zoom - el.clientHeight / 3)
       }
@@ -83,7 +94,7 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
     onGoto() // Запрос поступил при смене режима до монтирования просмотрщика.
     window.addEventListener('pdfutil:goto', onGoto)
     return () => window.removeEventListener('pdfutil:goto', onGoto)
-  }, [pages, zoom, virtualizer])
+  }, [pages, zoom, virtualizer, rowOf])
 
   // Ctrl/⌘ и колесо мыши меняют масштаб. Такое же событие отправляет жест масштабирования на трекпаде.
   useEffect(() => {
@@ -109,28 +120,31 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
   }, [hits, activeHit])
 
   return (
-    <div ref={scrollRef} className="viewer h-full overflow-auto" tabIndex={0} aria-label="Document">
+    <div ref={scrollRef} className={`viewer h-full overflow-auto ${night ? 'night' : ''}`} tabIndex={0} aria-label="Document" data-layout={layout}>
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth: '100%' }}>
         {items.map((item) => (
           <div
             key={item.key}
-            className="absolute left-0 flex w-full justify-center"
-            style={{ transform: `translateY(${item.start}px)`, paddingInline: PAD }}
+            className="absolute left-0 flex w-full items-start justify-center"
+            style={{ transform: `translateY(${item.start}px)`, paddingInline: PAD, gap: GAP / 2 }}
           >
-            <PageView
-              docId={doc.id}
-              version={doc.version}
-              index={item.index}
-              page={pages[item.index]}
-              zoom={zoom}
-              widgets={widgets}
-              overlay={overlay?.(item.index, pages[item.index], zoom)}
-              highlights={
-                flash?.page === item.index
-                  ? [...(hitsByPage.get(item.index) ?? []), { boxes: [flash.box], active: true }]
-                  : (hitsByPage.get(item.index) ?? [])
-              }
-            />
+            {rows[item.index].map((index) => (
+              <PageView
+                key={index}
+                docId={doc.id}
+                version={doc.version}
+                index={index}
+                page={pages[index]}
+                zoom={zoom}
+                widgets={widgets}
+                overlay={overlay?.(index, pages[index], zoom)}
+                highlights={
+                  flash?.page === index
+                    ? [...(hitsByPage.get(index) ?? []), { boxes: [flash.box], active: true }]
+                    : (hitsByPage.get(index) ?? [])
+                }
+              />
+            ))}
           </div>
         ))}
       </div>

@@ -3,6 +3,7 @@ import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setFiel
 import { applyStamp, attachFile, detachFile, impose, insertImage, resizePages, setLayers, type AttachSpec, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
 import { applyTextEdit, type TextEdit } from './textedit'
 import { sanitize, type SanitizeSpec } from './convert'
+import { importXfdf } from './xfdf'
 import type { Box } from './types'
 
 /**
@@ -46,6 +47,8 @@ export type Op =
   | { type: 'detach'; name: string }
   /** Удалить выбранные сценарии, метаданные, вложения, ссылки и комментарии. */
   | { type: 'sanitize'; spec: SanitizeSpec }
+  /** Аннотации и значения полей из файла XFDF. */
+  | { type: 'importXfdf'; xml: string }
   /** Несколько операций за один шаг истории, например импорт данных формы. */
   | { type: 'batch'; label: string; ops: Op[] }
 
@@ -155,6 +158,9 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'sanitize':
       sanitize(doc, op.spec)
       break
+    case 'importXfdf':
+      importXfdf(doc, op.xml)
+      break
     case 'batch':
       for (const o of op.ops) applyOp(doc, o, ctx)
       break
@@ -214,6 +220,8 @@ export function describeOp(op: Op): string {
       return `Remove attachment ${op.name}`
     case 'sanitize':
       return 'Sanitize'
+    case 'importXfdf':
+      return 'Import XFDF'
     case 'batch':
       return op.label
   }

@@ -75,6 +75,18 @@ describe('PDF signing', () => {
     expect((await verifyAll(signed))[0].page).toBe(0)
   })
 
+  it('draws a handwritten signature next to the text', async () => {
+    const handwriting = { strokes: [[[0, 1], [0.3, 0], [0.6, 1], [1, 0]]] as [number, number][][], aspect: 3 }
+    const signed = await sign(file('sample.pdf'), 'rsa-aes.p12', { page: 0, rect: [300, 700, 560, 770], appearance: ['Иван Тестов'], handwriting })
+    const doc = open(signed)
+    doc.bake(false, true)
+    let strokes = 0
+    doc.loadPage(0).run(new mupdf.Device({ strokePath: () => void strokes++ }), mupdf.Matrix.identity)
+    expect(strokes).toBeGreaterThanOrEqual(2) // Рамка и подпись
+    expect(doc.loadPage(0).toStructuredText('').asText()).toContain('Иван Тестов')
+    expect((await verifyAll(signed))[0].status).toBe('valid')
+  })
+
   it('is accepted by an independent validator (poppler pdfsig), if installed', async () => {
     let pdfsig = ''
     try {

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, MoonStar, Presentation, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setLanguage } from '../i18n'
@@ -10,6 +10,7 @@ import { gotoPage } from '../viewer/navigation'
 import { usePrivacy } from '../store/privacy'
 import { usePrivacyDialog } from './PrivacyDialog'
 import { useTheme } from './theme'
+import { useView, type PageLayout } from '../viewer/viewSettings'
 
 const MODES: { id: Mode; ready: boolean }[] = [
   { id: 'view', ready: true },
@@ -41,6 +42,7 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
   const run = (id: string) => void toolById(id)?.run?.()
   const localOnly = usePrivacy((p) => p.localOnly)
   const showPrivacy = usePrivacyDialog((p) => p.show)
+  const view = useView()
 
   return (
     <header className="toolbar flex flex-col border-b border-[var(--border)] bg-[var(--panel)]">
@@ -152,6 +154,16 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
               </select>
               <IconButton label={t('toolbar.zoomIn')} shortcut="Mod+=" onClick={() => setZoom(zoom * 1.25)}>
                 <ZoomIn size={18} />
+              </IconButton>
+              <span className="sep" />
+              <select className="input hidden w-32 py-0.5 text-sm lg:block" aria-label={t('view.layout')} value={view.layout} onChange={(e) => view.setLayout(e.target.value as PageLayout)}>
+                {(['single', 'spread', 'book'] as const).map((l) => <option key={l} value={l}>{t(`view.layouts.${l}`)}</option>)}
+              </select>
+              <button className={`icon-btn ${view.night ? 'bg-[var(--hover)] text-[var(--accent)]' : ''}`} onClick={view.toggleNight} title={t('tool.nightMode')} aria-label={t('tool.nightMode')} aria-pressed={view.night}>
+                <MoonStar size={18} />
+              </button>
+              <IconButton label={t('tool.present')} shortcut="F5" onClick={() => view.setPresenting(true)}>
+                <Presentation size={18} />
               </IconButton>
             </div>
           )}

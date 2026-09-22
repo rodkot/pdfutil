@@ -4,14 +4,17 @@ import type * as M from 'mupdf'
 import type { CompareResult } from '../compare/diff'
 import { compareDocuments, type RunOptions } from '../compare/run'
 import { padTo, pixelDiff } from '../compare/visual'
+import { structSnapshot } from '../compare/snapshot'
+import { diffStructure, type StructDiff } from '../compare/structure'
 import type { RawSignature } from '../sign/cms'
 import { prepareSignature, readSignatures, type SignatureOptions } from '../sign/prepare'
 import * as inspect from '../inspect/inspect'
 import { docContext, pageObjects, type DocContext, type PageObject } from '../inspect/pageObjects'
-import { findTextMatches, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
+import { findTextMatches, formValuesOf, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
 import { compressImages, documentText, imagesToPdf, pageImage, protectOptions, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
 import { applyOp, type Op } from './ops'
-import { extractImages, listLayers, type ExtractedImage } from './pageops'
+import { exportXfdf } from './xfdf'
+import { attachmentData, extractImages, listAttachments, listLayers, type AttachmentInfo, type ExtractedImage } from './pageops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
 import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
 
@@ -244,15 +247,7 @@ const api = {
   /** Значения полей документа для экспорта. */
   async formValues(id: DocId): Promise<Record<string, string>> {
     await ready
-    const values: Record<string, string> = {}
-    for (let i = 0, n = entry(id).doc.countPages(); i < n; i++) {
-      for (const w of withPage(id, i, listWidgets)) {
-        if (w.kind === 'button' || w.kind === 'signature') continue
-        // Переключатели группы имеют общее имя и одинаковое значение у всех виджетов.
-        values[w.name] = w.value
-      }
-    }
-    return values
+    return formValuesOf(entry(id).doc)
   },
 
   async textBlocks(id: DocId, index: number): Promise<TextBlock[]> {
@@ -380,6 +375,21 @@ const api = {
    * карту. Добавления в B зелёные, удаления из A красные. Страницы разных размеров совмещаем по
    * левому верхнему углу на большем холсте.
    */
+  async compareStructure(idA: DocId, idB: DocId): Promise<StructDiff> {
+    await ready
+    const snap = (id: DocId) => {
+      const doc = entry(id).doc
+      let outline: OutlineNode[] = []
+      try {
+        outline = convertOutline(doc.loadOutline())
+      } catch {
+        /* Повреждённое оглавление */
+      }
+      return structSnapshot(doc, outline)
+    }
+    return diffStructure(snap(idA), snap(idB))
+  },
+
   async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number) {
     await ready
     const render = (id: DocId, index: number) =>
@@ -532,6 +542,23 @@ const api = {
   async imagesToPdf(images: Uint8Array[], spec: ImagesToPdfSpec): Promise<Uint8Array> {
     await ready
     return transfer(imagesToPdf(mupdf, images, spec))
+  },
+
+  async attachments(id: DocId): Promise<AttachmentInfo[]> {
+    await ready
+    return listAttachments(entry(id).doc)
+  },
+
+  async attachmentData(id: DocId, name: string): Promise<Uint8Array | null> {
+    await ready
+    const data = attachmentData(entry(id).doc, name)
+    return data ? transfer(data) : null
+  },
+
+  async exportXfdf(id: DocId, filename: string): Promise<string> {
+    await ready
+    const doc = entry(id).doc
+    return exportXfdf(doc, formValuesOf(doc), filename)
   },
 
   async layers(id: DocId): Promise<{ name: string; visible: boolean }[]> {

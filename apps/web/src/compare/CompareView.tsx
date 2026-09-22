@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Grid3x3, Layers, Loader2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Grid3x3, Layers, ListTree, Loader2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { engine, renderPage } from '../engine/client'
@@ -9,6 +9,7 @@ import { pickFiles } from '../ui/files'
 import type { Change, ChangeKind } from './diff'
 import { buildReport } from './report'
 import { ALL_KINDS, useCompare } from './store'
+import { StructureView } from './StructureView'
 
 const GAP = 16
 const PAD = 24
@@ -229,6 +230,9 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
             <button role="tab" aria-selected={c.view === 'pixels'} className={`btn py-1 ${c.view === 'pixels' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => c.set({ view: 'pixels' })}>
               <Grid3x3 size={16} /> {t('compare.pixels')}
             </button>
+            <button role="tab" aria-selected={c.view === 'structure'} className={`btn py-1 ${c.view === 'structure' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => c.set({ view: 'structure' })}>
+              <ListTree size={16} /> {t('compare.structure')}
+            </button>
           </div>
           {c.view === 'overlay' && (
             <>
@@ -260,7 +264,8 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
             <button className="btn" onClick={c.reset}>{t('compare.change')}</button>
           </div>
         </div>
-        <div ref={scrollRef} className="compare min-h-0 flex-1 overflow-auto bg-[var(--canvas)]" aria-label={t('compare.title')}>
+        {c.view === 'structure' && <StructureView a={a} b={b} />}
+        <div ref={scrollRef} className={`compare min-h-0 flex-1 overflow-auto bg-[var(--canvas)] ${c.view === 'structure' ? 'hidden' : ''}`} aria-label={t('compare.title')}>
           <div style={{ height: v.getTotalSize(), position: 'relative' }}>
             {v.getVirtualItems().map((it) => {
               const pair = result.pairs[it.index]

@@ -3,7 +3,15 @@ import type { Align, FontPlan, TextStyle } from '../engine/textedit'
 import type { Point } from '../engine/annots'
 import type { Box } from '../engine/types'
 
-export type EditTool = 'edit' | 'add'
+export type EditTool = 'edit' | 'add' | 'image'
+
+/** Изображение выбрано и ожидает указания места вставки. */
+export interface PendingImage {
+  data: Uint8Array
+  width: number
+  height: number
+  name: string
+}
 
 /** Абзац или новый текст в редакторе на странице. */
 export interface Editing {
@@ -34,6 +42,8 @@ interface EditState {
   editing: Editing | null
   plan: FontPlan | null
   findOpen: boolean
+  image: PendingImage | null
+  setImage(image: PendingImage | null): void
   setTool(tool: EditTool): void
   setNewStyle(patch: Partial<TextStyle>): void
   start(e: Editing): void
@@ -49,6 +59,8 @@ export const useEdit = create<EditState>((set) => ({
   editing: null,
   plan: null,
   findOpen: false,
+  image: null,
+  setImage: (image) => set({ image, tool: image ? 'image' : 'edit' }),
   setTool: (tool) => set({ tool }),
   setNewStyle: (patch) => set((s) => ({ newStyle: { ...s.newStyle, ...patch } })),
   start: (editing) => set({ editing, plan: null }),

@@ -11,6 +11,8 @@ import { Viewer } from '../viewer/Viewer'
 import { gotoPage } from '../viewer/navigation'
 import { buildCms, sha256, verifySignature, type SignatureCheck } from './cms'
 import { certInfo, loadPkcs12, WrongPassword, type CertInfo, type SigningIdentity } from './pkcs12'
+import { useHandwriting } from './handwriting'
+import { SignaturePad } from './SignaturePad'
 import { embed, fillByteRange, locate, signedBytes, type SignatureOptions } from './prepare'
 
 /** Положение видимой подписи на странице. */
@@ -134,6 +136,9 @@ function SignForm({ doc }: { doc: OpenDoc }) {
   const [password, setPassword] = useState('')
   const [identity, setIdentity] = useState<{ id: SigningIdentity; info: CertInfo } | null>(null)
   const [visible, setVisible] = useState(true)
+  const handwriting = useHandwriting((s) => s.value)
+  const [useDrawing, setUseDrawing] = useState(false)
+  const [pad, setPad] = useState(false)
   const [reason, setReason] = useState('')
   const [location, setLocation] = useState('')
   const [contact, setContact] = useState('')
@@ -177,7 +182,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
         location: location || undefined,
         contactInfo: contact || undefined,
         date: now,
-        ...(visible && placement.rect && placement.page !== null ? { page: placement.page, rect: placement.rect, appearance: lines } : {}),
+        ...(visible && placement.rect && placement.page !== null ? { page: placement.page, rect: placement.rect, appearance: lines, handwriting: useDrawing && handwriting ? handwriting : undefined } : {}),
       }
       const signed = await signDocument(doc.id, identity.id, opts, timestamp && !localOnly)
       await openBytes(doc.name.replace(/\.pdf$/i, '') + '-signed.pdf', signed)
@@ -230,6 +235,12 @@ function SignForm({ doc }: { doc: OpenDoc }) {
                   <PenTool size={14} /> {placement.rect ? t('sign.redraw') : t('sign.draw')}
                 </button>
                 <p className="text-xs text-[var(--muted)]">{placement.rect ? t('sign.placed', { page: doc.info.pages[placement.page!]?.label }) : t('sign.drawHint')}</p>
+                <label className="flex items-center gap-2 pt-1">
+                  <input type="checkbox" checked={useDrawing && !!handwriting} onChange={(e) => (e.target.checked && !handwriting ? setPad(true) : setUseDrawing(e.target.checked))} />
+                  {t('sign.withDrawing')}
+                  {handwriting && <button className="text-xs text-[var(--accent)] underline" onClick={() => setPad(true)}>{t('sign.redrawSignature')}</button>}
+                </label>
+                {pad && <SignaturePad onCancel={() => setPad(false)} onDone={() => { setPad(false); setUseDrawing(true) }} />}
               </div>
             )}
             <label className="flex items-center gap-2"><input type="radio" checked={!visible} onChange={() => setVisible(false)} /> {t('sign.invisible')}</label>
