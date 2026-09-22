@@ -4,7 +4,7 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, Presentation, MoonStar, Columns2,
+  BookOpen, PanelTop, Barcode, ImageUp, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
@@ -13,6 +13,7 @@ import { pickFiles } from '../ui/files'
 import { useClientTool } from './dialogs/store'
 import { useView } from '../viewer/viewSettings'
 import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
+import { useBatch } from './batch/store'
 
 export type Category =
   | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'
@@ -56,6 +57,7 @@ export const tools: ToolDefinition[] = [
     run: async () => store().openFiles(await pickFiles({ accept: 'application/pdf', multiple: true })) },
   { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
     run: () => store().download() },
+  { id: 'batch', category: 'file', icon: Workflow, runsOn: 'client', featured: true, run: () => useBatch.getState().show() },
   { id: 'undo', category: 'file', icon: Undo2, runsOn: 'client', shortcut: 'Mod+Z', needsDoc: true, run: () => store().undo() },
   { id: 'redo', category: 'file', icon: Redo2, runsOn: 'client', shortcut: 'Mod+Shift+Z', needsDoc: true, run: () => store().redo() },
 
@@ -142,6 +144,7 @@ export const tools: ToolDefinition[] = [
       }
       store().setMode('compare')
     } },
+  { id: 'accessibility', category: 'inspect', icon: Accessibility, runsOn: 'client', needsDoc: true, run: dialog('accessibility') },
   { id: 'inspect', category: 'inspect', icon: ScanSearch, runsOn: 'client', featured: true, needsDoc: true, shortcut: 'Mod+I', run: switchMode('inspect') },
 
   // Диалог серверного инструмента отправляет текущий документ или выбранные файлы на обработку.
@@ -151,9 +154,12 @@ export const tools: ToolDefinition[] = [
   { id: 'repair', category: 'optimize', icon: Wrench, runsOn: 'client', needsDoc: true, run: dialog('repair') },
   { id: 'linearize', category: 'optimize', icon: Gauge, runsOn: 'server', run: server('linearize') },
   { id: 'toWord', category: 'convert', icon: FileText, runsOn: 'server', featured: true, run: server('toWord') },
+  { id: 'toPowerPoint', category: 'convert', icon: Presentation, runsOn: 'client', needsDoc: true, run: dialog('toPowerPoint') },
+  { id: 'toExcel', category: 'convert', icon: FileSpreadsheet, runsOn: 'server', run: server('toExcel') },
   { id: 'toImages', category: 'convert', icon: ImageDown, runsOn: 'client', featured: true, needsDoc: true, run: dialog('toImages') },
   { id: 'toText', category: 'convert', icon: FileCode2, runsOn: 'client', needsDoc: true, run: dialog('toText') },
   { id: 'fromOffice', category: 'convert', icon: FileType, runsOn: 'server', featured: true, run: server('fromOffice') },
+  { id: 'fromHtml', category: 'convert', icon: FileCode2, runsOn: 'client', featured: true, run: dialog('fromHtml') },
   { id: 'fromImages', category: 'convert', icon: Images, runsOn: 'client', featured: true, run: dialog('fromImages') },
   { id: 'pdfa', category: 'convert', icon: FileBadge, runsOn: 'server', run: server('pdfa') },
   { id: 'protect', category: 'security', icon: FileLock2, runsOn: 'client', featured: true, needsDoc: true, run: dialog('protect') },

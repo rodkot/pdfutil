@@ -1,9 +1,9 @@
-import { CheckCircle2, FileUp, Laptop, Loader2, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FileUp, Info, Laptop, Loader2, X, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useActiveDoc, useDocuments, type OpenDoc } from '../../store/documents'
 import { pickFiles } from '../../ui/files'
-import { dialogById, type DialogSpec, type FieldDef, type Values } from './specs'
+import { dialogById, runDialog, type DialogSpec, type FieldDef, type Report, type Values } from './specs'
 import { useClientTool } from './store'
 
 const STORAGE = 'pdfutil.ctool.'
@@ -42,7 +42,7 @@ export function formatRanges(pages: number[]): string {
   return out.join(', ')
 }
 
-export function ClientToolDialog() {
+export default function ClientToolDialog() {
   const id = useClientTool((s) => s.id)
   const doc = useActiveDoc()
   const spec = id ? dialogById(id) : undefined
@@ -66,13 +66,13 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<string | null>(null)
+  const [done, setDone] = useState<string | Report | null>(null)
 
   const run = async () => {
     setBusy(true)
     setError(null)
     try {
-      const message = await spec.run(values, doc as OpenDoc)
+      const message = await runDialog(spec, values, doc as OpenDoc)
       remember(spec, values)
       if (message) setDone(message)
       else close()
@@ -114,7 +114,24 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
         </header>
         {done ? (
           <div className="space-y-4 p-4">
-            <p role="status" className="flex items-start gap-2 text-sm"><CheckCircle2 size={18} className="shrink-0 text-green-600" /> {done}</p>
+            {typeof done === 'string' ? (
+              <p role="status" className="flex items-start gap-2 text-sm"><CheckCircle2 size={18} className="shrink-0 text-green-600" /> {done}</p>
+            ) : (
+              <>
+                <p role="status" className="text-sm font-medium">{done.summary}</p>
+                <ul className="max-h-[60vh] space-y-1.5 overflow-auto text-sm" aria-label={t('ctool.report')}>
+                  {done.items.map((it, i) => (
+                    <li key={i} className="flex items-start gap-2" data-status={it.status}>
+                      {it.status === 'pass' ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-green-600" />
+                        : it.status === 'fail' ? <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />
+                          : it.status === 'warn' ? <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                            : <Info size={16} className="mt-0.5 shrink-0 text-[var(--muted)]" />}
+                      <span>{it.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <div className="flex justify-end"><button className="btn-primary" onClick={close} autoFocus>{t('ctool.ok')}</button></div>
           </div>
         ) : (
@@ -145,7 +162,7 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
   )
 }
 
-function Field({ def, value, total, onChange }: { def: FieldDef; value: Values[string] | undefined; total: number; onChange: (v: Values[string]) => void }) {
+export function Field({ def, value, total, onChange }: { def: FieldDef; value: Values[string] | undefined; total: number; onChange: (v: Values[string]) => void }) {
   const { t, i18n } = useTranslation()
   const id = `ctool-${def.name}`
   const label = t(`ctool.${def.name}`)

@@ -119,3 +119,43 @@ def test_from_office(run):
 def test_pdfa(run):
     with pikepdf.open(io.BytesIO(run("pdfa", ["sample.pdf"], {"level": "2"}))) as pdf:
         assert pdf.open_metadata().pdfa_status == "2B"
+
+
+def _table_pdf() -> bytes:
+    """Таблица с границами, заголовком, текстом и числами в русском и английском форматах."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    rows = [["Товар", "Кол-во", "Цена"], ["Бумага", "10", "1 234,50"], ["Toner", "2", "1,234.75"], ["Код", "007", "0"]]
+    x, y, w, h = 72, 100, 150, 24
+    for r, row in enumerate(rows):
+        for c, text in enumerate(row):
+            rect = pymupdf.Rect(x + c * w, y + r * h, x + (c + 1) * w, y + (r + 1) * h)
+            page.draw_rect(rect, color=(0, 0, 0), width=0.8)
+            page.insert_text((rect.x0 + 4, rect.y1 - 7), text, fontname="helv", fontsize=10, fontfile=None)
+    return doc.tobytes()
+
+
+def test_to_excel_tables(run):
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(run("toExcel", [("table.pdf", _table_pdf())])))
+    ws = wb.worksheets[0]
+    assert ws.title == "p1-t1"
+    values = [[c.value for c in row] for row in ws.iter_rows()]
+    assert values[1][1] == 10
+    assert values[1][2] == 1234.5
+    assert values[2][2] == 1234.75
+    assert values[3][1] == "007"  # Значения с ведущими нулями остаются текстом.
+
+
+def test_to_excel_without_tables_explains(call):
+    r = call("toExcel", ["sample.pdf"])
+    assert r.status_code == 422
+    assert "No tables" in r.json()["detail"]
+
+
+def test_to_excel_text_layout(run):
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(run("toExcel", ["sample.pdf"], {"layout": "text"})))
+    assert "Глава 1" in " ".join(str(c.value) for c in wb.worksheets[0]["A"])

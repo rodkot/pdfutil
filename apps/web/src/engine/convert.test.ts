@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
-import { compressImages, documentText, imagesToPdf, pageImage, permissionBits, protectOptions, sanitize } from './convert'
+import { compressImages, documentText, htmlToPdf, imagesToPdf, pageImage, permissionBits, protectOptions, sanitize } from './convert'
 
 const bytes = (name: string) => new Uint8Array(readFileSync(fileURLToPath(new URL(`../../../../tests/fixtures/${name}`, import.meta.url))))
 const open = (b: Uint8Array) => mupdf.Document.openDocument(b, 'application/pdf').asPDF()!
@@ -100,5 +100,19 @@ describe('export', () => {
     expect(out.loadPage(0).getBounds()).toEqual([0, 0, 595, 842])
     const fit = open(imagesToPdf(mupdf, [png], { pageSize: 'fit', margin: 0 }))
     expect(fit.loadPage(0).getBounds()[2]).toBeGreaterThan(100)
+  })
+})
+
+describe('html', () => {
+  it('lays out HTML into small PDF pages with the text intact', () => {
+    const html = `<h1>Отчёт</h1><p>${'Длинный абзац текста. '.repeat(400)}</p><table><tr><td>a</td><td>б</td></tr></table>`
+    const out = open(htmlToPdf(mupdf, html, { width: 595, height: 842, margin: 50, fontSize: 11 }))
+    expect(out.countPages()).toBeGreaterThan(1)
+    expect(out.loadPage(0).getBounds()).toEqual([0, 0, 595, 842])
+    expect(out.loadPage(0).toStructuredText('').asText()).toContain('Отчёт')
+    // Поля соблюдены. Текста в крайних 40 пунктах нет.
+    let minX = Infinity
+    out.loadPage(0).toStructuredText('').walk({ onChar: (_c, o) => void (minX = Math.min(minX, o[0])) })
+    expect(minX).toBeGreaterThan(40)
   })
 })

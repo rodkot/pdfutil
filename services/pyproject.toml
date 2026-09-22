@@ -13,6 +13,7 @@ dependencies = [
   "pdf2docx>=0.5",
   "pikepdf>=9",
   "ocrmypdf>=16",
+  "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]

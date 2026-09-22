@@ -119,8 +119,9 @@ test('images to PDF from the home page', async ({ page }) => {
   const png = src.loadPage(0).toPixmap(mupdf.Matrix.scale(0.5, 0.5), mupdf.ColorSpace.DeviceRGB).asPNG()
   await page.goto('/')
   await page.getByRole('button', { name: /Изображения → PDF/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Изображения → PDF' })
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Выберите файлы' }).last().click()
+  await dialog.getByRole('button', { name: 'Выберите файлы' }).click()
   await (await chooser).setFiles([
     { name: 'one.png', mimeType: 'image/png', buffer: Buffer.from(png) },
     { name: 'two.png', mimeType: 'image/png', buffer: Buffer.from(png) },
@@ -136,4 +137,14 @@ test('sanitize removes metadata and can be undone', async ({ page }) => {
   await page.getByRole('button', { name: 'Применить' }).click()
   const doc = await downloadPdf(page)
   expect(doc.getMetaData('info:Producer') ?? '').toBe('')
+})
+
+test('PDF to PowerPoint in the browser', async ({ page }) => {
+  await openFixture(page, 'structure.pdf')
+  await runTool(page, 'PowerPoint')
+  const deck = await downloaded(page, () => page.getByRole('button', { name: 'Применить' }).click())
+  expect(deck.name).toBe('structure.pptx')
+  const { unzipSync } = await import('fflate')
+  const files = unzipSync(deck.data)
+  expect(Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))).toHaveLength(2)
 })

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import zipfile
@@ -192,3 +193,93 @@ def pdfa(ctx: Context) -> list[Output]:
         ctx.inputs[0], out, skip_text=True, output_type=f"pdfa-{ctx.params.level}", progress_bar=False
     )
     return [Output(out, out.name)]
+
+
+class ToExcelParams(BaseModel):
+    layout: Literal["tables", "text"] = Field(
+        "tables", description="tables: detected tables only; text: every line of text in columns"
+    )
+
+
+_NUMBER = re.compile(r"^-?\d[\d \u00a0.,]*$")
+
+
+def _cell(value: str | None) -> str | float:
+    """Числа записываем как числа, коды с ведущими нулями и прочие строки оставляем текстом. При
+    наличии запятой и точки последний разделитель отделяет дробную часть. Одиночная точка или
+    запятая тоже десятичная, повторяющиеся разделители и пробелы разбивают число на группы
+    разрядов.
+    """
+    if value is None:
+        return ""
+    s = value.strip()
+    if not _NUMBER.match(s) or (len(s) > 1 and s[0] == "0" and s[1].isdigit()):
+        return s
+    d = s.replace(" ", "").replace("\u00a0", "")
+    if "," in d and "." in d:
+        dec = "," if d.rfind(",") > d.rfind(".") else "."
+        d = d.replace("." if dec == "," else ",", "").replace(dec, ".")
+    elif d.count(",") == 1:
+        d = d.replace(",", ".")
+    elif d.count(",") > 1:
+        d = d.replace(",", "")
+    elif d.count(".") > 1:
+        d = d.replace(".", "")
+    try:
+        return float(d)
+    except ValueError:
+        return s
+
+
+def _text_rows(page: pymupdf.Page) -> list[list[str]]:
+    """По базовой линии группируем слова в строки, по широким промежуткам разделяем ячейки."""
+    rows: list[tuple[float, list[tuple[float, float, str]]]] = []
+    for x0, _y0, x1, y1, text, *_ in sorted(page.get_text("words"), key=lambda w: (round(w[3]), w[0])):
+        if rows and abs(rows[-1][0] - y1) < 3:
+            rows[-1][1].append((x0, x1, text))
+        else:
+            rows.append((y1, [(x0, x1, text)]))
+    out: list[list[str]] = []
+    for _baseline, words in rows:
+        cells: list[str] = []
+        end = None
+        for x0, x1, text in sorted(words):
+            if end is not None and x0 - end < 12:
+                cells[-1] += " " + text
+            else:
+                cells.append(text)
+            end = x1
+        out.append(cells)
+    return out
+
+
+@tool("toExcel", "convert", ToExcelParams)
+def to_excel(ctx: Context) -> list[Output]:
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
+
+    doc = pymupdf.open(ctx.inputs[0])
+    wb = Workbook()
+    wb.remove(wb.active)
+    for i, page in enumerate(doc):
+        if ctx.params.layout == "tables":
+            for n, table in enumerate(page.find_tables().tables, start=1):
+                ws = wb.create_sheet(f"p{i + 1}-t{n}"[:31])
+                for row in table.extract():
+                    ws.append([_cell(c) for c in row])
+        else:
+            rows = _text_rows(page)
+            if rows:
+                ws = wb.create_sheet(f"p{i + 1}")
+                for row in rows:
+                    ws.append([_cell(c) for c in row])
+        ctx.progress((i + 1) / doc.page_count, "extract")
+    if not wb.worksheets:
+        raise ToolError("No tables found. Try the “text” layout, or OCR for scans.")
+    for ws in wb.worksheets:
+        for col in ws.columns:
+            width = max((len(str(c.value)) for c in col if c.value is not None), default=8)
+            ws.column_dimensions[get_column_letter(col[0].column)].width = min(60, max(8, width + 2))
+    out = ctx.out(f"{ctx.stem()}.xlsx")
+    wb.save(out)
+    return [Output(out, out.name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]

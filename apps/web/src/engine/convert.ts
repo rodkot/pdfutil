@@ -429,3 +429,56 @@ export function imagesToPdf(lib: typeof M, images: Uint8Array[], spec: ImagesToP
     doc.destroy()
   }
 }
+
+// ---------------------------------------------------------------------------------------
+// Верстаем HTML и CSS в PDF средствами MuPDF без сети. Загружаем только встроенные изображения data:.
+
+export interface HtmlToPdfSpec {
+  width: number
+  height: number
+  /** Поле страницы в пунктах. */
+  margin: number
+  /** Начальный размер шрифта в пунктах. */
+  fontSize: number
+}
+
+export function htmlToPdf(lib: typeof M, html: string, spec: HtmlToPdfSpec): Uint8Array {
+  const css = `<style>@page{margin:${spec.margin}pt} body{font-family:sans-serif;font-size:${spec.fontSize}pt;line-height:1.4}
+pre,code{font-family:monospace;font-size:0.9em} pre{background:#f4f4f4;padding:6pt} table{border-collapse:collapse}
+td,th{border:0.5pt solid #999;padding:2pt 4pt} blockquote{margin-left:12pt;padding-left:8pt;border-left:2pt solid #ccc;color:#444}
+img{max-width:100%}</style>`
+  const source = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + css) : `<!doctype html><html><head><meta charset="utf-8">${css}</head><body>${html}</body></html>`
+  const src = lib.Document.openDocument(new TextEncoder().encode(source), 'text/html')
+  const buf = new lib.Buffer()
+  try {
+    src.layout(spec.width, spec.height, spec.fontSize)
+    const writer = new lib.DocumentWriter(buf, 'pdf', 'compress')
+    for (let i = 0; i < src.countPages(); i++) {
+      const page = src.loadPage(i)
+      try {
+        const dev = writer.beginPage(page.getBounds())
+        page.run(dev, lib.Matrix.identity)
+        writer.endPage()
+      } finally {
+        page.destroy()
+      }
+    }
+    writer.close()
+    // Движок встраивает шрифты целиком. Оставляем только использованные глифы.
+    const out = lib.Document.openDocument(buf.asUint8Array().slice(), 'application/pdf').asPDF()!
+    try {
+      out.subsetFonts()
+      const saved = out.saveToBuffer('garbage=compact,compress')
+      try {
+        return saved.asUint8Array().slice()
+      } finally {
+        saved.destroy()
+      }
+    } finally {
+      out.destroy()
+    }
+  } finally {
+    buf.destroy()
+    src.destroy()
+  }
+}

@@ -51,3 +51,11 @@ test('browser-only mode blocks every server tool and request', async ({ page }) 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Конфиденциальность' })).toContainText('Только в браузере')
 })
+
+test('PDF to Excel on the server offers the workbook', async ({ page }) => {
+  await openFixture(page, 'sample.pdf')
+  await runTool(page, 'Excel')
+  await page.getByLabel('Что извлекать').selectOption('text')
+  await page.getByRole('button', { name: 'Отправить и выполнить' }).click()
+  await expect(page.getByRole('link', { name: /sample\.xlsx/ })).toBeVisible({ timeout: 20_000 })
+})

@@ -6,7 +6,7 @@ The same engine, [MuPDF](https://mupdf.com), runs in the browser (`mupdf.js`, We
 server (PyMuPDF), so a page looks identical on both sides and edits can be replayed on either.
 **Documents are stored only in the user's browser tab.** They survive a reload of the tab (IndexedDB,
 scoped to the tab via sessionStorage) and are deleted once the tab is closed. Everything a browser can
-do runs locally. Only OCR, Office conversion, PDF → Word, PDF/A and Ghostscript compression go to a
+do runs locally. Only OCR, Office conversion, PDF → Word, PDF → Excel, PDF/A and Ghostscript compression go to a
 **stateless** server: the file travels with the request, is processed in a per-request scratch
 directory (tmpfs in Docker), the result comes back in the response, and the directory is deleted.
 There is no file storage, no job store and no queue on the server.
@@ -52,6 +52,13 @@ There is no file storage, no job store and no queue on the server.
 | Page tools in the browser: watermark (rotated, under or over content), page numbers, Bates numbering, headers/footers (placeholders {n}, {total}, {label}, {date}), split by ranges / every N pages / bookmarks (ZIP or tabs), crop margins, resize to a paper size, N-up, booklet, extract all images | ✅ |
 | Whole-file tools in the browser: AES-256 protection with permissions, password removal, repair, sanitise (scripts, metadata, attachments, links, comments), image compression with a size report, PDF → PNG/JPEG, PDF → Markdown/text/HTML/JSON, images → PDF | ✅ |
 | Privacy: browser-only mode, encrypted tab storage, memory-only option, erase all data, CSP and security headers | ✅ |
+| Viewer: single page, two-page spread and book layouts, night mode, full-screen presentation (F5); sidebar tabs for attachments (add, download, remove) and layers (show/hide, saved as the default state) | ✅ |
+| Insert images into pages (edit mode: drag a box or click); handwritten signature drawn on a pad, placed as an ink annotation or inside a visible digital signature (kept in memory only) | ✅ |
+| XFDF export/import of comments and form field values (threads kept, one undo step) | ✅ |
+| Compare → file structure: properties, pages, fonts, form fields, annotations, bookmarks, attachments, layers | ✅ |
+| Accessibility check (PDF/UA, Matterhorn basics): tags, alternative text, language, title, fonts, Unicode, tab order, scanned pages, field tooltips, link descriptions | ✅ |
+| HTML / Markdown → PDF in the browser (MuPDF layout engine, no remote resources), PDF → PowerPoint in the browser, PDF → Excel tables on the server | ✅ |
+| Batch processing: several files through a chain of steps (stamps, crop, resize, N-up, sanitise, rotate, compress, OCR, PDF/A, protect), presets, ZIP or tabs | ✅ |
 
 ## Layout
 
@@ -72,6 +79,9 @@ apps/web/          React + TypeScript + Vite
   src/engine/pageops.ts  stamps, images, imposition, resizing, layers, attachments (ops)
   src/engine/convert.ts  encryption, sanitising, image compression, PDF → images/text, images → PDF
   src/tools/dialogs/     browser-tool dialogs: fields described as data, form built automatically
+  src/tools/batch/       batch processing: pipeline.ts runs one file through a chain of steps
+  src/engine/xfdf.ts     XFDF import/export; a11y.ts accessibility check; pptx.ts PDF → PowerPoint
+  src/compare/structure.ts, snapshot.ts  structure comparison
   src/annotate/    annotation tools layer, toolbar, comments panel
   src/forms/       live form inputs over the page, form toolbar, field creation
 services/pdfutil/  FastAPI, stateless: POST /api/tools/{id} with files → result in the response

@@ -63,6 +63,7 @@ export type Progress = { stage: 'upload'; fraction: number } | { stage: 'process
 
 const MEDIA_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf', zip: 'application/zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   txt: 'text/plain', md: 'text/markdown', html: 'text/html', png: 'image/png', jpg: 'image/jpeg',
 }
 

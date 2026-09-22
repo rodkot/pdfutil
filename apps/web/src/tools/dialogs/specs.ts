@@ -4,6 +4,7 @@
  * из ctool.<имя>_<вариант> в i18n.
  */
 import { zipSync } from 'fflate'
+import { marked } from 'marked'
 import i18n from '../../i18n'
 import type { Rgb } from '../../engine/annots'
 import { engine } from '../../engine/client'
@@ -14,9 +15,15 @@ import type { Box } from '../../engine/types'
 import { useDocuments, type OpenDoc } from '../../store/documents'
 import { saveBytes } from '../../ui/files'
 import { imageBytes } from '../../ui/images'
+import { buildPptx } from '../../engine/pptx'
 import { byBookmarks, everyN, parsePageRanges, parseRangeGroups } from '../ranges'
 
 export type Values = Record<string, string | number | boolean | File[]>
+
+export interface Report {
+  summary: string
+  items: { status: 'pass' | 'fail' | 'warn' | 'info'; text: string }[]
+}
 
 export interface FieldDef {
   name: string
@@ -32,19 +39,27 @@ export interface FieldDef {
   when?: (v: Values) => boolean
 }
 
+/** Сведения о документе, необходимые шагу для открытой вкладки или файла в пакете. */
+export type DocLike = Pick<OpenDoc, 'id' | 'name' | 'info'>
+
 export interface DialogSpec {
   id: string
   fields: FieldDef[]
+  /**
+   * Операция по заданным значениям для инструментов с одной правкой. Используется и в пакетной
+   * обработке.
+   */
+  op?: (v: Values, doc: DocLike) => Op
   /**
    * Работает без открытого документа, например при сборке PDF из картинок. Обращаться к doc в этом
    * случае нельзя.
    */
   noDoc?: boolean
   /**
-   * При неверном диапазоне страниц или ошибке с ключом `ctool.err_*` выбрасывает RangeError. Если
-   * функция вернула строку, показываем её как результат и оставляем диалог открытым.
+   * Выбрасывает RangeError с ключом ctool.err_* или ошибкой диапазона. Если возвращена строка или
+   * отчёт, показываем результат и оставляем диалог открытым.
    */
-  run(v: Values, doc: OpenDoc): Promise<void | string>
+  run?: (v: Values, doc: OpenDoc) => Promise<void | string | Report>
 }
 
 const FONTS: BaseFont[] = ['Helvetica', 'Helvetica-Bold', 'Times-Roman', 'Times-Bold', 'Courier', 'Courier-Bold']
@@ -62,20 +77,19 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 const store = () => useDocuments.getState()
-const apply = (op: Op) => store().apply(op)
-const pagesOf = (v: Values, doc: OpenDoc, key = 'pages') => parsePageRanges(String(v[key] ?? ''), doc.info.pages.length)
+const pagesOf = (v: Values, doc: DocLike, key = 'pages') => parsePageRanges(String(v[key] ?? ''), doc.info.pages.length)
 
 /** По умолчанию берём страницы, выделенные в сетке, или весь документ. */
 const pagesField = (): FieldDef => ({ name: 'pages', kind: 'pages', default: '' })
 const fontField: FieldDef = { name: 'font', kind: 'select', default: 'Helvetica', options: FONTS }
 
-function sheet(v: Values, doc: OpenDoc): [number, number] {
+function sheet(v: Values, doc: DocLike): [number, number] {
   const [pw, ph] = v.paper === 'source' ? [doc.info.pages[0].width, doc.info.pages[0].height] : PAPER[String(v.paper)]
   const [a, b] = [Math.min(pw, ph), Math.max(pw, ph)]
   return v.orientation === 'landscape' ? [b, a] : v.orientation === 'portrait' ? [a, b] : [pw, ph]
 }
 
-function stamp(v: Values, doc: OpenDoc, extra: Partial<StampSpec> & Pick<StampSpec, 'text' | 'position'>): StampSpec {
+function stamp(v: Values, doc: DocLike, extra: Partial<StampSpec> & Pick<StampSpec, 'text' | 'position'>): StampSpec {
   return {
     pages: pagesOf(v, doc),
     font: String(v.font ?? 'Helvetica') as BaseFont,
@@ -115,9 +129,9 @@ export const dialogs: DialogSpec[] = [
       { name: 'underneath', kind: 'checkbox', default: false },
       pagesField(),
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       if (!String(v.text).trim()) throw new RangeError('text')
-      return apply({ type: 'stamp', spec: stamp(v, doc, { text: String(v.text), position: v.position as StampPosition, rotate: Number(v.rotate), underneath: !!v.underneath, margin: 36 }) })
+      return ({ type: 'stamp', spec: stamp(v, doc, { text: String(v.text), position: v.position as StampPosition, rotate: Number(v.rotate), underneath: !!v.underneath, margin: 36 }) })
     },
   },
   {
@@ -133,7 +147,7 @@ export const dialogs: DialogSpec[] = [
       { name: 'margin', kind: 'number', default: 10, min: 0, max: 100 },
       pagesField(),
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       const ru = i18n.language === 'ru'
       const templates: Record<string, string> = {
         page: ru ? 'Страница {n}' : 'Page {n}',
@@ -141,7 +155,7 @@ export const dialogs: DialogSpec[] = [
         custom: String(v.template),
       }
       const text = templates[String(v.format)] ?? String(v.format)
-      return apply({ type: 'stamp', spec: stamp(v, doc, { text, position: v.position as StampPosition, startNumber: Number(v.startNumber) }) })
+      return ({ type: 'stamp', spec: stamp(v, doc, { text, position: v.position as StampPosition, startNumber: Number(v.startNumber) }) })
     },
   },
   {
@@ -157,8 +171,8 @@ export const dialogs: DialogSpec[] = [
       { name: 'margin', kind: 'number', default: 8, min: 0, max: 100 },
       pagesField(),
     ],
-    run: (v, doc) =>
-      apply({
+    op: (v, doc) =>
+      ({
         type: 'stamp',
         spec: stamp(v, doc, {
           text: '{bates}', position: v.position as StampPosition,
@@ -181,7 +195,7 @@ export const dialogs: DialogSpec[] = [
       { name: 'margin', kind: 'number', default: 10, min: 0, max: 100 },
       pagesField(),
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       const slots: [string, StampPosition][] = [
         ['headerLeft', 'top-left'], ['headerCenter', 'top-center'], ['headerRight', 'top-right'],
         ['footerLeft', 'bottom-left'], ['footerCenter', 'bottom-center'], ['footerRight', 'bottom-right'],
@@ -190,7 +204,7 @@ export const dialogs: DialogSpec[] = [
         .filter(([k]) => String(v[k] ?? '').trim())
         .map(([k, position]) => ({ type: 'stamp', spec: stamp(v, doc, { text: String(v[k]), position }) }))
       if (!ops.length) throw new RangeError('text')
-      return apply(ops.length === 1 ? ops[0] : { type: 'batch', label: 'Header & footer', ops })
+      return (ops.length === 1 ? ops[0] : { type: 'batch', label: 'Header & footer', ops })
     },
   },
   {
@@ -233,7 +247,7 @@ export const dialogs: DialogSpec[] = [
       { name: 'left', kind: 'number', default: 10, min: 0, step: 0.5 },
       pagesField(),
     ],
-    run: async (v, doc) => {
+    op: (v, doc) => {
       const [t, r, b, l] = ['top', 'right', 'bottom', 'left'].map((k) => Number(v[k]) * MM)
       // Для страниц одного размера создаём общую операцию, для остальных рассчитываем собственную
       // рамку.
@@ -248,7 +262,7 @@ export const dialogs: DialogSpec[] = [
         bySize.set(key, e)
       }
       const ops: Op[] = [...bySize.values()].map((e) => ({ type: 'crop', pages: e.pages, box: e.box }))
-      await apply(ops.length === 1 ? ops[0] : { type: 'batch', label: 'Crop', ops })
+      return ops.length === 1 ? ops[0] : { type: 'batch', label: 'Crop', ops }
     },
   },
   {
@@ -259,9 +273,9 @@ export const dialogs: DialogSpec[] = [
       { name: 'keepOrientation', kind: 'checkbox', default: true },
       pagesField(),
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       const [width, height] = PAPER[String(v.paper)]
-      return apply({ type: 'resize', spec: { pages: pagesOf(v, doc), width, height, mode: v.resizeMode as 'fit' | 'fill', keepOrientation: !!v.keepOrientation } })
+      return ({ type: 'resize', spec: { pages: pagesOf(v, doc), width, height, mode: v.resizeMode as 'fit' | 'fill', keepOrientation: !!v.keepOrientation } })
     },
   },
   {
@@ -273,13 +287,13 @@ export const dialogs: DialogSpec[] = [
       { name: 'margin', kind: 'number', default: 5, min: 0, max: 50 },
       { name: 'gap', kind: 'number', default: 3, min: 0, max: 50 },
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       const [cols, rows] = String(v.layout).split('x').map(Number)
       let [width, height] = sheet(v, doc)
       // В режиме auto для широких макетов используем альбомные листы, например для двух книжных
       // страниц рядом.
       if (v.orientation === 'auto' && (cols > rows) === width < height) [width, height] = [height, width]
-      return apply({ type: 'impose', spec: { cols, rows, width, height, margin: Number(v.margin) * MM, gap: Number(v.gap) * MM } })
+      return ({ type: 'impose', spec: { cols, rows, width, height, margin: Number(v.margin) * MM, gap: Number(v.gap) * MM } })
     },
   },
   {
@@ -289,9 +303,9 @@ export const dialogs: DialogSpec[] = [
       { name: 'margin', kind: 'number', default: 5, min: 0, max: 50 },
       { name: 'gap', kind: 'number', default: 0, min: 0, max: 50 },
     ],
-    run: (v, doc) => {
+    op: (v, doc) => {
       const [a, b] = sheet({ ...v, orientation: 'portrait' }, doc)
-      return apply({ type: 'impose', spec: { cols: 2, rows: 1, width: b, height: a, margin: Number(v.margin) * MM, gap: Number(v.gap) * MM, booklet: true } })
+      return ({ type: 'impose', spec: { cols: 2, rows: 1, width: b, height: a, margin: Number(v.margin) * MM, gap: Number(v.gap) * MM, booklet: true } })
     },
   },
   {
@@ -324,6 +338,46 @@ const PERMISSIONS = ['print', 'printHq', 'copy', 'modify', 'annotate', 'forms', 
 
 // Операции над всем файлом, перенесённые с сервера в браузер.
 dialogs.push(
+  {
+    id: 'accessibility',
+    fields: [],
+    run: async (_v, doc): Promise<Report> => {
+      const checks = await engine().accessibility(doc.id)
+      const order = { fail: 0, warn: 1, info: 2, pass: 3 }
+      const items = checks
+        .sort((a, b) => order[a.status] - order[b.status])
+        .map((c) => ({ status: c.status, text: i18n.t(`a11y.${c.id}_${c.status}`, { defaultValue: i18n.t(`a11y.${c.id}`, c.params ?? {}), ...(c.params ?? {}) }) }))
+      const fails = checks.filter((c) => c.status === 'fail').length
+      return { summary: fails ? i18n.t('a11y.summaryFail', { count: fails }) : i18n.t('a11y.summaryPass'), items }
+    },
+  },
+  {
+    id: 'fromHtml',
+    noDoc: true,
+    fields: [
+      { name: 'sourceFiles', kind: 'files', default: [], accept: '.html,.htm,.xhtml,.md,.markdown,.txt,text/html,text/markdown,text/plain' },
+      { name: 'markdown', kind: 'textarea', default: '' },
+      { name: 'paper', kind: 'select', default: 'A4', options: Object.keys(PAPER) },
+      { name: 'margin', kind: 'number', default: 20, min: 0, max: 60 },
+      { name: 'size', kind: 'number', default: 11, min: 6, max: 24 },
+    ],
+    run: async (v) => {
+      const files = (v.sourceFiles as File[]) ?? []
+      const sources: { name: string; html: string }[] = []
+      for (const f of files) {
+        const text = await f.text()
+        const isHtml = /\.x?html?$/i.test(f.name) || f.type === 'text/html'
+        sources.push({ name: f.name.replace(/\.[^.]+$/, '') + '.pdf', html: isHtml ? text : await marked.parse(text) })
+      }
+      if (String(v.markdown).trim()) sources.push({ name: 'markdown.pdf', html: await marked.parse(String(v.markdown)) })
+      if (!sources.length) throw new RangeError('noFiles')
+      const [width, height] = PAPER[String(v.paper)]
+      for (const s of sources) {
+        const bytes = await engine().htmlToPdf(s.html, { width, height, margin: Number(v.margin) * MM, fontSize: Number(v.size) })
+        await store().openBytes(s.name, bytes)
+      }
+    },
+  },
   {
     id: 'protect',
     fields: [
@@ -362,8 +416,8 @@ dialogs.push(
       { name: 'links', kind: 'checkbox', default: false },
       { name: 'annotations', kind: 'checkbox', default: false },
     ],
-    run: (v) =>
-      apply({
+    op: (v) =>
+      ({
         type: 'sanitize',
         spec: { javascript: !!v.javascript, metadata: !!v.metadata, attachments: !!v.attachments, links: !!v.links, annotations: !!v.annotations },
       }),
@@ -402,6 +456,21 @@ dialogs.push(
     },
   },
   {
+    id: 'toPowerPoint',
+    fields: [
+      { name: 'dpi', kind: 'select', default: '150', options: ['96', '150', '200', '300'] },
+      { name: 'imageFormat', kind: 'select', default: 'jpeg', options: ['jpeg', 'png'] },
+    ],
+    run: async (v, doc) => {
+      const pages = doc.info.pages.map((_, i) => i)
+      const format = v.imageFormat === 'png' ? 'png' : 'jpeg'
+      const images = await engine().pageImages(doc.id, { pages, dpi: Number(v.dpi), format, quality: 85 })
+      const texts = await Promise.all(pages.map((i) => engine().getPageText(doc.id, i)))
+      const slides = pages.map((i) => ({ data: images[i], format, width: doc.info.pages[i].width, height: doc.info.pages[i].height, text: texts[i] }) as const)
+      saveBytes(`${baseName(doc)}.pptx`, buildPptx(slides, doc.info.meta.title || baseName(doc)), 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
+    },
+  },
+  {
     id: 'toText',
     fields: [{ name: 'textFormat', kind: 'select', default: 'md', options: ['md', 'txt', 'html', 'json'] }],
     run: async (v, doc) => {
@@ -430,3 +499,9 @@ dialogs.push(
 )
 
 export const dialogById = (id: string) => dialogs.find((d) => d.id === id)
+
+/** Запускает инструмент диалога для активного документа. */
+export function runDialog(spec: DialogSpec, v: Values, doc: OpenDoc): Promise<void | string | Report> {
+  if (spec.run) return spec.run(v, doc)
+  return store().apply(spec.op!(v, doc))
+}

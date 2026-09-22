@@ -5,7 +5,8 @@ import { useActiveDoc, useDocuments } from './store/documents'
 import { startSession } from './store/session'
 import { useToolShortcuts } from './tools/shortcuts'
 import { ServerToolDialog } from './server/ServerToolDialog'
-import { ClientToolDialog } from './tools/dialogs/ClientToolDialog'
+import { useClientTool } from './tools/dialogs/store'
+import { useBatch } from './tools/batch/store'
 import { CommandPalette } from './ui/CommandPalette'
 import { isPdf } from './ui/files'
 import { Home } from './ui/Home'
@@ -24,6 +25,9 @@ const CompareView = lazy(() => import('./compare/CompareView').then((m) => ({ de
 const EditView = lazy(() => import('./edit/EditView').then((m) => ({ default: m.EditView })))
 const RedactView = lazy(() => import('./redact/RedactView').then((m) => ({ default: m.RedactView })))
 const SignView = lazy(() => import('./sign/SignView').then((m) => ({ default: m.SignView })))
+// Диалоги инструментов тоже загружаются по запросу.
+const ClientToolDialog = lazy(() => import('./tools/dialogs/ClientToolDialog'))
+const BatchDialog = lazy(() => import('./tools/batch/BatchDialog'))
 const InspectView = lazy(() => import('./inspect/InspectView').then((m) => ({ default: m.InspectView })))
 
 // Переменная на уровне модуля исключает повторное восстановление при двойном запуске эффектов в
@@ -38,6 +42,8 @@ export default function App() {
   const setError = useDocuments((s) => s.setError)
   const openFiles = useDocuments((s) => s.openFiles)
   const [palette, setPalette] = useState(false)
+  const toolOpen = useClientTool((s) => s.id !== null)
+  const batchOpen = useBatch((s) => s.open)
   const [dragOver, setDragOver] = useState(false)
   const togglePalette = useCallback(() => setPalette((p) => !p), [])
   useToolShortcuts(togglePalette)
@@ -124,7 +130,10 @@ export default function App() {
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ServerToolDialog />
-      <ClientToolDialog />
+      <Suspense fallback={null}>
+        {toolOpen && <ClientToolDialog />}
+        {batchOpen && <BatchDialog />}
+      </Suspense>
       <PrivacyDialog />
       <Presentation />
 

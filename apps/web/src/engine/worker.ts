@@ -11,9 +11,10 @@ import { prepareSignature, readSignatures, type SignatureOptions } from '../sign
 import * as inspect from '../inspect/inspect'
 import { docContext, pageObjects, type DocContext, type PageObject } from '../inspect/pageObjects'
 import { findTextMatches, formValuesOf, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
-import { compressImages, documentText, imagesToPdf, pageImage, protectOptions, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
+import { compressImages, documentText, htmlToPdf, imagesToPdf, pageImage, protectOptions, type HtmlToPdfSpec, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
 import { applyOp, type Op } from './ops'
 import { exportXfdf } from './xfdf'
+import { checkAccessibility, type A11yCheck } from './a11y'
 import { attachmentData, extractImages, listAttachments, listLayers, type AttachmentInfo, type ExtractedImage } from './pageops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
 import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
@@ -539,6 +540,11 @@ const api = {
     return documentText(entry(id).doc, format)
   },
 
+  async htmlToPdf(html: string, spec: HtmlToPdfSpec): Promise<Uint8Array> {
+    await ready
+    return transfer(htmlToPdf(mupdf, html, spec))
+  },
+
   async imagesToPdf(images: Uint8Array[], spec: ImagesToPdfSpec): Promise<Uint8Array> {
     await ready
     return transfer(imagesToPdf(mupdf, images, spec))
@@ -559,6 +565,11 @@ const api = {
     await ready
     const doc = entry(id).doc
     return exportXfdf(doc, formValuesOf(doc), filename)
+  },
+
+  async accessibility(id: DocId): Promise<A11yCheck[]> {
+    await ready
+    return checkAccessibility(entry(id).doc)
   },
 
   async layers(id: DocId): Promise<{ name: string; visible: boolean }[]> {
