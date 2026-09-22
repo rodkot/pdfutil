@@ -80,6 +80,18 @@
   when: pdfutil_compose.changed | bool
   changed_when: false
 
+# Старые версии pdfutil остаются в docker с тегами и занимают по ~1.3 ГБ; prune их не
+# трогает. Удаляем только образы pdfutil, кроме текущих (откат — через реестр own-git).
+- name: Удалить старые образы pdfutil на сервере
+  ansible.builtin.shell:
+    cmd: >-
+      docker images --format '{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }}'
+      | grep -E '^{{ pdfutil_image_prefix }}-(web|api):'
+      | grep -vxF -e '{{ pdfutil_image_web }}' -e '{{ pdfutil_image_api }}'
+      | xargs -r docker rmi
+  register: pdfutil_old_images
+  changed_when: pdfutil_old_images.stdout | length > 0
+
 - name: Опубликовать через Nginx Proxy Manager
   ansible.builtin.include_tasks: npm.yml
   when: pdfutil_npm_enabled | bool
