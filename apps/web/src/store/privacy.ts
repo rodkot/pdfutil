@@ -1,0 +1,59 @@
+/**
+ * В настройках просмотрщика локальный режим блокирует все запросы с данными документа, а persist
+ * сохраняет открытые документы в зашифрованном виде до закрытия вкладки.
+ */
+import { create } from 'zustand'
+import { setPersistence } from './session'
+
+interface Privacy {
+  localOnly: boolean
+  persist: boolean
+  setLocalOnly(on: boolean): void
+  setPersist(on: boolean): void
+}
+
+const KEY = 'pdfutil.privacy'
+
+function load(): Pick<Privacy, 'localOnly' | 'persist'> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Privacy>
+    return { localOnly: v.localOnly === true, persist: v.persist !== false }
+  } catch {
+    return { localOnly: false, persist: true }
+  }
+}
+
+function save(p: Pick<Privacy, 'localOnly' | 'persist'>) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p))
+  } catch {
+    /* Настройки действуют до перезагрузки. */
+  }
+}
+
+const initial = load()
+setPersistence(initial.persist)
+
+export const usePrivacy = create<Privacy>((set, get) => ({
+  ...initial,
+  setLocalOnly: (localOnly) => {
+    set({ localOnly })
+    save({ localOnly, persist: get().persist })
+  },
+  setPersist: (persist) => {
+    set({ persist })
+    setPersistence(persist)
+    save({ localOnly: get().localOnly, persist })
+  },
+}))
+
+/** Сетевые функции выбрасывают эту ошибку при включённом локальном режиме. */
+export class LocalOnlyError extends Error {
+  constructor() {
+    super('localOnly')
+  }
+}
+
+export function assertNetworkAllowed() {
+  if (usePrivacy.getState().localOnly) throw new LocalOnlyError()
+}

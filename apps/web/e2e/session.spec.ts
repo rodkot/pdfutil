@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
+import * as mupdf from 'mupdf'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../../tests/fixtures/${name}`, import.meta.url))
 
@@ -45,12 +47,12 @@ test('another tab does not see this tab’s documents', async ({ page, context }
 })
 
 test('a locked document asks for the password again after reload and keeps its edits', async ({ page }) => {
-  await openFixture(page)
-  await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Найти инструмент…').fill('паролем')
-  await page.keyboard.press('Enter')
-  await page.getByLabel('Пароль на открытие').fill('1234')
-  await page.getByRole('button', { name: 'Запустить' }).click()
+  const src = mupdf.Document.openDocument(readFileSync(fixture('sample.pdf')), 'application/pdf').asPDF()!
+  const locked = src.saveToBuffer('encrypt=aes-256,user-password=1234,owner-password=o').asUint8Array()
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Перетащите PDF/ }).click()
+  await (await chooser).setFiles({ name: 'sample-protected.pdf', mimeType: 'application/pdf', buffer: Buffer.from(locked) })
   await page.getByPlaceholder('Пароль').fill('1234')
   await page.locator('form').getByRole('button', { name: 'Открыть' }).click()
   await expect(page.locator('.viewer .page').first()).toBeVisible()

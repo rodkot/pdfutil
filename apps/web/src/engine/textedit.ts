@@ -9,6 +9,7 @@
  */
 import type * as M from 'mupdf'
 import { restoreRedactMarks, takeRedactMarks, type Point, type Rgb } from './annots'
+import { appendContent } from './draw'
 import type { Box } from './types'
 
 export const BASE_FONTS = [
@@ -428,37 +429,6 @@ export function toUnicodeCMap(map: Map<number, number>): string {
   ].join('\n')
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** Префикс, ещё не занятый ресурсами страницы. */
-function uniqueTag(resources: M.PDFObject): string {
-  const taken = (tag: string) => {
-    let hit = false
-    resources.forEach((dict) => {
-      if (dict.isDictionary()) dict.forEach((_v, k) => (hit ||= String(k).startsWith(tag)))
-    })
-    return hit
-  }
-  let n = 1
-  while (taken(`Pdfu${n}`)) n++
-  return `Pdfu${n}`
-}
-
-/** Декодированный текст потока содержимого или массива потоков. */
-function streamsText(contents: M.PDFObject): string {
-  const parts = contents.isArray() ? Array.from({ length: contents.length }, (_, i) => contents.get(i)) : [contents]
-  return parts
-    .map((p) => {
-      const b = p.readStream()
-      try {
-        return b.asString()
-      } finally {
-        b.destroy()
-      }
-    })
-    .join('\n')
-}
-
 export function applyTextEdit(lib: typeof M, doc: M.PDFDocument, pageIndex: number, edit: TextEdit): FontPlan {
   const page = doc.loadPage(pageIndex)
   try {
@@ -503,60 +473,12 @@ export function applyTextEdit(lib: typeof M, doc: M.PDFDocument, pageIndex: numb
       }
     })
 
-    // Рисуем в одностраничном PDF с тем же MediaBox. Затем добавляем содержимое этой страницы к
-    // исходной, присваивая ресурсам новые имена. Вставляем содержимое напрямую, чтобы упростить
-    // последующее удаление данных. При обёртывании в Form XObject следующая правка заставляет MuPDF
-    // создать копию объекта, которую можно потерять при сохранении с устранением дубликатов. Переходим
-    // от экранных координат к пользовательским, а затем к координатам временной страницы.
-    const pobj = doc.findPage(pageIndex)
-    const mb = pobj.getInheritable('MediaBox')
-    const [mx0, my0, mx1, my1] = [0, 1, 2, 3].map((i) => mb.get(i).asNumber())
-    const [W, H] = [mx1 - mx0, my1 - my0]
-    const toTemp = lib.Matrix.concat(lib.Matrix.invert(page.getTransform()), [1, 0, 0, -1, -mx0, my1])
-    const out = new lib.Buffer()
-    const writer = new lib.DocumentWriter(out, 'pdf', '')
-    const dev = writer.beginPage([0, 0, W, H])
-    dev.fillText(text, toTemp, lib.ColorSpace.DeviceRGB, edit.style.color, 1)
-    dev.close()
-    writer.endPage()
-    writer.close()
-    const tmp = lib.Document.openDocument(out.asUint8Array().slice(), 'application/pdf').asPDF()!
-    try {
-      const tp = tmp.findPage(0)
-      let content = streamsText(tp.get('Contents'))
-
-      // При объединении меняем имена ресурсов, исключая конфликты с ресурсами страницы.
-      if (pobj.get('Resources').isNull()) pobj.put('Resources', pobj.getInheritable('Resources')) // Делаем унаследованные ресурсы локальными.
-      const res = pobj.get('Resources')
-      const tag = uniqueTag(res)
-      tp.get('Resources').forEach((dict, category) => {
-        if (!dict.isDictionary()) return
-        if (res.get(category).isNull()) res.put(category, doc.newDictionary())
-        dict.forEach((value, key) => {
-          const name = `${tag}${key}`
-          const obj = doc.graftObject(value)
-          if (category === 'Font' && !plan.substituted) {
-            // У подмножества шрифта может отсутствовать cmap. Без ToUnicode текст нельзя искать и
-            // копировать. При записи Identity-H идентификатор CID равен номеру глифа, поэтому строим
-            // таблицу по нарисованным глифам.
-            obj.put('ToUnicode', doc.addStream(toUnicodeCMap(drawn), {}))
-          }
-          res.get(category).put(name, obj)
-          content = content.replace(new RegExp(`/${escapeRegExp(String(key))}(?=[\\s/\\[<(]|$)`, 'g'), `/${name}`)
-        })
-      })
-
-      // Изолируем графическое состояние исходного содержимого от добавленного.
-      const cur = pobj.get('Contents')
-      const arr = doc.newArray()
-      arr.push(doc.addStream('q\n', {}))
-      if (cur.isArray()) for (let i = 0; i < cur.length; i++) arr.push(cur.get(i))
-      else if (!cur.isNull()) arr.push(cur)
-      arr.push(doc.addStream(`\nQ\nq 1 0 0 1 ${mx0} ${my0} cm\n${content}\nQ\n`, {}))
-      pobj.put('Contents', arr)
-    } finally {
-      tmp.destroy()
-    }
+    appendContent(lib, doc, pageIndex, page, (dev, toTemp) => dev.fillText(text, toTemp, lib.ColorSpace.DeviceRGB, edit.style.color, 1), {
+      // У подмножества шрифта может отсутствовать cmap. Без ToUnicode текст нельзя искать и
+      // копировать. При записи Identity-H идентификатор CID равен номеру глифа, поэтому строим таблицу
+      // по нарисованным глифам.
+      onFont: plan.substituted ? undefined : (obj) => obj.put('ToUnicode', doc.addStream(toUnicodeCMap(drawn), {})),
+    })
     return plan
   } finally {
     page.destroy()

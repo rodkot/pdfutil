@@ -3,12 +3,14 @@ import {
   ArrowDownUp, Combine, Copy, Download, FileDiff, FileInput, FileLock2, FileOutput, FileSearch, FileText,
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
-  ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch,
+  ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
+  BookOpen, PanelTop, Barcode, ImageUp,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
 import { useServerTool } from '../server/store'
 import { pickFiles } from '../ui/files'
+import { useClientTool } from './dialogs/store'
 
 export type Category =
   | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'
@@ -44,6 +46,7 @@ function pageCount(): number {
 
 const switchMode = (mode: Mode) => () => store().setMode(mode)
 const server = (id: string) => () => useServerTool.getState().open(id)
+const dialog = (id: string) => () => useClientTool.getState().open(id)
 
 export const tools: ToolDefinition[] = [
   // Файл
@@ -74,8 +77,12 @@ export const tools: ToolDefinition[] = [
       for (const f of files) await store().apply({ type: 'insertFrom', at: pageCount(), data: new Uint8Array(await f.arrayBuffer()) })
       store().setMode('pages')
     } },
-  { id: 'split', category: 'pages', icon: Scissors, runsOn: 'client', featured: true, needsDoc: true,
-    run: switchMode('pages') },
+  { id: 'split', category: 'pages', icon: Scissors, runsOn: 'client', featured: true, needsDoc: true, run: dialog('split') },
+  { id: 'crop', category: 'pages', icon: Crop, runsOn: 'client', needsDoc: true, run: dialog('crop') },
+  { id: 'resize', category: 'pages', icon: Scaling, runsOn: 'client', needsDoc: true, run: dialog('resize') },
+  { id: 'nup', category: 'pages', icon: LayoutPanelLeft, runsOn: 'client', needsDoc: true, run: dialog('nup') },
+  { id: 'booklet', category: 'pages', icon: BookOpen, runsOn: 'client', needsDoc: true, run: dialog('booklet') },
+  { id: 'extractImages', category: 'edit', icon: ImageUp, runsOn: 'client', needsDoc: true, run: dialog('extractImages') },
   { id: 'rotateCw', category: 'pages', icon: RotateCw, runsOn: 'client', shortcut: 'R', needsDoc: true, featured: true,
     run: () => store().apply({ type: 'rotate', pages: targetPages(), delta: 90 }) },
   { id: 'rotateCcw', category: 'pages', icon: RotateCcw, runsOn: 'client', shortcut: 'Shift+R', needsDoc: true,
@@ -130,22 +137,25 @@ export const tools: ToolDefinition[] = [
 
   // Диалог серверного инструмента отправляет текущий документ или выбранные файлы на обработку.
   { id: 'ocr', category: 'ocr', icon: ScanText, runsOn: 'server', featured: true, run: server('ocr') },
-  { id: 'compress', category: 'optimize', icon: Minimize2, runsOn: 'server', featured: true, run: server('compress') },
-  { id: 'repair', category: 'optimize', icon: Wrench, runsOn: 'server', run: server('repair') },
+  { id: 'compress', category: 'optimize', icon: Minimize2, runsOn: 'client', featured: true, needsDoc: true, run: dialog('compress') },
+  { id: 'compressServer', category: 'optimize', icon: Minimize2, runsOn: 'server', run: server('compress') },
+  { id: 'repair', category: 'optimize', icon: Wrench, runsOn: 'client', needsDoc: true, run: dialog('repair') },
   { id: 'linearize', category: 'optimize', icon: Gauge, runsOn: 'server', run: server('linearize') },
   { id: 'toWord', category: 'convert', icon: FileText, runsOn: 'server', featured: true, run: server('toWord') },
-  { id: 'toImages', category: 'convert', icon: ImageDown, runsOn: 'server', featured: true, run: server('toImages') },
-  { id: 'toText', category: 'convert', icon: FileCode2, runsOn: 'server', run: server('toText') },
+  { id: 'toImages', category: 'convert', icon: ImageDown, runsOn: 'client', featured: true, needsDoc: true, run: dialog('toImages') },
+  { id: 'toText', category: 'convert', icon: FileCode2, runsOn: 'client', needsDoc: true, run: dialog('toText') },
   { id: 'fromOffice', category: 'convert', icon: FileType, runsOn: 'server', featured: true, run: server('fromOffice') },
-  { id: 'fromImages', category: 'convert', icon: Images, runsOn: 'server', featured: true, run: server('fromImages') },
+  { id: 'fromImages', category: 'convert', icon: Images, runsOn: 'client', featured: true, run: dialog('fromImages') },
   { id: 'pdfa', category: 'convert', icon: FileBadge, runsOn: 'server', run: server('pdfa') },
-  { id: 'protect', category: 'security', icon: FileLock2, runsOn: 'server', featured: true, run: server('protect') },
-  { id: 'unlock', category: 'security', icon: KeyRound, runsOn: 'server', run: server('unlock') },
-  { id: 'sanitize', category: 'security', icon: Eraser, runsOn: 'server', run: server('sanitize') },
+  { id: 'protect', category: 'security', icon: FileLock2, runsOn: 'client', featured: true, needsDoc: true, run: dialog('protect') },
+  { id: 'unlock', category: 'security', icon: KeyRound, runsOn: 'client', needsDoc: true, run: dialog('unlock') },
+  { id: 'sanitize', category: 'security', icon: Eraser, runsOn: 'client', needsDoc: true, run: dialog('sanitize') },
   { id: 'redact', category: 'security', icon: SquareDashedMousePointer, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('redact') },
   { id: 'sign', category: 'security', icon: Signature, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('sign') },
-  { id: 'watermark', category: 'security', icon: Stamp, runsOn: 'client', featured: true, soon: true },
-  { id: 'pageNumbers', category: 'security', icon: Hash, runsOn: 'client', soon: true },
+  { id: 'watermark', category: 'security', icon: Stamp, runsOn: 'client', featured: true, needsDoc: true, run: dialog('watermark') },
+  { id: 'pageNumbers', category: 'pages', icon: Hash, runsOn: 'client', featured: true, needsDoc: true, run: dialog('pageNumbers') },
+  { id: 'headerFooter', category: 'pages', icon: PanelTop, runsOn: 'client', needsDoc: true, run: dialog('headerFooter') },
+  { id: 'bates', category: 'security', icon: Barcode, runsOn: 'client', needsDoc: true, run: dialog('bates') },
 ]
 
 export const toolById = (id: string) => tools.find((t) => t.id === id)

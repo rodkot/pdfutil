@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, Redo2, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setLanguage } from '../i18n'
@@ -7,6 +7,8 @@ import { toolById } from '../tools/registry'
 import { formatShortcut } from '../tools/shortcuts'
 import { fitZoom } from '../viewer/layout'
 import { gotoPage } from '../viewer/navigation'
+import { usePrivacy } from '../store/privacy'
+import { usePrivacyDialog } from './PrivacyDialog'
 import { useTheme } from './theme'
 
 const MODES: { id: Mode; ready: boolean }[] = [
@@ -37,6 +39,8 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
   const { docs, activeId, mode, zoom, currentPage, activate, close, setMode, setZoom, undo, redo } = useDocuments()
   const { theme, toggle } = useTheme()
   const run = (id: string) => void toolById(id)?.run?.()
+  const localOnly = usePrivacy((p) => p.localOnly)
+  const showPrivacy = usePrivacyDialog((p) => p.show)
 
   return (
     <header className="toolbar flex flex-col border-b border-[var(--border)] bg-[var(--panel)]">
@@ -82,6 +86,15 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
 
         <button className="btn hidden text-[var(--muted)] sm:flex" onClick={onPalette} title={t('toolbar.palette')}>
           <Command size={14} /> <span className="text-xs">{formatShortcut('Mod+K')}</span>
+        </button>
+        <button
+          className={`btn text-xs ${localOnly ? 'text-emerald-600' : 'text-[var(--muted)]'}`}
+          onClick={showPrivacy}
+          title={t('privacy.title')}
+          aria-label={t('privacy.title')}
+        >
+          {localOnly ? <ShieldCheck size={16} /> : <ShieldOff size={16} />}
+          <span className="hidden lg:inline">{localOnly ? t('privacy.badgeLocal') : t('privacy.badgeHybrid')}</span>
         </button>
         <IconButton label={t('toolbar.language')} onClick={() => setLanguage(i18n.language === 'ru' ? 'en' : 'ru')}>
           <Languages size={18} />

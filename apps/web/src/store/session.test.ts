@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { deleteDoc, heartbeat, loadSession, patchDoc, purgeStale, putDoc, resetSessionCache, STALE_MS, type SessionDoc } from './session'
+import { deleteDoc, heartbeat, loadSession, pack, patchDoc, purgeStale, putDoc, resetSessionCache, setPersistence, STALE_MS, unpack, wipeAll, type SessionDoc } from './session'
 
 // Минимальная реализация sessionStorage для каждой тестовой вкладки.
 function useTab(storage: Map<string, string>) {
@@ -8,6 +8,7 @@ function useTab(storage: Map<string, string>) {
   globalThis.sessionStorage = {
     getItem: (k: string) => storage.get(k) ?? null,
     setItem: (k: string, v: string) => void storage.set(k, v),
+    removeItem: (k: string) => void storage.delete(k),
   } as Storage
 }
 
@@ -65,5 +66,57 @@ describe('session persistence', () => {
     expect((await loadSession()).map((d) => d.uid)).toEqual(['mine'])
     useTab(closed)
     expect(await loadSession()).toEqual([])
+  })
+
+  it('stores only ciphertext and keeps binary op data', async () => {
+    const tab = new Map<string, string>()
+    useTab(tab)
+    const secret = new TextEncoder().encode('%PDF secret payload')
+    await putDoc({ ...doc('enc'), original: secret })
+    await patchDoc('enc', { history: [{ type: 'insertFrom', at: 0, data: new Uint8Array([1, 2, 3]) }] })
+
+    // В записях нет открытого текста.
+    const raw = await new Promise<unknown[]>((resolve) => {
+      const req = indexedDB.open('pdfutil-session')
+      req.onsuccess = () => {
+        const all = req.result.transaction('blobs').objectStore('blobs').getAll()
+        all.onsuccess = () => resolve(all.result)
+      }
+    })
+    const bytes = new Uint8Array((raw[0] as { data: ArrayBuffer }).data)
+    expect(new TextDecoder().decode(bytes)).not.toContain('secret')
+
+    useTab(tab)
+    const [back] = await loadSession()
+    expect(new TextDecoder().decode(back.original)).toBe('%PDF secret payload')
+    expect(back.history).toEqual([{ type: 'insertFrom', at: 0, data: new Uint8Array([1, 2, 3]) }])
+  })
+
+  it('cannot read leftovers without the tab key', async () => {
+    const tab = new Map<string, string>()
+    useTab(tab)
+    await putDoc(doc('k'))
+    tab.delete('pdfutil-session-key') // Вкладка закрылась, ключ утрачен, но данные остались.
+    useTab(tab)
+    expect(await loadSession()).toEqual([])
+  })
+
+  it('keeps nothing when persistence is off, and wipes everything', async () => {
+    const tab = new Map<string, string>()
+    useTab(tab)
+    await putDoc(doc('kept'))
+    setPersistence(false)
+    await putDoc(doc('memory'))
+    setPersistence(true)
+    useTab(tab)
+    expect((await loadSession()).map((d) => d.uid)).toEqual(['kept'])
+    await wipeAll()
+    useTab(tab)
+    expect(await loadSession()).toEqual([])
+  })
+
+  it('packs nested binary data', () => {
+    const v = { a: 1, b: [new Uint8Array([9, 8]), { c: new Uint8Array(0) }], s: 'тест' }
+    expect(unpack(pack(v))).toEqual(v)
   })
 })

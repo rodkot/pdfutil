@@ -5,10 +5,12 @@ import { useActiveDoc, useDocuments } from './store/documents'
 import { startSession } from './store/session'
 import { useToolShortcuts } from './tools/shortcuts'
 import { ServerToolDialog } from './server/ServerToolDialog'
+import { ClientToolDialog } from './tools/dialogs/ClientToolDialog'
 import { CommandPalette } from './ui/CommandPalette'
 import { isPdf } from './ui/files'
 import { Home } from './ui/Home'
 import { PasswordPrompt } from './ui/PasswordPrompt'
+import { PrivacyDialog } from './ui/PrivacyDialog'
 import { Toolbar } from './ui/Toolbar'
 import { PagesGrid } from './viewer/PagesGrid'
 import { Sidebar } from './viewer/Sidebar'
@@ -121,6 +123,8 @@ export default function App() {
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ServerToolDialog />
+      <ClientToolDialog />
+      <PrivacyDialog />
 
       {dragOver && (
         <div className="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-2xl border-4 border-dashed border-[var(--accent)] bg-[var(--accent)]/10 text-xl font-medium">

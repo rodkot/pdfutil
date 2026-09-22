@@ -1,6 +1,8 @@
 import type * as mupdf from 'mupdf'
 import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setField, stripMetadata, updateAnnot, type AnnotPatch, type AnnotSpec, type ImageRedaction, type NewField } from './annots'
+import { applyStamp, attachFile, detachFile, impose, insertImage, resizePages, setLayers, type AttachSpec, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
 import { applyTextEdit, type TextEdit } from './textedit'
+import { sanitize, type SanitizeSpec } from './convert'
 import type { Box } from './types'
 
 /**
@@ -33,6 +35,17 @@ export type Op =
   | { type: 'stripMetadata' }
   /** Заменить текст области или добавить текст по алгоритму из textedit.ts. */
   | { type: 'editText'; page: number; edit: TextEdit }
+  /** Водяные знаки, номера страниц, нумерация Бейтса и колонтитулы. */
+  | { type: 'stamp'; spec: StampSpec }
+  | { type: 'insertImage'; spec: InsertImageSpec }
+  /** Компоновка страниц по несколько на листе или в буклет. */
+  | { type: 'impose'; spec: ImposeSpec }
+  | { type: 'resize'; spec: ResizeSpec }
+  | { type: 'setLayers'; visible: boolean[] }
+  | { type: 'attach'; spec: AttachSpec }
+  | { type: 'detach'; name: string }
+  /** Удалить выбранные сценарии, метаданные, вложения, ссылки и комментарии. */
+  | { type: 'sanitize'; spec: SanitizeSpec }
   /** Несколько операций за один шаг истории, например импорт данных формы. */
   | { type: 'batch'; label: string; ops: Op[] }
 
@@ -118,6 +131,30 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'stripMetadata':
       stripMetadata(doc)
       break
+    case 'stamp':
+      applyStamp(ctx.lib, doc, op.spec)
+      break
+    case 'insertImage':
+      insertImage(ctx.lib, doc, op.spec)
+      break
+    case 'impose':
+      impose(doc, op.spec)
+      break
+    case 'resize':
+      resizePages(doc, op.spec)
+      break
+    case 'setLayers':
+      setLayers(doc, op.visible)
+      break
+    case 'attach':
+      attachFile(doc, op.spec)
+      break
+    case 'detach':
+      detachFile(doc, op.name)
+      break
+    case 'sanitize':
+      sanitize(doc, op.spec)
+      break
     case 'batch':
       for (const o of op.ops) applyOp(doc, o, ctx)
       break
@@ -161,6 +198,22 @@ export function describeOp(op: Op): string {
       return 'Apply redactions'
     case 'stripMetadata':
       return 'Remove metadata'
+    case 'stamp':
+      return 'Stamp pages'
+    case 'insertImage':
+      return 'Insert image'
+    case 'impose':
+      return op.spec.booklet ? 'Booklet' : 'N-up'
+    case 'resize':
+      return 'Resize pages'
+    case 'setLayers':
+      return 'Layers'
+    case 'attach':
+      return `Attach ${op.spec.name}`
+    case 'detach':
+      return `Remove attachment ${op.name}`
+    case 'sanitize':
+      return 'Sanitize'
     case 'batch':
       return op.label
   }

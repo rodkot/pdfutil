@@ -12,6 +12,8 @@ services:
       PDFUTIL_SCRATCH_DIR: /scratch
       PDFUTIL_MAX_CONCURRENT: "2"
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /scratch:size=2g,mode=1777
       - /tmp:size=512m,mode=1777 # Временные файлы LibreOffice и Tesseract

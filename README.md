@@ -6,10 +6,28 @@ The same engine, [MuPDF](https://mupdf.com), runs in the browser (`mupdf.js`, We
 server (PyMuPDF), so a page looks identical on both sides and edits can be replayed on either.
 **Documents are stored only in the user's browser tab.** They survive a reload of the tab (IndexedDB,
 scoped to the tab via sessionStorage) and are deleted once the tab is closed. Everything a browser can
-do runs locally. Heavy work (OCR, Office conversion, PDF/A, compression) is sent to a **stateless**
-server: the file travels with the request, is processed in a per-request scratch directory (tmpfs in
-Docker), the result comes back in the response, and the directory is deleted. There is no file storage,
-no job store and no queue on the server.
+do runs locally. Only OCR, Office conversion, PDF → Word, PDF/A and Ghostscript compression go to a
+**stateless** server: the file travels with the request, is processed in a per-request scratch
+directory (tmpfs in Docker), the result comes back in the response, and the directory is deleted.
+There is no file storage, no job store and no queue on the server.
+
+## Privacy and security
+
+- **Local first.** Password protection (AES-256), removing a password, repair, sanitising, compression,
+  PDF → images/text/Markdown, images → PDF, watermarks, page numbers, splitting and every editing mode
+  run in the browser. Server tools are marked in the UI and show a notice before anything is uploaded.
+- **Browser only mode** (the shield in the toolbar) blocks every request that carries document data;
+  server tools and signature timestamps are disabled. The only thing a timestamp ever sends is a hash.
+- **Encrypted tab storage.** Documents kept for reloads are encrypted with AES-GCM; the key lives only in
+  the tab's sessionStorage, so leftovers after a crash can't be read. Storage can be switched off
+  (memory only), and "Erase all data" removes everything from the device.
+- **Strict headers.** nginx sends a Content Security Policy that allows no other origins (scripts, the
+  WebAssembly module and the worker come from the app itself; network calls only to `/api`),
+  `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, HSTS, a restrictive Permissions-Policy.
+  API responses are `Cache-Control: no-store`.
+- **Server.** No access logs (nginx and uvicorn), read-only container filesystem, tmpfs scratch space,
+  no swap for the API container (`memswap_limit`), all capabilities dropped, `no-new-privileges`.
+- PDF JavaScript is never executed; links from documents open only for `http(s)` targets.
 
 ## Status
 
@@ -31,6 +49,9 @@ no job store and no queue on the server.
 | Digital signatures, in the browser (the key never leaves it): PAdES B-B / B-T (`ETSI.CAdES.detached`, signing-certificate-v2, RFC 3161 timestamp via a stateless server relay), RSA and ECDSA, modern and legacy `.p12/.pfx`, visible or invisible, incremental so earlier signatures stay valid; verification of all signatures (integrity, coverage, certificate, timestamp) | ✅ |
 | Redaction: mark areas, text, or search results (email, phones, cards, passport, SNILS, INN, IP presets), review, apply — text, image pixels and vector art are removed from the file, not covered; optional metadata removal | ✅ |
 | Compare: pixel-by-pixel view (heat map, share of changed pixels, sensitivity) and a pixel mode that lists every visible difference | ✅ |
+| Page tools in the browser: watermark (rotated, under or over content), page numbers, Bates numbering, headers/footers (placeholders {n}, {total}, {label}, {date}), split by ranges / every N pages / bookmarks (ZIP or tabs), crop margins, resize to a paper size, N-up, booklet, extract all images | ✅ |
+| Whole-file tools in the browser: AES-256 protection with permissions, password removal, repair, sanitise (scripts, metadata, attachments, links, comments), image compression with a size report, PDF → PNG/JPEG, PDF → Markdown/text/HTML/JSON, images → PDF | ✅ |
+| Privacy: browser-only mode, encrypted tab storage, memory-only option, erase all data, CSP and security headers | ✅ |
 
 ## Layout
 
@@ -48,6 +69,9 @@ apps/web/          React + TypeScript + Vite
   src/edit/        in-place text editor, edit toolbar, find & replace
   src/sign/        pkcs12.ts (keys), prepare.ts (PDF placeholders, incremental save), cms.ts (CMS, TSA, verify), UI
   src/redact/      redaction marks, pattern search, apply dialog
+  src/engine/pageops.ts  stamps, images, imposition, resizing, layers, attachments (ops)
+  src/engine/convert.ts  encryption, sanitising, image compression, PDF → images/text, images → PDF
+  src/tools/dialogs/     browser-tool dialogs: fields described as data, form built automatically
   src/annotate/    annotation tools layer, toolbar, comments panel
   src/forms/       live form inputs over the page, form toolbar, field creation
 services/pdfutil/  FastAPI, stateless: POST /api/tools/{id} with files → result in the response
@@ -101,7 +125,8 @@ Server settings (environment, prefix `PDFUTIL_`): `SCRATCH_DIR`, `MAX_UPLOAD_MB`
 ## Adding a tool
 
 - **Browser tool:** add an entry to `apps/web/src/tools/registry.ts`. If it changes the document, add an
-  `Op` to `src/engine/ops.ts` so it gets undo/redo for free.
+  `Op` to `src/engine/ops.ts` so it gets undo/redo for free. Settings go in `src/tools/dialogs/specs.ts`
+  (a list of fields plus `run`); labels come from `ctool.*` keys in `src/i18n`.
 - **Server tool:** add a function with `@tool(...)` in `services/pdfutil/tools/`, plus a registry entry
   with `run: server('<id>')` in the web app. The settings form is generated from the params model; labels
   come from `param.*` keys in `src/i18n`.

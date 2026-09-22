@@ -1,4 +1,5 @@
 import { AlertTriangle, BadgeCheck, ChevronRight, FileKey2, Loader2, PenTool, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react'
+import { assertNetworkAllowed, usePrivacy } from '../store/privacy'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
@@ -22,6 +23,8 @@ const usePlacement = create<{ drawing: boolean; page: number | null; rect: Box |
 
 /** Просит сервер передать запрос RFC 3161 службе меток времени. */
 async function fetchTimestamp(req: Uint8Array): Promise<Uint8Array> {
+  // Передаётся только хеш подписи, но локальный режим запрещает и этот запрос.
+  assertNetworkAllowed()
   const r = await fetch('/api/tsa', { method: 'POST', body: req as BlobPart, headers: { 'Content-Type': 'application/timestamp-query' } })
   if (!r.ok) throw new Error(`TSA: ${r.status} ${(await r.json().catch(() => ({}))).detail ?? r.statusText}`)
   return new Uint8Array(await r.arrayBuffer())
@@ -134,7 +137,8 @@ function SignForm({ doc }: { doc: OpenDoc }) {
   const [reason, setReason] = useState('')
   const [location, setLocation] = useState('')
   const [contact, setContact] = useState('')
-  const [timestamp, setTimestamp] = useState(true)
+  const localOnly = usePrivacy((p) => p.localOnly)
+  const [timestamp, setTimestamp] = useState(!localOnly)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -175,7 +179,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
         date: now,
         ...(visible && placement.rect && placement.page !== null ? { page: placement.page, rect: placement.rect, appearance: lines } : {}),
       }
-      const signed = await signDocument(doc.id, identity.id, opts, timestamp)
+      const signed = await signDocument(doc.id, identity.id, opts, timestamp && !localOnly)
       await openBytes(doc.name.replace(/\.pdf$/i, '') + '-signed.pdf', signed)
       setMode('sign')
       placement.set({ drawing: false, page: null, rect: null })
@@ -233,7 +237,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
           <input className="input w-full" placeholder={t('sign.reason')} aria-label={t('sign.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
           <input className="input w-full" placeholder={t('sign.location')} aria-label={t('sign.location')} value={location} onChange={(e) => setLocation(e.target.value)} />
           <input className="input w-full" placeholder={t('sign.contact')} aria-label={t('sign.contact')} value={contact} onChange={(e) => setContact(e.target.value)} />
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={timestamp} onChange={(e) => setTimestamp(e.target.checked)} /> <span>{t('sign.timestampOpt')}<span className="block text-xs text-[var(--muted)]">{t('sign.timestampHint')}</span></span></label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={timestamp && !localOnly} disabled={localOnly} onChange={(e) => setTimestamp(e.target.checked)} /> <span>{t('sign.timestampOpt')}<span className="block text-xs text-[var(--muted)]">{t('sign.timestampHint')}</span></span></label>
           <button className="btn-primary flex w-full items-center justify-center gap-2 disabled:opacity-40" disabled={!ready || busy} onClick={() => void sign()}>
             {busy && <Loader2 size={15} className="animate-spin" />} {t('sign.sign')}
           </button>

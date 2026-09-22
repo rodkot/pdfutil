@@ -3,6 +3,7 @@
  * результат приходит в ответе. Сервер не хранит документы.
  */
 import { unzipSync } from 'fflate'
+import { assertNetworkAllowed } from '../store/privacy'
 
 export interface JsonSchemaProp {
   type?: 'string' | 'boolean' | 'integer' | 'number' | 'array'
@@ -33,9 +34,19 @@ export interface ResultFile {
 
 export class ServerError extends Error {}
 
+function isLocalOnly(): boolean {
+  try {
+    assertNetworkAllowed()
+    return false
+  } catch {
+    return true
+  }
+}
+
 let toolsPromise: Promise<ServerTool[]> | null = null
 
 export function fetchTools(): Promise<ServerTool[]> {
+  if (isLocalOnly()) return Promise.reject(new ServerError('localOnly'))
   toolsPromise ??= fetch('/api/tools')
     .then((r) => {
       if (!r.ok) throw new ServerError('offline')
@@ -70,6 +81,11 @@ export function runTool(
   onProgress: (p: Progress) => void,
   signal?: AbortSignal,
 ): Promise<ResultFile[]> {
+  try {
+    assertNetworkAllowed()
+  } catch {
+    return Promise.reject(new ServerError('localOnly'))
+  }
   return new Promise((resolve, reject) => {
     const form = new FormData()
     for (const f of files) form.append('files', f.blob, f.name)

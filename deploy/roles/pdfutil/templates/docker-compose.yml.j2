@@ -21,7 +21,11 @@ services:
     container_name: {{ pdfutil_container_api }}
     restart: unless-stopped
     mem_limit: {{ pdfutil_mem_limit_api }}
+    # Без swap: содержимое tmpfs и памяти процесса не должно попадать на диск.
+    memswap_limit: {{ pdfutil_mem_limit_api }}
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       TZ: "{{ pdfutil_tz }}"
       PDFUTIL_SCRATCH_DIR: /scratch

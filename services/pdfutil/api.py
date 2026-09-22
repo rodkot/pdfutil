@@ -43,6 +43,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="PDFUtil API", version="0.2.0", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def no_store(request: Request, call_next: Any) -> Response:
+    """Результаты содержат пользовательские документы. Запрещаем кэширование на всём пути."""
+    response: Response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"ok": True}

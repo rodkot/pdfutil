@@ -1,6 +1,7 @@
 import { Command } from 'cmdk'
 import { useTranslation } from 'react-i18next'
 import { useDocuments } from '../store/documents'
+import { usePrivacy } from '../store/privacy'
 import { tools, type Category } from '../tools/registry'
 import { formatShortcut } from '../tools/shortcuts'
 import { toolFilter } from './filter'
@@ -10,6 +11,7 @@ const ORDER: Category[] = ['file', 'view', 'pages', 'annotate', 'edit', 'forms',
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const hasDoc = useDocuments((s) => !!s.activeId)
+  const localOnly = usePrivacy((s) => s.localOnly)
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[15vh]" onClick={onClose}>
@@ -29,7 +31,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             return (
               <Command.Group key={cat} heading={t(`cat.${cat}`)}>
                 {items.map((tool) => {
-                  const disabled = tool.soon || (tool.needsDoc && !hasDoc)
+                  const disabled = tool.soon || (tool.needsDoc && !hasDoc) || (localOnly && tool.runsOn === 'server')
                   return (
                     <Command.Item
                       key={tool.id}

@@ -44,7 +44,7 @@ function Dialog({ id }: { id: string }) {
         setTool(found)
         setValues(defaults(found))
       },
-      (e) => setPhase({ kind: 'error', message: e instanceof ServerError && e.message === 'offline' ? t('server.offline') : String(e.message) }),
+      (e) => setPhase({ kind: 'error', message: serverMessage(e as Error, t) }),
     )
   }, [id, t])
 
@@ -84,7 +84,7 @@ function Dialog({ id }: { id: string }) {
       else close()
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      setPhase({ kind: 'error', message: e instanceof ServerError && e.message === 'offline' ? t('server.offline') : (e as Error).message })
+      setPhase({ kind: 'error', message: serverMessage(e as Error, t) })
     }
   }
 
@@ -117,6 +117,12 @@ function Dialog({ id }: { id: string }) {
         </header>
 
         <div className="flex-1 space-y-4 overflow-auto p-4">
+          {phase.kind === 'form' && (
+            <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              <Server size={14} className="mt-0.5 shrink-0 text-amber-600" />
+              <span>{t('server.uploadNotice')}</span>
+            </p>
+          )}
           {phase.kind === 'error' && <p role="alert" className="rounded-md bg-red-500/10 p-3 text-sm text-red-600">{phase.message}</p>}
           {!tool && phase.kind === 'form' && <Loader2 className="mx-auto animate-spin text-[var(--muted)]" />}
 
@@ -187,13 +193,19 @@ function Dialog({ id }: { id: string }) {
             <span className="mr-auto flex items-center gap-1 text-xs text-[var(--muted)]"><ShieldCheck size={12} /> {t('server.privacy')}</span>
             <button className="btn" onClick={dismiss}>{t('server.cancel')}</button>
             <button className="btn-primary disabled:opacity-40" disabled={!canRun || running} onClick={() => void run()}>
-              {running ? <Loader2 size={16} className="animate-spin" /> : t('server.run')}
+              {running ? <Loader2 size={16} className="animate-spin" /> : t('server.sendAndRun')}
             </button>
           </footer>
         )}
       </div>
     </div>
   )
+}
+
+function serverMessage(e: Error, t: (k: string) => string): string {
+  if (e instanceof ServerError && e.message === 'offline') return t('server.offline')
+  if (e instanceof ServerError && e.message === 'localOnly') return t('privacy.blocked')
+  return e.message
 }
 
 function formatSize(bytes: number): string {

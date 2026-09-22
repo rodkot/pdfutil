@@ -9,7 +9,9 @@ import { prepareSignature, readSignatures, type SignatureOptions } from '../sign
 import * as inspect from '../inspect/inspect'
 import { docContext, pageObjects, type DocContext, type PageObject } from '../inspect/pageObjects'
 import { findTextMatches, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
+import { compressImages, documentText, imagesToPdf, pageImage, protectOptions, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
 import { applyOp, type Op } from './ops'
+import { extractImages, listLayers, type ExtractedImage } from './pageops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
 import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
 
@@ -50,6 +52,34 @@ function openPdf(bytes: Uint8Array, password?: string): M.PDFDocument {
     throw new Error('Invalid password')
   }
   return pdf
+}
+
+/** Байты текущего состояния с сохранением исходного шифрования. */
+function snapshot(e: Entry, options = 'garbage=compact'): Uint8Array {
+  const buf = e.doc.saveToBuffer(options)
+  try {
+    return buf.asUint8Array().slice()
+  } finally {
+    buf.destroy()
+  }
+}
+
+/** Для обработки всего файла выделяем копию, чтобы открытый документ оставался прежним. */
+function workingCopy(e: Entry): M.PDFDocument {
+  return openPdf(snapshot(e), e.password)
+}
+
+function saveCopy(doc: M.PDFDocument, options: string): Uint8Array {
+  const buf = doc.saveToBuffer(options)
+  try {
+    return buf.asUint8Array().slice()
+  } finally {
+    buf.destroy()
+  }
+}
+
+function transfer(bytes: Uint8Array): Uint8Array {
+  return Comlink.transfer(bytes, [bytes.buffer])
 }
 
 function toBox(r: M.Rect | { x: number; y: number; w: number; h: number }): Box {
@@ -409,6 +439,104 @@ const api = {
     let ctx = objectContexts.get(id)
     if (!ctx) objectContexts.set(id, (ctx = docContext(doc)))
     return pageObjects(doc, index, ctx)
+  },
+
+  /** Для разбиения сохраняем каждую заданную группу страниц отдельным документом. */
+  async split(id: DocId, groups: number[][]): Promise<Uint8Array[]> {
+    await ready
+    const e = entry(id)
+    const bytes = snapshot(e)
+    const out = groups.map((g) => {
+      const part = openPdf(bytes, e.password)
+      try {
+        part.rearrangePages(g)
+        const b = part.saveToBuffer('garbage=compact,compress')
+        const u = b.asUint8Array().slice()
+        b.destroy()
+        return u
+      } finally {
+        part.destroy()
+      }
+    })
+    return Comlink.transfer(out, out.map((u) => u.buffer))
+  },
+
+  async extractImages(id: DocId): Promise<ExtractedImage[]> {
+    await ready
+    const doc = entry(id).doc
+    const refs = inspect.listImages(doc).filter((i) => i.ref !== null) as { ref: number; pages: number[] }[]
+    const out = extractImages(doc, refs)
+    return Comlink.transfer(out, out.map((o) => o.data.buffer))
+  },
+
+  /** Копия текущего состояния с шифрованием AES-256. */
+  async protect(id: DocId, spec: ProtectSpec): Promise<Uint8Array> {
+    await ready
+    const options = protectOptions(spec)
+    // Повторное шифрование начинаем с расшифрованной копии.
+    const copy = openPdf(snapshot(entry(id), 'decrypt,garbage=compact'))
+    try {
+      return transfer(saveCopy(copy, options))
+    } finally {
+      copy.destroy()
+    }
+  },
+
+  /** Текущее состояние без шифрования. Пароль уже введён при открытии. */
+  async decrypted(id: DocId): Promise<Uint8Array> {
+    await ready
+    return transfer(snapshot(entry(id), 'decrypt,garbage=compact,compress'))
+  },
+
+  /**
+   * Перезаписываем с нуля. MuPDF восстанавливает повреждённые таблицы xref при открытии и очищает
+   * потоки содержимого.
+   */
+  async repair(id: DocId): Promise<Uint8Array> {
+    await ready
+    const copy = workingCopy(entry(id))
+    try {
+      return transfer(saveCopy(copy, 'garbage=compact,clean,sanitize,compress'))
+    } finally {
+      copy.destroy()
+    }
+  },
+
+  async compress(id: DocId, spec: CompressSpec): Promise<{ bytes: Uint8Array; stats: CompressStats; before: number }> {
+    await ready
+    const e = entry(id)
+    const before = e.ops.length ? snapshot(e, 'garbage=compact,compress').length : e.original.length
+    const copy = workingCopy(e)
+    try {
+      const stats = compressImages(mupdf, copy, spec)
+      copy.subsetFonts()
+      const bytes = saveCopy(copy, 'garbage=deduplicate,compress,compress-images,compress-fonts,clean,sanitize')
+      return Comlink.transfer({ bytes, stats, before }, [bytes.buffer])
+    } finally {
+      copy.destroy()
+    }
+  },
+
+  async pageImages(id: DocId, spec: ImageExportSpec): Promise<Uint8Array[]> {
+    await ready
+    const doc = entry(id).doc
+    const out = spec.pages.map((i) => pageImage(mupdf, doc, i, spec))
+    return Comlink.transfer(out, out.map((u) => u.buffer))
+  },
+
+  async text(id: DocId, format: TextFormat): Promise<string> {
+    await ready
+    return documentText(entry(id).doc, format)
+  },
+
+  async imagesToPdf(images: Uint8Array[], spec: ImagesToPdfSpec): Promise<Uint8Array> {
+    await ready
+    return transfer(imagesToPdf(mupdf, images, spec))
+  },
+
+  async layers(id: DocId): Promise<{ name: string; visible: boolean }[]> {
+    await ready
+    return listLayers(entry(id).doc)
   },
 
   async inspect(id: DocId) {

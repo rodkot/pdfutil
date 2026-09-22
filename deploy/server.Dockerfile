@@ -21,5 +21,6 @@ RUN pip install .
 USER pdfutil
 ENV PDFUTIL_SCRATCH_DIR=/tmp/pdfutil HOME=/tmp
 EXPOSE 8000
-# Пустое имя хоста позволяет Uvicorn слушать интерфейсы контейнера, включая петлевой.
-CMD ["uvicorn", "pdfutil.api:app", "--host", "", "--port", "8000", "--proxy-headers"]
+# Отключаем журнал доступа. Пустой адрес позволяет Uvicorn слушать интерфейсы контейнера, включая
+# петлевой.
+CMD ["uvicorn", "pdfutil.api:app", "--host", "", "--port", "8000", "--proxy-headers", "--no-access-log", "--no-server-header"]
