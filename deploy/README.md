@@ -36,6 +36,10 @@ ansible-playbook pdfutil.yml
 
 Без публикации (например, пока нет DNS): `ansible-playbook pdfutil.yml -e pdfutil_npm_enabled=false`.
 
+После успешной выкатки плейбук удаляет из реестра Forgejo старые версии образов,
+оставляя последние `pdfutil_keep_versions` (по умолчанию 2 — текущая и предыдущая для
+отката), и сразу запускает cron `cleanup_packages`, чтобы освободить место на диске сервера.
+
 ## Что нужно сделать руками
 
 - **DNS**: A-запись `pdfutil.example` должна указывать на адрес из `PDFUTIL_HOST`. Плейбук проверяет её до обращения к Let's Encrypt и

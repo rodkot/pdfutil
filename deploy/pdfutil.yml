@@ -123,3 +123,74 @@
   gather_subset: ['!all', '!min', 'network']
   roles:
     - pdfutil
+
+# Каждая выкатка оставляет в реестре Forgejo образы на ~1.3 ГБ, а реестр живёт на
+# том же диске сервера. После успешной выкатки оставляем последние
+# pdfutil_keep_versions версий (текущая — всегда) и сразу чистим осиротевшие слои.
+- name: Очистка старых версий в реестре own-git
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    registry: "{{ pdfutil_registry | default('registry.example') }}"
+    registry_user: "{{ pdfutil_registry_user | default('rodkot') }}"
+    forgejo_api: "https://{{ registry }}/api/v1"
+    forgejo_user: "{{ hostvars['pdfutil_target'].forgejo_admin_user }}"
+    forgejo_password: "{{ hostvars['pdfutil_target'].forgejo_admin_password }}"
+    keep: "{{ pdfutil_keep_versions | default(2) | int }}"
+    packages: [pdfutil-web, pdfutil-api]
+  tasks:
+    - name: Получить версии образов pdfutil
+      ansible.builtin.uri:
+        url: "{{ forgejo_api }}/packages/{{ registry_user }}?type=container&q=pdfutil&limit=50&page={{ item }}"
+        user: "{{ forgejo_user }}"
+        password: "{{ forgejo_password }}"
+        force_basic_auth: true
+        status_code: 200
+      loop: [1, 2, 3, 4]
+      register: pkg_pages
+      no_log: true
+
+    # Новые сверху; лишние — всё, что после первых `keep` у каждого образа,
+    # кроме тега текущей выкатки (на случай, если часы/порядок разойдутся).
+    - name: Выбрать версии на удаление
+      ansible.builtin.set_fact:
+        pdfutil_stale: >-
+          {%- set all = pkg_pages.results | map(attribute='json') | flatten -%}
+          {%- set out = [] -%}
+          {%- for name in packages -%}
+            {%- set versions = all | selectattr('name', 'equalto', name) | sort(attribute='created_at', reverse=true) | list -%}
+            {%- for v in versions[keep:] if v.version != pdfutil_tag -%}
+              {%- set _ = out.append({'name': name, 'version': v.version}) -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Удалить старые версии
+      ansible.builtin.uri:
+        url: "{{ forgejo_api }}/packages/{{ registry_user }}/container/{{ item.name }}/{{ item.version | urlencode }}"
+        method: DELETE
+        user: "{{ forgejo_user }}"
+        password: "{{ forgejo_password }}"
+        force_basic_auth: true
+        status_code: [204, 404]
+      loop: "{{ pdfutil_stale }}"
+      loop_control:
+        label: "{{ item.name }}:{{ item.version }}"
+
+    # Удаление версии убирает только манифест; слои удаляет cron cleanup_packages
+    # (по расписанию — в полночь). Запускаем сразу, чтобы место освободилось сейчас.
+    - name: Запустить очистку пакетов Forgejo
+      ansible.builtin.uri:
+        url: "{{ forgejo_api }}/admin/cron/cleanup_packages"
+        method: POST
+        user: "{{ forgejo_user }}"
+        password: "{{ forgejo_password }}"
+        force_basic_auth: true
+        status_code: [204]
+      when: pdfutil_stale | length > 0
+
+    - name: Итог очистки
+      ansible.builtin.debug:
+        msg: "удалено версий: {{ pdfutil_stale | length }}; оставлено последних {{ keep }} на образ"
