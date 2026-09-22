@@ -99,3 +99,52 @@ def _png() -> bytes:
     return (
         pymupdf.open(stream=open_fixture("sample.pdf"), filetype="pdf")[0].get_pixmap(dpi=20).tobytes("png")
     )
+
+
+class _FakeTSA:
+    def __init__(self, reply: bytes):
+        self.reply = reply
+        self.seen: list[bytes] = []
+
+    def __call__(self, req, timeout=None):
+        self.seen.append(req.data)
+        outer = self
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, n=-1):
+                return outer.reply
+
+        return Resp()
+
+
+def test_tsa_relay_forwards_the_request_and_returns_the_reply(client, monkeypatch):
+    import urllib.request
+
+    fake = _FakeTSA(b"\x30\x03\x02\x01\x00")
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    req = b"\x30\x10" + b"\x00" * 16
+    r = client.post("/api/tsa", content=req, headers={"Content-Type": "application/timestamp-query"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/timestamp-reply"
+    assert r.content == fake.reply
+    assert fake.seen == [req]
+
+
+def test_tsa_relay_rejects_junk_and_reports_outages(client, monkeypatch):
+    import urllib.error
+    import urllib.request
+
+    assert client.post("/api/tsa", content=b"hello").status_code == 400
+    assert client.post("/api/tsa", content=b"\x30" + b"\x00" * 5000).status_code == 400
+
+    def down(*a, **k):
+        raise urllib.error.URLError("no route")
+
+    monkeypatch.setattr(urllib.request, "urlopen", down)
+    assert client.post("/api/tsa", content=b"\x30\x01\x00").status_code == 502

@@ -82,4 +82,36 @@ test('identical documents', async ({ page }) => {
   await page.getByRole('tab', { name: 'Сравнение' }).click()
   await page.getByRole('button', { name: 'Сравнить', exact: true }).click()
   await expect(page.getByText('Документы совпадают')).toBeVisible()
+  await page.getByRole('tab', { name: 'Пиксели' }).click()
+  await expect(page.getByTestId('pixel-stats').first()).toContainText('изменено 0% пикселей')
+})
+
+test('pixel-by-pixel view: heat map, share of changed pixels, sensitivity', async ({ page }) => {
+  await startCompare(page)
+  await page.getByRole('tab', { name: 'Пиксели' }).click()
+  const stats = page.getByTestId('pixel-stats').first()
+  await expect(stats).toContainText(/изменено [\d.]+% пикселей/)
+  const pct = async () => Number((await stats.innerText()).match(/изменено ([\d.<]+)%/)![1].replace('<', ''))
+  await expect.poll(pct).toBeGreaterThan(0)
+  const before = await pct()
+  // При минимальной чувствительности слабые различия сглаживания не учитываются.
+  await page.getByLabel('Чувствительность').fill('1')
+  await expect.poll(pct).toBeLessThan(before)
+  // На тепловой карте есть пиксели цвета добавлений.
+  const hasGreen = await page.getByTestId('pixel-canvas').first().evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    for (let i = 0; i < d.length; i += 4) if (d[i] === 0 && d[i + 1] === 160 && d[i + 2] === 80) return true
+    return false
+  })
+  expect(hasGreen).toBe(true)
+})
+
+test('pixel mode lists text differences as visual changes', async ({ page }) => {
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser', { timeout: 10_000 })
+  await page.getByRole('button', { name: /Сравнить два PDF/ }).click()
+  await (await chooser).setFiles([fixture('compare_a.pdf'), fixture('compare_b.pdf')])
+  await page.getByLabel(/Попиксельно/).check()
+  await page.getByRole('button', { name: 'Сравнить', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Изменения' }).getByRole('button', { name: 'Графика 2' })).toBeVisible()
 })

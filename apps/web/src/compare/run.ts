@@ -7,6 +7,8 @@ import { visualDiff } from './visual'
 export type RunOptions = CompareOptions & {
   /** Попиксельное сравнение изображений, рисунков и сканов на сопоставленных страницах. */
   visual?: boolean
+  /** Сравниваем все пиксели, включая текст. Каждое видимое отличие попадает в список. */
+  pixel?: boolean
 }
 
 /**
@@ -34,10 +36,11 @@ export function compareDocuments(lib: typeof M, a: M.PDFDocument, b: M.PDFDocume
   const wb = extract(b, nb)
   const result = compareWords(wa.flat(), wb.flat(), na, nb, opts)
 
-  if (opts.visual !== false) {
+  if (opts.visual !== false || opts.pixel) {
     const both = result.pairs.filter((p) => p.a !== null && p.b !== null) as { a: number; b: number }[]
     both.forEach((pair, k) => {
-      for (const box of visualPair(lib, a, b, pair.a, pair.b, wa[pair.a], wb[pair.b])) {
+      const ignoreText = !opts.pixel
+      for (const box of visualPair(lib, a, b, pair.a, pair.b, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [])) {
         result.changes.push({ id: 0, kind: 'visual', a: [{ page: pair.a, boxes: [box] }], b: [{ page: pair.b, boxes: [box] }], aText: '', bText: '' })
       }
       onProgress?.(0.5 + ((k + 1) / both.length) * 0.5)

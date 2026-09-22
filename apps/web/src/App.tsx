@@ -19,6 +19,8 @@ const AnnotateView = lazy(() => import('./annotate/AnnotateView').then((m) => ({
 const FormsView = lazy(() => import('./forms/FormsView').then((m) => ({ default: m.FormsView })))
 const CompareView = lazy(() => import('./compare/CompareView').then((m) => ({ default: m.CompareView })))
 const EditView = lazy(() => import('./edit/EditView').then((m) => ({ default: m.EditView })))
+const RedactView = lazy(() => import('./redact/RedactView').then((m) => ({ default: m.RedactView })))
+const SignView = lazy(() => import('./sign/SignView').then((m) => ({ default: m.SignView })))
 const InspectView = lazy(() => import('./inspect/InspectView').then((m) => ({ default: m.InspectView })))
 
 // Переменная на уровне модуля исключает повторное восстановление при двойном запуске эффектов в
@@ -101,6 +103,12 @@ export default function App() {
         )}
         {doc && !doc.info.needsPassword && mode === 'edit' && (
           <div className="min-w-0 flex-1"><EditView doc={doc} /></div>
+        )}
+        {doc && !doc.info.needsPassword && mode === 'redact' && (
+          <div className="min-w-0 flex-1"><RedactView doc={doc} /></div>
+        )}
+        {doc && !doc.info.needsPassword && mode === 'sign' && (
+          <div className="min-w-0 flex-1"><SignView doc={doc} /></div>
         )}
         {doc && !doc.info.needsPassword && mode === 'inspect' && (
           <div className="min-w-0 flex-1 bg-[var(--bg)]"><InspectView doc={doc} /></div>

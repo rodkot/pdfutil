@@ -1,4 +1,4 @@
-import { mergeNearby, visualDiff } from './visual'
+import { mergeNearby, padTo, PIXEL_ADDED, PIXEL_REMOVED, pixelDiff, visualDiff } from './visual'
 
 function canvas(w: number, h: number, fill = 255) {
   return new Uint8ClampedArray(w * h * 4).fill(fill)
@@ -52,5 +52,34 @@ describe('mergeNearby', () => {
       [0, 0, 30, 10],
       [100, 100, 110, 110],
     ])
+  })
+})
+
+describe('pixelDiff', () => {
+  const [w, h] = [20, 10]
+  it('colours added ink green, removed ink red, counts changed pixels', () => {
+    const a = canvas(w, h)
+    const b = canvas(w, h)
+    rect(a, w, [0, 0, 5, 5]) // Только в A — удалено
+    rect(b, w, [10, 0, 15, 5]) // Только в B — добавлено
+    const { image, changed } = pixelDiff(a, b, w, h)
+    expect(changed).toBe(50)
+    const at = (x: number, y: number) => [...image.subarray((y * w + x) * 4, (y * w + x) * 4 + 3)]
+    expect(at(1, 1)).toEqual(PIXEL_REMOVED)
+    expect(at(11, 1)).toEqual(PIXEL_ADDED)
+    expect(at(18, 8)[0]).toBeGreaterThan(240) // Неизменившийся фон остаётся светлым.
+  })
+  it('respects the threshold', () => {
+    const a = canvas(w, h)
+    const b = canvas(w, h, 230)
+    expect(pixelDiff(a, b, w, h, 32).changed).toBe(0)
+    expect(pixelDiff(a, b, w, h, 10).changed).toBe(w * h)
+  })
+  it('pads smaller renders with white', () => {
+    const small = canvas(2, 2, 0)
+    const out = padTo(small, 2, 2, 3, 3)
+    expect(out.length).toBe(3 * 3 * 4)
+    expect([...out.subarray(0, 4)]).toEqual([0, 0, 0, 0])
+    expect([...out.subarray((2 * 3 + 2) * 4, (2 * 3 + 2) * 4 + 4)]).toEqual([255, 255, 255, 255])
   })
 })

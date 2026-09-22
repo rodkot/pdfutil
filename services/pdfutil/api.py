@@ -9,13 +9,15 @@ import json
 import mimetypes
 import secrets
 import shutil
+import urllib.error
+import urllib.request
 import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
@@ -44,6 +46,33 @@ app = FastAPI(title="PDFUtil API", version="0.2.0", lifespan=lifespan)
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"ok": True}
+
+
+@app.post("/api/tsa")
+async def timestamp(request: Request) -> Response:
+    """Передаёт запрос TimeStampReq по RFC 3161 настроенной службе меток времени. Без CORS браузер не
+    может сделать это напрямую.
+    """
+    body = await request.body()
+    # Принимаем только небольшую последовательность DER, соответствующую формату TimeStampReq.
+    if not body or len(body) > 4096 or body[0] != 0x30:
+        raise HTTPException(400, "Expected a DER TimeStampReq")
+
+    def relay() -> bytes:
+        req = urllib.request.Request(
+            settings().tsa_url,
+            data=body,
+            headers={"Content-Type": "application/timestamp-query", "User-Agent": "PDFUtil"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=settings().tsa_timeout) as resp:  # noqa: S310 - адрес задан в конфигурации
+            return resp.read(65536)
+
+    try:
+        reply = await run_in_threadpool(relay)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"Timestamp authority unavailable: {e}") from e
+    return Response(reply, media_type="application/timestamp-reply", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/tools")

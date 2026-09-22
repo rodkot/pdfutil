@@ -105,3 +105,58 @@ export function mergeNearby(boxes: Box[], gap: number): Box[] {
   }
   return out
 }
+
+export interface PixelDiffResult {
+  /** На тепловой карте RGBA совпадения бледные, добавления зелёные, удаления красные. */
+  image: Uint8ClampedArray
+  /** Число пикселей с различием выше порога. */
+  changed: number
+}
+
+export const PIXEL_ADDED: [number, number, number] = [0, 160, 80]
+export const PIXEL_REMOVED: [number, number, number] = [229, 50, 60]
+
+/**
+ * Сравниваем растры одинакового размера вместе с текстом на белом фоне. Достаточно превышения порога
+ * threshold от 0 до 255 хотя бы по одному каналу. Потемнение в B означает добавление, осветление —
+ * удаление.
+ */
+export function pixelDiff(a: Uint8ClampedArray, b: Uint8ClampedArray, width: number, height: number, threshold = 32): PixelDiffResult {
+  const image = new Uint8ClampedArray(width * height * 4)
+  let changed = 0
+  for (let p = 0; p < width * height * 4; p += 4) {
+    const aa = a[p + 3] / 255
+    const ba = b[p + 3] / 255
+    let d = 0
+    let la = 0
+    let lb = 0
+    for (let ch = 0; ch < 3; ch++) {
+      const va = a[p + ch] * aa + 255 * (1 - aa)
+      const vb = b[p + ch] * ba + 255 * (1 - ba)
+      d = Math.max(d, Math.abs(va - vb))
+      la += va
+      lb += vb
+    }
+    if (d > threshold) {
+      changed++
+      const c = lb < la ? PIXEL_ADDED : PIXEL_REMOVED
+      image[p] = c[0]
+      image[p + 1] = c[1]
+      image[p + 2] = c[2]
+    } else {
+      // Неизменённые места показываем светло-серыми для сохранения контекста.
+      const g = 255 - (255 - lb / 3) * 0.22
+      image[p] = image[p + 1] = image[p + 2] = g
+    }
+    image[p + 3] = 255
+  }
+  return { image, changed }
+}
+
+/** Помещает буфер RGBA на белый холст большего размера для сравнения разных форматов страниц. */
+export function padTo(src: Uint8ClampedArray, w: number, h: number, W: number, H: number): Uint8ClampedArray {
+  if (w === W && h === H) return src
+  const out = new Uint8ClampedArray(W * H * 4).fill(255)
+  for (let y = 0; y < h; y++) out.set(src.subarray(y * w * 4, (y + 1) * w * 4), y * W * 4)
+  return out
+}

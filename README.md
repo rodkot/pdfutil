@@ -27,7 +27,9 @@ no job store and no queue on the server.
 | Compare (in the browser): word diff across the whole document (reflow-safe), page alignment (inserted/removed pages), formatting changes (font/size/colour), graphics changes (pixel diff of non-text areas); side-by-side and overlay/difference views, change list with filters and N/Shift+N navigation, HTML report | ✅ |
 | Structure inspector: fonts (type, embedding, subset, encoding, ToUnicode, warnings, download program), form fields (type, value, DA font/size/colour, flags, MaxLen, options, scripts, widgets → show on page), images, document properties (version, permissions, PDF/A, tags, layers, attachments, JavaScript, pages), raw object browser with stream preview/download | ✅ |
 | Editing existing text: click a paragraph and type in place (same font, size, colour, line spacing, alignment); the embedded font is reused when it has every glyph, otherwise a similar standard font is used with a warning; add new text; change font/size/colour/alignment; find & replace across the document (one undo step); edited fonts are subset on download | ✅ |
-| Digital signatures (PAdES), redaction | planned (stage 6) |
+| Digital signatures, in the browser (the key never leaves it): PAdES B-B / B-T (`ETSI.CAdES.detached`, signing-certificate-v2, RFC 3161 timestamp via a stateless server relay), RSA and ECDSA, modern and legacy `.p12/.pfx`, visible or invisible, incremental so earlier signatures stay valid; verification of all signatures (integrity, coverage, certificate, timestamp) | ✅ |
+| Redaction: mark areas, text, or search results (email, phones, cards, passport, SNILS, INN, IP presets), review, apply — text, image pixels and vector art are removed from the file, not covered; optional metadata removal | ✅ |
+| Compare: pixel-by-pixel view (heat map, share of changed pixels, sensitivity) and a pixel mode that lists every visible difference | ✅ |
 
 ## Layout
 
@@ -43,6 +45,8 @@ apps/web/          React + TypeScript + Vite
   src/engine/annots.ts  annotations and form fields over mupdf.js (ops: addAnnot, updateAnnot, setField…)
   src/engine/textedit.ts  text editing: paragraphs, font planning, layout, redact + re-set (op: editText)
   src/edit/        in-place text editor, edit toolbar, find & replace
+  src/sign/        pkcs12.ts (keys), prepare.ts (PDF placeholders, incremental save), cms.ts (CMS, TSA, verify), UI
+  src/redact/      redaction marks, pattern search, apply dialog
   src/annotate/    annotation tools layer, toolbar, comments panel
   src/forms/       live form inputs over the page, form toolbar, field creation
 services/pdfutil/  FastAPI, stateless: POST /api/tools/{id} with files → result in the response
@@ -90,7 +94,8 @@ JSON `params`). One result is returned as the response body; several are zipped 
 `X-PDFUtil-Bundle: 1`. Tool errors come back as `422 {"detail": "..."}`.
 
 Server settings (environment, prefix `PDFUTIL_`): `SCRATCH_DIR`, `MAX_UPLOAD_MB`, `MAX_FILES_PER_REQUEST`,
-`MAX_CONCURRENT` (tools running at once per process), `QUEUE_TIMEOUT` (seconds to wait for a slot → 503).
+`MAX_CONCURRENT` (tools running at once per process), `QUEUE_TIMEOUT` (seconds to wait for a slot → 503),
+`TSA_URL` (RFC 3161 timestamp authority for signatures; default DigiCert), `TSA_TIMEOUT`.
 
 ## Adding a tool
 

@@ -4,7 +4,7 @@ import { engine } from '../engine/client'
 import { useDocuments } from '../store/documents'
 import type { ChangeKind, CompareResult } from './diff'
 
-export type CompareView = 'side' | 'overlay'
+export type CompareView = 'side' | 'overlay' | 'pixels'
 
 export const ALL_KINDS: ChangeKind[] = ['replace', 'insert', 'delete', 'format', 'visual']
 
@@ -14,6 +14,10 @@ interface CompareState {
   ignoreCase: boolean
   formatting: boolean
   visual: boolean
+  /** При построении списка изменений сравниваем все пиксели, включая текст. */
+  pixel: boolean
+  /** Порог различия одного канала в режиме «Пиксели» от 0 до 255. */
+  threshold: number
 
   status: 'idle' | 'running' | 'done' | 'error'
   progress: number
@@ -31,7 +35,7 @@ interface CompareState {
   /** Множитель масштаба относительно подгонки по ширине. */
   zoom: number
 
-  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'ignoreCase' | 'formatting' | 'visual' | 'view' | 'opacity' | 'difference' | 'zoom'>>): void
+  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'ignoreCase' | 'formatting' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom'>>): void
   swap(): void
   run(): Promise<void>
   reset(): void
@@ -46,6 +50,8 @@ export const useCompare = create<CompareState>((set, get) => ({
   ignoreCase: false,
   formatting: true,
   visual: true,
+  pixel: false,
+  threshold: 32,
   status: 'idle',
   progress: 0,
   error: null,
@@ -63,7 +69,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   reset: () => set({ status: 'idle', result: null, versions: null, active: null, error: null }),
 
   run: async () => {
-    const { aId, bId, ignoreCase, formatting, visual } = get()
+    const { aId, bId, ignoreCase, formatting, visual, pixel } = get()
     const docs = useDocuments.getState().docs
     const a = docs.find((d) => d.id === aId)
     const b = docs.find((d) => d.id === bId)
@@ -73,7 +79,7 @@ export const useCompare = create<CompareState>((set, get) => ({
       const result = await engine().compare(
         a.id,
         b.id,
-        { ignoreCase, formatting, visual },
+        { ignoreCase, formatting, visual, pixel },
         Comlink.proxy((progress: number) => set({ progress })),
       )
       set({ status: 'done', result, versions: { a: a.version, b: b.version }, active: result.changes[0]?.id ?? null })

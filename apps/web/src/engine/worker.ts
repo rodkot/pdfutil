@@ -3,10 +3,13 @@ import * as Comlink from 'comlink'
 import type * as M from 'mupdf'
 import type { CompareResult } from '../compare/diff'
 import { compareDocuments, type RunOptions } from '../compare/run'
+import { padTo, pixelDiff } from '../compare/visual'
+import type { RawSignature } from '../sign/cms'
+import { prepareSignature, readSignatures, type SignatureOptions } from '../sign/prepare'
 import * as inspect from '../inspect/inspect'
-import { listAnnots, listWidgets, textQuads, type AnnotInfo, type Point, type WidgetInfo } from './annots'
+import { findTextMatches, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
 import { applyOp, type Op } from './ops'
-import { planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
+import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
 import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
 
 interface Entry {
@@ -244,6 +247,23 @@ const api = {
     return { ops, count }
   },
 
+  /**
+   * Ищем текст для удаления по буквальному запросу и шаблонам персональных данных с точными границами
+   * символов.
+   */
+  async findForRedaction(id: DocId, query: { text?: string; caseSensitive?: boolean; wholeWord?: boolean; patterns?: RedactPattern[] }): Promise<TextMatch[]> {
+    await ready
+    const res: RegExp[] = (query.patterns ?? []).map((p) => REDACT_PATTERNS[p])
+    if (query.text) res.push(findPattern(query.text, { caseSensitive: query.caseSensitive, wholeWord: query.wholeWord }))
+    const out: TextMatch[] = []
+    for (let i = 0, n = entry(id).doc.countPages(); i < n; i++) {
+      withPage(id, i, (page) => {
+        for (const re of res) out.push(...findTextMatches(page, i, re))
+      })
+    }
+    return out
+  },
+
   async textQuads(id: DocId, index: number, from: Point, to: Point) {
     await ready
     return withPage(id, index, (page) => textQuads(page, from, to))
@@ -318,6 +338,61 @@ const api = {
   },
 
   /** Обзор структуры — свойства документа, шрифты, поля и изображения. */
+  /**
+   * Сравнивает страницы в одинаковом масштабе и возвращает долю отличающихся пикселей и тепловую
+   * карту. Добавления в B зелёные, удаления из A красные. Страницы разных размеров совмещаем по
+   * левому верхнему углу на большем холсте.
+   */
+  async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number) {
+    await ready
+    const render = (id: DocId, index: number) =>
+      withPage(id, index, (page) => {
+        const px = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, true, true)
+        try {
+          return { w: px.getWidth(), h: px.getHeight(), data: new Uint8ClampedArray(px.getPixels()) }
+        } finally {
+          px.destroy()
+        }
+      })
+    const a = render(idA, pageA)
+    const b = render(idB, pageB)
+    const W = Math.max(a.w, b.w)
+    const H = Math.max(a.h, b.h)
+    const { image, changed } = pixelDiff(padTo(a.data, a.w, a.h, W, H), padTo(b.data, b.w, b.h, W, H), W, H, threshold)
+    const bitmap = await createImageBitmap(new ImageData(new Uint8ClampedArray(image.buffer as ArrayBuffer), W, H))
+    return Comlink.transfer({ bitmap, width: W, height: H, changedRatio: changed / (W * H), sizeMismatch: a.w !== b.w || a.h !== b.h }, [bitmap])
+  },
+
+  /**
+   * Добавляем заготовку подписи с заполнителями в копию документа с правками и записываем её
+   * инкрементно. Открытый документ не меняется.
+   */
+  async prepareSignature(id: DocId, opts: SignatureOptions): Promise<Uint8Array> {
+    await ready
+    const e = entry(id)
+    const copy = openPdf(e.original, e.password)
+    try {
+      if (copy.getMetaData('encryption') && copy.getMetaData('encryption') !== 'None') throw new Error('encrypted')
+      for (const op of e.ops) applyOp(copy, op, opContext())
+      const bytes = prepareSignature(mupdf, copy, opts)
+      return Comlink.transfer(bytes, [bytes.buffer])
+    } finally {
+      copy.destroy()
+    }
+  },
+
+  /** Подписи исходного файла и его байты на момент открытия. */
+  async signatures(id: DocId): Promise<{ bytes: Uint8Array; signatures: RawSignature[]; edited: boolean }> {
+    await ready
+    const e = entry(id)
+    const doc = openPdf(e.original, e.password)
+    try {
+      return { bytes: e.original.slice(), signatures: readSignatures(doc), edited: e.ops.length > 0 }
+    } finally {
+      doc.destroy()
+    }
+  },
+
   async inspect(id: DocId) {
     await ready
     const doc = entry(id).doc
@@ -344,12 +419,20 @@ const api = {
   async save(id: DocId, options = 'garbage=compact,compress'): Promise<Uint8Array> {
     await ready
     const e = entry(id)
+    // Неизменённые документы скачиваем в исходном виде, чтобы сохранить действительность подписей.
+    if (!e.ops.length) {
+      const same = e.original.slice()
+      return Comlink.transfer(same, [same.buffer])
+    }
+    // К подписанным документам только дописываем данные, чтобы сохранить действительность подписей для
+    // соответствующих редакций.
+    if (readSignatures(e.doc).length) options = 'incremental'
     const buf = e.doc.saveToBuffer(options)
     let bytes = buf.asUint8Array().slice()
     buf.destroy()
     // При правке текста встраиваются полные шрифты. Сокращаем их до подмножеств на копии документа.
     const edited = (ops: Op[]): boolean => ops.some((o) => o.type === 'editText' || (o.type === 'batch' && edited(o.ops)))
-    if (edited(e.ops)) {
+    if (options !== 'incremental' && edited(e.ops)) {
       const copy = openPdf(bytes)
       try {
         copy.subsetFonts()

@@ -142,8 +142,8 @@ export const tools: ToolDefinition[] = [
   { id: 'protect', category: 'security', icon: FileLock2, runsOn: 'server', featured: true, run: server('protect') },
   { id: 'unlock', category: 'security', icon: KeyRound, runsOn: 'server', run: server('unlock') },
   { id: 'sanitize', category: 'security', icon: Eraser, runsOn: 'server', run: server('sanitize') },
-  { id: 'redact', category: 'security', icon: SquareDashedMousePointer, runsOn: 'client', featured: true, soon: true },
-  { id: 'sign', category: 'security', icon: Signature, runsOn: 'both', featured: true, soon: true },
+  { id: 'redact', category: 'security', icon: SquareDashedMousePointer, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('redact') },
+  { id: 'sign', category: 'security', icon: Signature, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('sign') },
   { id: 'watermark', category: 'security', icon: Stamp, runsOn: 'client', featured: true, soon: true },
   { id: 'pageNumbers', category: 'security', icon: Hash, runsOn: 'client', soon: true },
 ]

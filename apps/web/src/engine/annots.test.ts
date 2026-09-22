@@ -146,6 +146,10 @@ describe('form fields', () => {
     expect(() => run([{ type: 'setField', name: 'nope', value: 'x' }], 'structure.pdf')).toThrow(/not found/)
   })
 
+  it('resetting a document without a form is a no-op', () => {
+    expect(() => run([{ type: 'resetForm' }])).not.toThrow()
+  })
+
   it('resets the form', () => {
     const out = run([{ type: 'setField', name: 'full_name', value: 'X' }, { type: 'resetForm' }], 'structure.pdf')
     expect(widgets(out).find((x) => x.name === 'full_name')?.value).toBe('')

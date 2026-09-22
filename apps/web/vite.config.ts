@@ -9,7 +9,9 @@ export default defineConfig({
   // предварительной сборки.
   optimizeDeps: { exclude: ['mupdf'] },
   worker: { format: 'es' },
-  build: { target: 'esnext' },
+  // Загружаем модуль подписания (pkijs и node-forge, около 160 КБ после gzip) только при открытии
+  // этого режима. Начальный пакет укладывается в лимит с запасом.
+  build: { target: 'esnext', chunkSizeWarningLimit: 800 },
   server: {
     proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },

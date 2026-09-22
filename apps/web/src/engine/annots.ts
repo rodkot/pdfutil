@@ -12,7 +12,7 @@ export type Point = [number, number]
 export type Quad = [number, number, number, number, number, number, number, number]
 
 export type MarkupKind = 'highlight' | 'underline' | 'strikeout' | 'squiggly'
-export type AnnotKind = MarkupKind | 'note' | 'freetext' | 'square' | 'circle' | 'line' | 'arrow' | 'ink' | 'stamp'
+export type AnnotKind = MarkupKind | 'note' | 'freetext' | 'square' | 'circle' | 'line' | 'arrow' | 'ink' | 'stamp' | 'redact'
 
 export interface AnnotStyle {
   color?: Rgb
@@ -90,12 +90,12 @@ export interface WidgetInfo {
 
 const TYPE_OF: Record<AnnotKind, M.PDFAnnotationType> = {
   highlight: 'Highlight', underline: 'Underline', strikeout: 'StrikeOut', squiggly: 'Squiggly', note: 'Text',
-  freetext: 'FreeText', square: 'Square', circle: 'Circle', line: 'Line', arrow: 'Line', ink: 'Ink', stamp: 'Stamp',
+  freetext: 'FreeText', square: 'Square', circle: 'Circle', line: 'Line', arrow: 'Line', ink: 'Ink', stamp: 'Stamp', redact: 'Redact',
 }
 
 const KIND_OF: Partial<Record<string, AnnotKind>> = {
   Highlight: 'highlight', Underline: 'underline', StrikeOut: 'strikeout', Squiggly: 'squiggly', Text: 'note',
-  FreeText: 'freetext', Square: 'square', Circle: 'circle', Line: 'line', Ink: 'ink', Stamp: 'stamp',
+  FreeText: 'freetext', Square: 'square', Circle: 'circle', Line: 'line', Ink: 'ink', Stamp: 'stamp', Redact: 'redact',
 }
 
 // ---------------------------------------------------------------------------------------
@@ -164,6 +164,11 @@ export function createAnnot(doc: M.PDFDocument, page: M.PDFPage, spec: AnnotSpec
     case 'stamp':
       a.setRect(spec.rect!)
       a.setIcon(spec.stamp ?? 'Approved')
+      break
+    case 'redact':
+      // Отложенная метка удаления текста по четырёхугольникам или области целиком.
+      if (spec.quads?.length) a.setQuadPoints(spec.quads)
+      else a.setRect(spec.rect!)
       break
     default:
       a.setRect(spec.rect!)
@@ -294,7 +299,7 @@ export function textQuads(page: M.PDFPage, from: Point, to: Point): Quad[] {
 // Поля формы.
 
 function onStateOf(w: M.PDFWidget): string | undefined {
-  const n = w.getObject().get('AP').get('N')
+  const n = w.getObject().get('AP', 'N')
   let state: string | undefined
   n.forEach((_v, k) => {
     if (k !== 'Off' && typeof k === 'string') state = k
@@ -366,7 +371,7 @@ export function setField(doc: M.PDFDocument, name: string, value: string): void 
 }
 
 export function resetForm(doc: M.PDFDocument): void {
-  const fields = doc.getTrailer().get('Root').get('AcroForm').get('Fields')
+  const fields = doc.getTrailer().get('Root', 'AcroForm', 'Fields')
   if (fields.isNull()) return
   doc.resetForm(fields, false)
   // Обновляем внешний вид, чтобы после сброса на странице отобразились исходные значения.
@@ -442,3 +447,125 @@ export function addField(doc: M.PDFDocument, page: M.PDFPage, f: NewField): void
   form.get('Fields').push(o)
   w.update()
 }
+
+// ---------------------------------------------------------------------------------------
+// Безвозвратное удаление содержимого.
+
+export type ImageRedaction = 'pixels' | 'remove' | 'none'
+
+/** Метки удаления на странице. Другие операции могут временно убрать и восстановить их. */
+export function takeRedactMarks(page: M.PDFPage): AnnotSpec[] {
+  const marks: AnnotSpec[] = []
+  for (const a of page.getAnnotations()) {
+    if (a.getType() !== 'Redact') continue
+    marks.push({
+      id: annotId(a),
+      kind: 'redact',
+      quads: a.hasQuadPoints() && a.getQuadPoints().length ? (a.getQuadPoints() as Quad[]) : undefined,
+      rect: a.hasRect() ? (a.getRect() as Box) : undefined,
+      contents: a.getContents() || undefined,
+    })
+    page.deleteAnnotation(a)
+  }
+  return marks
+}
+
+export function restoreRedactMarks(doc: M.PDFDocument, page: M.PDFPage, marks: AnnotSpec[]): void {
+  for (const m of marks) createAnnot(doc, page, m)
+}
+
+/** Безвозвратно удаляет содержимое под метками на заданных страницах. */
+export function applyRedactions(doc: M.PDFDocument, pages: number[] | undefined, opts: { boxes: boolean; images: ImageRedaction }): void {
+  const list = pages ?? Array.from({ length: doc.countPages() }, (_, i) => i)
+  const image = opts.images === 'pixels' ? 2 : opts.images === 'remove' ? 1 : 0
+  for (const i of list) {
+    const page = doc.loadPage(i)
+    try {
+      if (page.getAnnotations().some((a) => a.getType() === 'Redact')) {
+        // Удаляем глифы и покрытую векторную графику. Способ обработки изображений задаётся
+        // параметром.
+        page.applyRedactions(opts.boxes, image, 1, 0)
+      }
+    } finally {
+      page.destroy()
+    }
+  }
+}
+
+/** Очищает словарь Info и метаданные XMP, часто содержащие сведения об авторах и программах. */
+export function stripMetadata(doc: M.PDFDocument): void {
+  const trailer = doc.getTrailer()
+  // Очищаем существующий словарь Info на месте. Замена записи в трейлере не переживёт сохранение,
+  // поскольку трейлер создаётся заново.
+  const info = trailer.get('Info')
+  const keys: string[] = []
+  info.forEach((_v, k) => keys.push(String(k)))
+  for (const k of keys) info.delete(k)
+  const root = trailer.get('Root')
+  if (!root.get('Metadata').isNull()) root.delete('Metadata')
+}
+
+export interface TextMatch {
+  page: number
+  text: string
+  quads: Quad[]
+}
+
+/**
+ * Находим совпадения регулярного выражения и точные границы символов по строкам для разметки
+ * удаления. Поиск в извлечённом тексте поддерживает синтаксис JavaScript, включая классы Unicode и
+ * проверки окружения.
+ */
+export function findTextMatches(page: M.PDFPage, index: number, re: RegExp): TextMatch[] {
+  const lines: { chars: string[]; quads: Quad[] }[] = []
+  const st = page.toStructuredText('preserve-whitespace')
+  try {
+    st.walk({
+      beginLine: () => void lines.push({ chars: [], quads: [] }),
+      onChar(c, _o, _f, _s, quad) {
+        const l = lines.at(-1)
+        if (!l) return
+        l.chars.push(c)
+        l.quads.push([...quad] as Quad)
+      },
+    })
+  } finally {
+    st.destroy()
+  }
+  const out: TextMatch[] = []
+  const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`
+  for (const l of lines) {
+    const text = l.chars.join('')
+    // Сопоставляем смещения в строке UTF-16 с индексами символов.
+    const offsets: number[] = []
+    l.chars.forEach((c, i) => {
+      for (let k = 0; k < c.length; k++) offsets.push(i)
+    })
+    for (const m of text.matchAll(new RegExp(re.source, flags))) {
+      if (!m[0]) continue
+      const from = offsets[m.index!]
+      const to = offsets[m.index! + m[0].length - 1]
+      out.push({ page: index, text: m[0], quads: [unionQuad(l.quads.slice(from, to + 1))] })
+    }
+  }
+  return out
+}
+
+function unionQuad(qs: Quad[]): Quad {
+  const xs = qs.flatMap((q) => [q[0], q[2], q[4], q[6]])
+  const ys = qs.flatMap((q) => [q[1], q[3], q[5], q[7]])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  return [x0, y0, x1, y0, x0, y1, x1, y1]
+}
+
+/** Распространённые шаблоны персональных данных, включая российские форматы. */
+export const REDACT_PATTERNS = {
+  email: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/u,
+  phone: /(?<![\d])(?:\+7|8|\+\d{1,3})[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d])/u,
+  card: /(?<!\d)(?:\d{4}[ -]?){3}\d{4}(?:[ -]?\d{3})?(?!\d)/u,
+  snils: /(?<!\d)\d{3}-\d{3}-\d{3}[ -]\d{2}(?!\d)/u,
+  inn: /(?<![\d-])(?:ИНН[:\s]*)?\d{10}(?:\d{2})?(?![\d-])/u,
+  passport: /(?<!\d)\d{2}\s?\d{2}\s\d{6}(?!\d)/u,
+  ip: /(?<![\d.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])/u,
+} as const
+export type RedactPattern = keyof typeof REDACT_PATTERNS

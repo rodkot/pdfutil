@@ -8,7 +8,7 @@
  * представлению страницы.
  */
 import type * as M from 'mupdf'
-import type { Point, Rgb } from './annots'
+import { restoreRedactMarks, takeRedactMarks, type Point, type Rgb } from './annots'
 import type { Box } from './types'
 
 export const BASE_FONTS = [
@@ -275,8 +275,12 @@ export function parseToUnicode(cmap: string): Map<number, number> {
 
 function loadDocFont(lib: typeof M, dict: M.PDFObject): ResolvedFont | null {
   const type0 = dict.get('Subtype').isName() && dict.get('Subtype').asName() === 'Type0'
-  const desc = type0 ? dict.get('DescendantFonts').get(0) : dict
+  // get(...path) корректно обрабатывает отсутствие промежуточного узла. Цепочка вызовов .get() в таком
+  // случае вызовет ошибку.
+  const desc = type0 ? dict.get('DescendantFonts', 0) : dict
+  if (desc.isNull()) return null
   const fd = desc.get('FontDescriptor')
+  if (fd.isNull()) return null
   const file = ['FontFile2', 'FontFile3', 'FontFile'].map((k) => fd.get(k)).find((f) => !f.isNull())
   if (!file) return null
   const buf = file.readStream()
@@ -461,10 +465,14 @@ export function applyTextEdit(lib: typeof M, doc: M.PDFDocument, pageIndex: numb
     const plan = planFont(lib, page, edit.style, edit.text)
 
     if (edit.region) {
+      // applyRedactions обрабатывает все метки страницы. Временно убираем пользовательские метки во
+      // избежание случайного удаления при правке.
+      const pending = takeRedactMarks(page)
       const r = page.createAnnotation('Redact')
       r.setRect(edit.region)
       r.update()
       page.applyRedactions(false, 0, 0, 0) // Удаляем только текст, сохраняя изображения и векторную графику.
+      restoreRedactMarks(doc, page, pending)
     }
     if (!edit.text.trim()) return plan
 

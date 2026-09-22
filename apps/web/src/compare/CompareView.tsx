@@ -1,8 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Layers, Loader2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Grid3x3, Layers, Loader2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { renderPage } from '../engine/client'
+import { engine, renderPage } from '../engine/client'
 import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { pickFiles } from '../ui/files'
@@ -84,6 +84,7 @@ function Setup() {
         <fieldset className="mt-6 space-y-2 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.formatting} onChange={(e) => c.set({ formatting: e.target.checked })} /> {t('compare.optFormatting')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.visual} onChange={(e) => c.set({ visual: e.target.checked })} /> {t('compare.optVisual')}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={c.pixel} onChange={(e) => c.set({ pixel: e.target.checked })} /> {t('compare.optPixel')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.ignoreCase} onChange={(e) => c.set({ ignoreCase: e.target.checked })} /> {t('compare.optIgnoreCase')}</label>
         </fieldset>
         {c.aId && c.aId === c.bId && <p className="mt-4 text-sm text-[var(--accent)]">{t('compare.sameDoc')}</p>}
@@ -225,6 +226,9 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
             <button role="tab" aria-selected={c.view === 'overlay'} className={`btn py-1 ${c.view === 'overlay' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => c.set({ view: 'overlay' })}>
               <Layers size={16} /> {t('compare.overlay')}
             </button>
+            <button role="tab" aria-selected={c.view === 'pixels'} className={`btn py-1 ${c.view === 'pixels' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => c.set({ view: 'pixels' })}>
+              <Grid3x3 size={16} /> {t('compare.pixels')}
+            </button>
           </div>
           {c.view === 'overlay' && (
             <>
@@ -234,6 +238,18 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
                 <span className="text-[var(--muted)]">B</span>
               </label>
               <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={c.difference} onChange={(e) => c.set({ difference: e.target.checked })} /> {t('compare.difference')}</label>
+            </>
+          )}
+          {c.view === 'pixels' && (
+            <>
+              <label className="flex items-center gap-2 text-sm" title={t('compare.sensitivityHint')}>
+                {t('compare.sensitivity')}
+                <input type="range" min={1} max={128} value={129 - c.threshold} onChange={(e) => c.set({ threshold: 129 - Number(e.target.value) })} aria-label={t('compare.sensitivity')} />
+              </label>
+              <span className="flex items-center gap-2 text-xs text-[var(--muted)]">
+                <i className="swatch" style={{ background: 'rgb(0 160 80)' }} /> {t('compare.pxAdded')}
+                <i className="swatch" style={{ background: 'rgb(229 50 60)' }} /> {t('compare.pxRemoved')}
+              </span>
             </>
           )}
           <span className="sep" />
@@ -255,6 +271,8 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
                       <Cell doc={a} page={pair.a} zoom={zoom} marks={pair.a !== null ? marksA.get(pair.a) : undefined} active={c.active} side="a" placeholder={t('compare.pageInserted')} width={maxW(pagesA)} />
                       <Cell doc={b} page={pair.b} zoom={zoom} marks={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} side="b" placeholder={t('compare.pageDeleted')} width={maxW(pagesB)} />
                     </>
+                  ) : c.view === 'pixels' ? (
+                    <PixelCell a={a} b={b} pa={pair.a} pb={pair.b} zoom={zoom} threshold={c.threshold} marks={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} />
                   ) : (
                     <OverlayCell a={a} b={b} pa={pair.a} pb={pair.b} zoom={zoom} marksA={pair.a !== null ? marksA.get(pair.a) : undefined} marksB={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} opacity={c.opacity} difference={c.difference} />
                   )}
@@ -357,6 +375,68 @@ function OverlayCell({ a, b, pa, pb, zoom, marksA, marksB, active, opacity, diff
         </div>
         {!difference && pageA && <MarkLayer marks={marksA?.filter((m) => m.kind === 'delete' || m.kind === 'replace')} page={pageA} zoom={zoom} active={active} />}
         {!difference && pageB && <MarkLayer marks={marksB} page={pageB} zoom={zoom} active={active} />}
+      </div>
+    </div>
+  )
+}
+
+/** Попиксельная тепловая карта пары страниц. Движок вычисляет её в разрешении экрана. */
+function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
+  a: OpenDoc; b: OpenDoc; pa: number | null; pb: number | null; zoom: number; threshold: number; marks?: Marks; active: number | null
+}) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [stats, setStats] = useState<{ ratio: number; mismatch: boolean } | null>(null)
+  const pageA = pa !== null ? a.info.pages[pa] : null
+  const pageB = pb !== null ? b.info.pages[pb] : null
+  const width = Math.max(pageA?.width ?? 0, pageB?.width ?? 0)
+  const height = Math.max(pageA?.height ?? 0, pageB?.height ?? 0)
+
+  useEffect(() => {
+    if (pa === null || pb === null) return
+    let cancelled = false
+    // Ограничиваем разрешение, поскольку сравнение обходит каждый пиксель, а экрану больше не нужно.
+    const scale = Math.min(zoom * (window.devicePixelRatio || 1), 2)
+    const id = setTimeout(() => {
+      engine()
+        .pixelCompare(a.id, pa, b.id, pb, scale, threshold)
+        .then((r) => {
+          const el = ref.current
+          if (cancelled || !el) return r.bitmap.close()
+          el.width = r.width
+          el.height = r.height
+          el.getContext('2d')!.drawImage(r.bitmap, 0, 0)
+          r.bitmap.close()
+          setStats({ ratio: r.changedRatio, mismatch: r.sizeMismatch })
+        }, () => {})
+    }, 120) // Ждём окончания перемещения ползунка.
+    return () => {
+      cancelled = true
+      clearTimeout(id)
+    }
+  }, [a.id, a.version, b.id, b.version, pa, pb, zoom, threshold])
+
+  if (pa === null || pb === null) {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="h-4 text-xs text-[var(--muted)]">{pa === null ? t('compare.pageInserted') : t('compare.pageDeleted')}</span>
+        <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: width * zoom, height: height * zoom }}>
+          <Canvas doc={pa === null ? b : a} page={(pa ?? pb)!} zoom={zoom} className="absolute inset-0 h-full w-full opacity-40" />
+        </div>
+      </div>
+    )
+  }
+  const pct = stats ? stats.ratio * 100 : null
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="h-4 text-xs text-[var(--muted)]" data-testid="pixel-stats">
+        A · {pageA!.label} ↔ B · {pageB!.label}
+        {pct !== null && ` — ${t('compare.pxChanged', { pct: pct === 0 ? '0' : pct < 0.01 ? '<0.01' : pct.toFixed(2) })}`}
+        {stats?.mismatch && ` · ${t('compare.pxSizeMismatch')}`}
+      </span>
+      <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: width * zoom, height: height * zoom }}>
+        <canvas ref={ref} className="absolute inset-0 h-full w-full" data-testid="pixel-canvas" />
+        {pageB && <MarkLayer marks={marks?.filter((m) => m.kind === 'visual')} page={pageB} zoom={zoom} active={active} />}
       </div>
     </div>
   )

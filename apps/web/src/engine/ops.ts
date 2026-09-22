@@ -1,5 +1,5 @@
 import type * as mupdf from 'mupdf'
-import { addField, createAnnot, deleteAnnot, resetForm, setField, updateAnnot, type AnnotPatch, type AnnotSpec, type NewField } from './annots'
+import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setField, stripMetadata, updateAnnot, type AnnotPatch, type AnnotSpec, type ImageRedaction, type NewField } from './annots'
 import { applyTextEdit, type TextEdit } from './textedit'
 import type { Box } from './types'
 
@@ -28,6 +28,9 @@ export type Op =
   | { type: 'addField'; page: number; field: NewField }
   /** Встроить аннотации и поля формы в содержимое страницы. */
   | { type: 'flatten'; annots: boolean; widgets: boolean }
+  /** Безвозвратно удалить содержимое под метками на указанных страницах или по умолчанию на всех. */
+  | { type: 'applyRedactions'; pages?: number[]; boxes: boolean; images: ImageRedaction }
+  | { type: 'stripMetadata' }
   /** Заменить текст области или добавить текст по алгоритму из textedit.ts. */
   | { type: 'editText'; page: number; edit: TextEdit }
   /** Несколько операций за один шаг истории, например импорт данных формы. */
@@ -109,6 +112,12 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'editText':
       applyTextEdit(ctx.lib, doc, op.page, op.edit)
       break
+    case 'applyRedactions':
+      applyRedactions(doc, op.pages, { boxes: op.boxes, images: op.images })
+      break
+    case 'stripMetadata':
+      stripMetadata(doc)
+      break
     case 'batch':
       for (const o of op.ops) applyOp(doc, o, ctx)
       break
@@ -148,6 +157,10 @@ export function describeOp(op: Op): string {
       return 'Flatten'
     case 'editText':
       return op.edit.region ? 'Edit text' : 'Add text'
+    case 'applyRedactions':
+      return 'Apply redactions'
+    case 'stripMetadata':
+      return 'Remove metadata'
     case 'batch':
       return op.label
   }

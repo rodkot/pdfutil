@@ -42,6 +42,16 @@ describe('compareDocuments on real PDFs', () => {
     expect(y1).toBeLessThan(710)
   })
 
+  it('in pixel mode, reports text differences as visual regions too', () => {
+    const pix = compareDocuments(mupdf, open('compare_a.pdf'), open('compare_b.pdf'), { pixel: true })
+    const boxes = pix.changes.filter((c) => c.kind === 'visual').map((c) => c.b[0].boxes[0])
+    // Одна область покрывает изменённые строки при y≈96–170 (10 → 15, цена, добавленная строка),
+    // другая — штамп.
+    expect(boxes.some(([, y0, , y1]) => y0 < 110 && y1 > 150)).toBe(true)
+    expect(boxes.some(([x0, y0]) => x0 > 390 && y0 > 590)).toBe(true)
+    expect(compareDocuments(mupdf, open('sample.pdf'), open('sample.pdf'), { pixel: true }).changes).toEqual([])
+  })
+
   it('reports no changes for identical documents', () => {
     expect(compareDocuments(mupdf, open('sample.pdf'), open('sample.pdf')).changes).toEqual([])
   })

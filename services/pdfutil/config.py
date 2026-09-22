@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     # Число одновременных операций на процесс. Остальные запросы ждут до queue_timeout секунд.
     max_concurrent: int = 2
     queue_timeout: float = 120
+    # Служба меток времени RFC 3161 для PAdES B-T. Браузер отправляет только хеш подписи в
+    # TimeStampReq, сервер пересылает запрос без сохранения.
+    tsa_url: str = "http://timestamp.digicert.com"
+    tsa_timeout: float = 20
 
 
 @lru_cache

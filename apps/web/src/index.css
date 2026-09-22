@@ -120,4 +120,12 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
   background: #fff; resize: none; overflow: hidden; white-space: pre-wrap; border-radius: 1px; }
 .text-editor[wrap="off"] { white-space: pre; }
 
+/* До применения обозначаем области удаления красной штриховкой. */
+.redact-mark { position: absolute; pointer-events: auto; border: 1.5px solid rgb(229 72 77);
+  background: repeating-linear-gradient(135deg, rgb(229 72 77 / 0.28) 0 4px, rgb(229 72 77 / 0.12) 4px 8px); }
+.redact-draft { pointer-events: none; border-style: dashed; }
+.redact-remove { position: absolute; top: -9px; right: -9px; display: none; width: 18px; height: 18px; align-items: center; justify-content: center;
+  border-radius: 999px; background: rgb(229 72 77); color: #fff; }
+.redact-mark:hover .redact-remove, .redact-remove:focus-visible { display: flex; }
+
 [cmdk-group-heading] { padding: 8px 12px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
