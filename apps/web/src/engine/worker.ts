@@ -7,6 +7,7 @@ import { padTo, pixelDiff } from '../compare/visual'
 import type { RawSignature } from '../sign/cms'
 import { prepareSignature, readSignatures, type SignatureOptions } from '../sign/prepare'
 import * as inspect from '../inspect/inspect'
+import { docContext, pageObjects, type DocContext, type PageObject } from '../inspect/pageObjects'
 import { findTextMatches, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
 import { applyOp, type Op } from './ops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
@@ -29,6 +30,10 @@ const ready = import('mupdf').then((m) => {
 })
 
 const docs = new Map<DocId, Entry>()
+/**
+ * Шрифты, картинки и поля документа для карты объектов страницы. Кэш сбрасывается после любой правки.
+ */
+const objectContexts = new Map<DocId, DocContext>()
 let nextId = 1
 
 function entry(id: DocId): Entry {
@@ -316,6 +321,7 @@ const api = {
     const e = entry(id)
     applyOp(e.doc, op, opContext())
     e.ops.push(op)
+    objectContexts.delete(id)
     return describe(id, e)
   },
 
@@ -328,6 +334,7 @@ const api = {
     e.doc.destroy()
     e.doc = doc
     e.ops = [...ops]
+    objectContexts.delete(id)
     return describe(id, e)
   },
 
@@ -391,6 +398,17 @@ const api = {
     } finally {
       doc.destroy()
     }
+  },
+
+  /**
+   * Все элементы страницы для инспектора, включая фрагменты текста, изображения и векторную графику.
+   */
+  async pageObjects(id: DocId, index: number): Promise<PageObject[]> {
+    await ready
+    const doc = entry(id).doc
+    let ctx = objectContexts.get(id)
+    if (!ctx) objectContexts.set(id, (ctx = docContext(doc)))
+    return pageObjects(doc, index, ctx)
   },
 
   async inspect(id: DocId) {

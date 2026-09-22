@@ -1,0 +1,250 @@
+import { Copy, ExternalLink, MousePointerClick } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { create } from 'zustand'
+import { engine } from '../engine/client'
+import type { Box, PageInfo } from '../engine/types'
+import type { OpenDoc } from '../store/documents'
+import { Viewer } from '../viewer/Viewer'
+import { gotoPage } from '../viewer/navigation'
+import { hitTest, type PageObject, type PageObjectKind } from './pageObjects'
+
+const KINDS: PageObjectKind[] = ['text', 'image', 'vector', 'annotation', 'widget', 'link']
+
+/** Для каждого типа объекта контур, метка и заголовок карточки имеют общий цвет. */
+const KIND_COLOR: Record<PageObjectKind, string> = {
+  text: '59 110 230', image: '142 78 198', vector: '230 140 0', annotation: '229 72 77', widget: '0 150 110', link: '0 140 200',
+}
+
+interface Picked {
+  page: number
+  object: PageObject
+}
+
+interface PageInspectState {
+  kinds: PageObjectKind[]
+  showAll: boolean
+  hovered: Picked | null
+  selected: Picked | null
+  /** Объекты по страницам для отображения количества в панели. */
+  counts: Record<number, Partial<Record<PageObjectKind, number>>>
+  set(p: Partial<Omit<PageInspectState, 'set'>>): void
+}
+
+const usePageInspect = create<PageInspectState>((set) => ({
+  kinds: KINDS,
+  showAll: false,
+  hovered: null,
+  selected: null,
+  counts: {},
+  set: (p) => set(p),
+}))
+
+export function PageObjectsTab({ doc, onObject }: { doc: OpenDoc; onObject: (ref: number) => void }) {
+  // Привязываем выделение к версии документа, поскольку правка может переместить или удалить объект.
+  useEffect(() => usePageInspect.getState().set({ hovered: null, selected: null, counts: {} }), [doc.id, doc.version])
+  return (
+    <div className="flex h-full min-h-0">
+      <div className="min-w-0 flex-1 bg-[var(--canvas)]">
+        <Viewer doc={doc} overlay={(index, page, zoom) => <ObjectsLayer doc={doc} index={index} page={page} zoom={zoom} />} />
+      </div>
+      <ObjectPanel doc={doc} onObject={onObject} />
+    </div>
+  )
+}
+
+function ObjectsLayer({ doc, index, page, zoom }: { doc: OpenDoc; index: number; page: PageInfo; zoom: number }) {
+  const [objects, setObjects] = useState<PageObject[]>([])
+  const { kinds, showAll, hovered, selected, set } = usePageInspect()
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    engine()
+      .pageObjects(doc.id, index)
+      .then((list) => {
+        if (cancelled) return
+        setObjects(list)
+        const counts: Partial<Record<PageObjectKind, number>> = {}
+        for (const o of list) counts[o.kind] = (counts[o.kind] ?? 0) + 1
+        usePageInspect.setState((s) => ({ counts: { ...s.counts, [index]: counts } }))
+      }, () => {})
+    return () => {
+      cancelled = true
+    }
+  }, [doc.id, doc.version, index])
+
+  const at = (e: { clientX: number; clientY: number }) => {
+    const r = ref.current!.getBoundingClientRect()
+    return hitTest(objects, (e.clientX - r.left) / zoom + page.x, (e.clientY - r.top) / zoom + page.y, kinds)
+  }
+  const px = (b: Box) => ({ left: (b[0] - page.x) * zoom - 1, top: (b[1] - page.y) * zoom - 1, width: (b[2] - b[0]) * zoom + 2, height: (b[3] - b[1]) * zoom + 2 })
+  const isHere = (p: Picked | null) => (p && p.page === index ? p.object : null)
+  const hov = isHere(hovered)
+  const sel = isHere(selected)
+
+  return (
+    <div
+      ref={ref}
+      className="absolute inset-0 cursor-crosshair"
+      data-testid={`objects-layer-${index}`}
+      onPointerMove={(e) => {
+        const o = at(e)
+        if (o?.id !== hovered?.object.id) set({ hovered: o ? { page: index, object: o } : null })
+      }}
+      onPointerLeave={() => hovered?.page === index && set({ hovered: null })}
+      onClick={(e) => {
+        const o = at(e)
+        set({ selected: o ? { page: index, object: o } : null })
+      }}
+    >
+      {showAll && objects.filter((o) => kinds.includes(o.kind)).map((o) => (
+        <div key={o.id} className="obj-box" style={{ ...px(o.bbox), borderColor: `rgb(${KIND_COLOR[o.kind]} / 0.45)` }} />
+      ))}
+      {hov && hov.id !== sel?.id && <div className="obj-box obj-hover" style={{ ...px(hov.bbox), borderColor: `rgb(${KIND_COLOR[hov.kind]})`, background: `rgb(${KIND_COLOR[hov.kind]} / 0.08)` }} />}
+      {sel && <div className="obj-box obj-selected" data-testid="selected-object" style={{ ...px(sel.bbox), borderColor: `rgb(${KIND_COLOR[sel.kind]})`, background: `rgb(${KIND_COLOR[sel.kind]} / 0.14)` }} />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------
+
+function ObjectPanel({ doc, onObject }: { doc: OpenDoc; onObject: (ref: number) => void }) {
+  const { t } = useTranslation()
+  const { kinds, showAll, hovered, selected, counts, set } = usePageInspect()
+  const shown = selected ?? hovered
+  const total = (k: PageObjectKind) => Object.values(counts).reduce((n, c) => n + (c[k] ?? 0), 0)
+
+  return (
+    <aside className="flex w-80 shrink-0 flex-col overflow-auto border-l border-[var(--border)] bg-[var(--panel)]" aria-label={t('objects.panel')}>
+      <div className="space-y-2 border-b border-[var(--border)] p-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('objects.kinds')}>
+          {KINDS.map((k) => {
+            const on = kinds.includes(k)
+            return (
+              <button
+                key={k}
+                aria-pressed={on}
+                onClick={() => set({ kinds: on ? kinds.filter((x) => x !== k) : [...kinds, k] })}
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? '' : 'opacity-40'}`}
+                style={{ borderColor: `rgb(${KIND_COLOR[k]})`, background: `rgb(${KIND_COLOR[k]} / 0.12)` }}
+              >
+                {t(`objects.kind.${k}`)} {total(k)}
+              </button>
+            )
+          })}
+        </div>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={showAll} onChange={(e) => set({ showAll: e.target.checked })} /> {t('objects.showAll')}</label>
+        <p className="text-xs text-[var(--muted)]">{t('objects.hint')}</p>
+      </div>
+      {!shown ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-[var(--muted)]">
+          <MousePointerClick size={28} />
+          {t('objects.empty')}
+        </div>
+      ) : (
+        <ObjectDetails doc={doc} picked={shown} pinned={!!selected} onObject={onObject} />
+      )}
+    </aside>
+  )
+}
+
+function ObjectDetails({ doc, picked, pinned, onObject }: { doc: OpenDoc; picked: Picked; pinned: boolean; onObject: (ref: number) => void }) {
+  const { t } = useTranslation()
+  const o = picked.object
+  const [x0, y0, x1, y1] = o.bbox
+  const rows: [string, React.ReactNode][] = [
+    [t('objects.page'), doc.info.pages[picked.page]?.label ?? picked.page + 1],
+    [t('objects.position'), `${x0}, ${y0}`],
+    [t('objects.size'), `${Math.round((x1 - x0) * 100) / 100} × ${Math.round((y1 - y0) * 100) / 100} pt`],
+  ]
+  const swatch = (c: string | null) => (c ? <span className="inline-flex items-center gap-1.5"><i className="swatch" style={{ background: c }} />{c}</span> : '—')
+
+  switch (o.kind) {
+    case 'text':
+      rows.push(
+        [t('objects.font'), o.font],
+        [t('objects.fontSize'), `${o.size} pt`],
+        [t('objects.color'), swatch(o.color)],
+        [t('objects.baseline'), `${o.origin[0]}, ${o.origin[1]}`],
+        [t('objects.chars'), [...o.text].length],
+      )
+      if (o.fontInfo) {
+        rows.push(
+          [t('inspect.type'), o.fontInfo.type],
+          [t('inspect.embedding'), o.fontInfo.embedded ? `${t('inspect.yes')} · ${o.fontInfo.program}${o.fontInfo.subset ? ` · ${t('inspect.subset')}` : ''}` : o.fontInfo.standard14 ? t('inspect.standard14') : t('inspect.notEmbedded')],
+          [t('inspect.encoding'), o.fontInfo.encoding],
+          ['ToUnicode', o.fontInfo.toUnicode ? '✓' : '—'],
+        )
+      }
+      break
+    case 'image':
+      rows.push(
+        [t('inspect.pixels'), `${o.width} × ${o.height}`],
+        [t('objects.dpi'), o.dpi[0] === o.dpi[1] ? `${o.dpi[0]}` : `${o.dpi[0]} × ${o.dpi[1]}`],
+        [t('inspect.colorSpace'), o.colorSpace],
+        [t('inspect.bits'), o.bitsPerComponent],
+        [t('inspect.compression'), o.filters?.join(', ') || '—'],
+        [t('inspect.bytes'), o.bytes ? `${(o.bytes / 1024).toFixed(1)} KB` : '—'],
+        [t('inspect.masks'), o.mask ? t('inspect.yes') : t('inspect.no')],
+      )
+      break
+    case 'vector':
+      rows.push(
+        [t('objects.paint'), o.stroked ? t('objects.stroke') : t('objects.fill')],
+        [t('objects.color'), swatch(o.color)],
+        [t('objects.shape'), o.rectangle ? t('objects.rectangle') : t('objects.path')],
+      )
+      break
+    case 'annotation':
+      rows.push([t('inspect.type'), o.type], [t('objects.contents'), o.contents || '—'], [t('annot.author'), o.author || '—'], ['NM', o.annotId])
+      break
+    case 'widget':
+      rows.push(
+        [t('inspect.fieldName'), o.name],
+        [t('inspect.type'), o.fieldType],
+        [t('inspect.value'), o.value || '—'],
+        [t('inspect.flags'), o.field?.flags.join(', ') || '—'],
+      )
+      if (o.field?.font) rows.push([t('inspect.textStyle'), `/${o.field.font.resource} ${o.field.font.size || t('inspect.autoSize')}${o.field.font.size ? ' pt' : ''}`])
+      if (o.field?.maxLen !== undefined) rows.push(['MaxLen', o.field.maxLen])
+      break
+    case 'link':
+      rows.push([t('objects.target'), o.targetPage !== undefined ? t('objects.toPage', { page: doc.info.pages[o.targetPage]?.label ?? o.targetPage + 1 }) : o.uri])
+      break
+  }
+
+  return (
+    <div className="p-3 text-sm" data-testid="object-details">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ background: `rgb(${KIND_COLOR[o.kind]} / 0.15)`, color: `rgb(${KIND_COLOR[o.kind]})` }}>{t(`objects.kind.${o.kind}`)}</span>
+        {!pinned && <span className="text-xs text-[var(--muted)]">{t('objects.hovering')}</span>}
+      </div>
+      {o.kind === 'text' && (
+        <div className="mb-3 flex items-start gap-2 rounded-md bg-[var(--bg)] p-2">
+          <p className="min-w-0 flex-1 break-words" style={{ color: o.color }}>{o.text}</p>
+          <button className="icon-btn h-6 w-6 shrink-0" aria-label={t('objects.copy')} title={t('objects.copy')} onClick={() => void navigator.clipboard?.writeText(o.text)}><Copy size={13} /></button>
+        </div>
+      )}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-[var(--muted)]">{k}</dt>
+            <dd className="min-w-0 break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {o.ref !== undefined && (
+          <button className="btn border border-[var(--border)] text-xs" onClick={() => onObject(o.ref!)}>
+            {t(o.kind === 'text' ? 'objects.openFont' : 'objects.openObject', { ref: `${o.ref} 0 R` })}
+          </button>
+        )}
+        {o.kind === 'link' && o.targetPage !== undefined && <button className="btn border border-[var(--border)] text-xs" onClick={() => gotoPage({ page: o.targetPage! })}>{t('objects.goTo')}</button>}
+        {o.kind === 'link' && o.targetPage === undefined && /^https?:/i.test(o.uri) && (
+          <a className="btn border border-[var(--border)] text-xs" href={o.uri} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} /> {t('objects.openLink')}</a>
+        )}
+      </div>
+    </div>
+  )
+}

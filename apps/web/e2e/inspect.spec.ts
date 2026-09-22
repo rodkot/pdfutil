@@ -10,6 +10,8 @@ async function openStructure(page: Page) {
   await (await chooser).setFiles(fixture('structure.pdf'))
   await expect(page.locator('.viewer .page').first()).toBeVisible()
   await page.getByRole('tab', { name: 'Структура' }).click()
+  // Первой открывается вкладка «На странице». Здесь проверяем вкладки всего документа.
+  await page.getByRole('tab', { name: /Документ/ }).click()
   await expect(page.getByRole('tab', { name: /Документ/ })).toHaveAttribute('aria-selected', 'true')
 }
 

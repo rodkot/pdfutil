@@ -7,8 +7,9 @@ import { saveBytes } from '../ui/files'
 import { toolFilter } from '../ui/filter'
 import { gotoPage } from '../viewer/navigation'
 import type { DocInfo, FieldInfo, FontInfo, ImageInfo, ObjNode } from './inspect'
+import { PageObjectsTab } from './PageObjectsTab'
 
-type Tab = 'doc' | 'fonts' | 'fields' | 'images' | 'objects'
+type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'objects'
 
 interface Overview {
   info: DocInfo
@@ -22,7 +23,7 @@ type ObjTarget = { start: number | 'trailer'; path: (string | number)[] }
 
 export function InspectView({ doc }: { doc: OpenDoc }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<Tab>('doc')
+  const [tab, setTab] = useState<Tab>('page')
   const [data, setData] = useState<{ key: string; value: Overview } | { key: string; error: string } | null>(null)
   const [target, setTarget] = useState<ObjTarget>({ start: 'trailer', path: [] })
   const key = `${doc.id}:${doc.version}`
@@ -50,6 +51,7 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
   const o = data.value
   const fontWarnings = o.fonts.filter((f) => f.warnings.length).length
   const tabs: { id: Tab; label: string; count?: number; warn?: number }[] = [
+    { id: 'page', label: t('inspect.tabPage') },
     { id: 'doc', label: t('inspect.tabDoc') },
     { id: 'fonts', label: t('inspect.tabFonts'), count: o.fonts.length, warn: fontWarnings },
     { id: 'fields', label: t('inspect.tabFields'), count: o.fields.length, warn: o.fields.filter((f) => f.fontMissing).length },
@@ -74,7 +76,8 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      {tab === 'page' && <div className="min-h-0 flex-1"><PageObjectsTab doc={doc} onObject={openObject} /></div>}
+      <div className={`min-h-0 flex-1 overflow-auto ${tab === 'page' ? 'hidden' : ''}`}>
         {tab === 'doc' && <DocTab doc={doc} info={o.info} />}
         {tab === 'fonts' && <FontsTab doc={doc} fonts={o.fonts} onObject={openObject} />}
         {tab === 'fields' && <FieldsTab doc={doc} fields={o.fields} onObject={openObject} />}

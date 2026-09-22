@@ -146,6 +146,12 @@ def structure() -> None:
         doc.xref_set_key(cat, "Names/JavaScript", f"{names} 0 R")  # Сохраняем EmbeddedFiles.
     else:
         doc.xref_set_key(cat, "Names", f"<</JavaScript {names} 0 R>>")
+    page.insert_text((72, 760), "https://pdfutil.example", fontname="helv", fontsize=10, color=(0, 0, 1))
+    page.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(72, 750, 200, 763), "uri": "https://pdfutil.example"})
+    back = doc.new_page(width=595, height=842)
+    back.insert_text((72, 72), "Page two", fontname="helv", fontsize=12)
+    page = doc[0]  # При добавлении страницы прежние объекты Page становятся недействительными.
+    page.insert_link({"kind": pymupdf.LINK_GOTO, "from": pymupdf.Rect(72, 770, 200, 783), "page": 1})
     doc.set_metadata({"title": "Структура", "author": "PDFUtil", "producer": "PyMuPDF"})
     doc.subset_fonts()
     doc.save(OUT / "structure.pdf", garbage=3, deflate=True)

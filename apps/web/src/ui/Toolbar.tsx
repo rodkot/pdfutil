@@ -108,7 +108,7 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
               </button>
             ))}
           </div>
-          {(mode === 'view' || mode === 'annotate' || mode === 'forms' || mode === 'edit' || mode === 'redact' || mode === 'sign') && (
+          {(mode === 'view' || mode === 'annotate' || mode === 'forms' || mode === 'edit' || mode === 'redact' || mode === 'sign' || mode === 'inspect') && (
             <div className="ml-auto flex items-center gap-1">
               <IconButton label={t('toolbar.prev')} onClick={() => gotoPage({ page: currentPage - 1 })} disabled={currentPage === 0}>
                 <ChevronLeft size={18} />

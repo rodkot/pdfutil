@@ -128,4 +128,9 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
   border-radius: 999px; background: rgb(229 72 77); color: #fff; }
 .redact-mark:hover .redact-remove, .redact-remove:focus-visible { display: flex; }
 
+/* Контуры объектов в разделе «Структура → На странице». */
+.obj-box { position: absolute; pointer-events: none; border: 1px solid; border-radius: 1px; }
+.obj-hover { border-width: 2px; }
+.obj-selected { border-width: 2px; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); }
+
 [cmdk-group-heading] { padding: 8px 12px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
