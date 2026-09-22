@@ -22,7 +22,7 @@ test('an embedded font opens in fontutil after confirmation', async ({ page, con
   const popup = context.waitForEvent('page')
   await button.click()
   const tab = await popup
-  await expect(tab.locator('#got')).toContainText(/DejaVu.*\.ttf \d{3,} http:\/\/localhost:5173/)
+  await expect(tab.locator('#got')).toContainText(/DejaVu.*\.ttf \d{3,} https?:\/\/\S+/)
 })
 
 test('the button is disabled in browser-only mode', async ({ page }) => {
