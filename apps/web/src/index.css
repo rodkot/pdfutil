@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Переключатель на панели задаёт тему через атрибут данных независимо от настроек ОС. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --bg: #f7f7f8;
   --panel: #ffffff;
@@ -144,3 +147,12 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
  * получения нового.
  */
 .page canvas, .compare canvas, .page-raster { object-fit: contain; object-position: top left; }
+
+/*
+ * Для статусов на белом фоне подходят оттенки 600–800, в тёмной теме берём более светлые оттенки тех
+ * же цветов. Правила вне слоёв имеют приоритет над служебными классами.
+ */
+[data-theme="dark"] .text-red-600 { color: var(--color-red-400); }
+[data-theme="dark"] .text-emerald-600, [data-theme="dark"] .text-emerald-700 { color: var(--color-emerald-400); }
+[data-theme="dark"] .text-green-600 { color: var(--color-green-400); }
+[data-theme="dark"] .text-amber-600, [data-theme="dark"] .text-amber-700, [data-theme="dark"] .text-amber-800 { color: var(--color-amber-300); }

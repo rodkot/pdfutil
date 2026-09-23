@@ -247,7 +247,7 @@ export function ObjectDetails({ doc, picked, pinned, onObject, differs, compact 
       </div>
       {o.kind === 'text' && (
         <div className="mb-3 flex items-start gap-2 rounded-md bg-[var(--bg)] p-2">
-          <p className="min-w-0 flex-1 break-words" style={{ color: o.color }}>{o.text}</p>
+          <p className="min-w-0 flex-1 break-words">{o.text}</p>
           <button className="icon-btn h-6 w-6 shrink-0" aria-label={t('objects.copy')} title={t('objects.copy')} onClick={() => void navigator.clipboard?.writeText(o.text)}><Copy size={13} /></button>
         </div>
       )}
