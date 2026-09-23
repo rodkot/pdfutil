@@ -100,7 +100,7 @@ function Slides() {
       className={`fixed inset-0 z-[60] flex items-center justify-center bg-black ${idle ? 'cursor-none' : ''}`}
       onClick={(e) => go(e.clientX < window.innerWidth / 3 ? -1 : 1)}
     >
-      <canvas ref={canvas} data-slide={index} style={{ width: page.width * scale, height: page.height * scale }} className="bg-white" />
+      <canvas ref={canvas} data-slide={index} style={{ width: page.width * scale, height: page.height * scale }} className="page-raster bg-white" />
       <div className={`absolute right-4 bottom-4 flex items-center gap-2 rounded-lg bg-black/60 px-3 py-1.5 text-sm text-white transition-opacity ${idle ? 'opacity-0' : ''}`} onClick={(e) => e.stopPropagation()}>
         <button onClick={() => go(-1)} aria-label={t('toolbar.prev')}><ChevronLeft size={18} /></button>
         <span aria-live="polite">{index + 1} / {count}</span>

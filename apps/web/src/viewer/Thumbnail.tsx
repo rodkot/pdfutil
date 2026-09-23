@@ -30,5 +30,5 @@ export const Thumbnail = memo(function Thumbnail({ docId, version, index, page, 
     }
   }, [docId, version, index, scale])
 
-  return <canvas ref={ref} className="block bg-white" style={{ width, height }} />
+  return <canvas ref={ref} className="page-raster block bg-white" style={{ width, height }} />
 })

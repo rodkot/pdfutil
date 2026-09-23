@@ -91,3 +91,20 @@ test('command palette runs tools', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page.locator('.viewer .page[data-page="0"] .text-layer')).toContainText('Глава 3')
 })
+
+test('page rasters are never stretched, also right after a rotation', async ({ page }) => {
+  await openFixture(page)
+  const canvas = page.locator('.viewer .page[data-page="0"] canvas')
+  const ratios = () => canvas.evaluate((c: HTMLCanvasElement) => {
+    const r = c.getBoundingClientRect()
+    return { px: c.width / c.height, css: r.width / r.height, fit: getComputedStyle(c).objectFit }
+  })
+  const before = await ratios()
+  expect(before.fit).toBe('contain')
+  expect(Math.abs(before.px - before.css)).toBeLessThan(0.01)
+  await page.keyboard.press('r')
+  // После поворота область сразу становится альбомной. При отрисовке должны сохраняться пропорции
+  // изображения.
+  await expect.poll(async () => (await ratios()).css).toBeGreaterThan(1)
+  await expect.poll(async () => Math.abs((await ratios()).px - (await ratios()).css)).toBeLessThan(0.01)
+})

@@ -22,6 +22,12 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
   const width = page.width * zoom
   const height = page.height * zoom
 
+  // После поворота или изменения размера страницы нельзя сжимать старый растр в новую рамку.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (canvas && canvas.width && Math.abs(canvas.width / canvas.height - page.width / page.height) > 0.01) canvas.width = 0
+  }, [page.width, page.height])
+
   useEffect(() => {
     let cancelled = false
     const dpr = window.devicePixelRatio || 1

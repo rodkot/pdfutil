@@ -138,3 +138,9 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
 /* В ночном режиме страницы тёмные, текст светлый, цвета изображений близки к исходным. */
 .viewer.night .page { background: #1b1b1b; }
 .viewer.night .page canvas { filter: invert(0.9) hue-rotate(180deg); }
+
+/*
+ * При повороте, масштабировании и смене макета вписываем прежний растр с сохранением пропорций до
+ * получения нового.
+ */
+.page canvas, .compare canvas, .page-raster { object-fit: contain; object-position: top left; }
