@@ -128,3 +128,24 @@ test('structure view lists differences in properties and pages', async ({ page }
   await expect.poll(() => rows.count()).toBeGreaterThan(changedRows)
   await expect(view.getByRole('region', { name: 'Шрифты' })).toBeVisible()
 })
+
+test('object inspection in side-by-side view pairs objects across the two documents', async ({ page }) => {
+  await startCompare(page)
+  await page.getByLabel('Объекты', { exact: true }).check()
+  const panel = page.getByRole('complementary', { name: 'Объекты страниц' })
+  await expect(panel).toContainText('Наведите на текст')
+  // Щелчок по первому фрагменту текста на странице A выделяет соответствующий фрагмент на B.
+  const cellA = page.locator('[data-side="a"][data-page="0"]')
+  const layerA = cellA.getByTestId('objects-layer-0')
+  const box = (await layerA.boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.09)
+  await expect(cellA.getByTestId('selected-object')).toBeVisible()
+  await expect(page.locator('[data-side="b"][data-page="0"]').getByTestId('selected-object')).toBeVisible()
+  const details = panel.getByTestId('object-details')
+  await expect(details).toHaveCount(2)
+  await expect(details.first()).toContainText('Шрифт')
+  await expect(panel.locator('p').first()).toContainText(/Отличаются свойства|Свойства объектов совпадают/)
+  // После отключения снова виден список изменений.
+  await page.getByLabel('Объекты', { exact: true }).uncheck()
+  await expect(page.getByRole('complementary', { name: 'Изменения' })).toBeVisible()
+})

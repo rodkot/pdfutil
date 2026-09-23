@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Grid3x3, Layers, ListTree, Loader2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronUp, Columns2, FileDown, FileUp, Grid3x3, Layers, ListTree, Loader2, MousePointerClick, RefreshCw, ScanSearch, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { engine, renderPage } from '../engine/client'
@@ -10,9 +10,43 @@ import type { Change, ChangeKind } from './diff'
 import { buildReport } from './report'
 import { ALL_KINDS, useCompare } from './store'
 import { StructureView } from './StructureView'
+import { createPageInspect, detailRows, ObjectDetails, ObjectsLayer, type Picked } from '../inspect/PageObjectsTab'
+import type { PageObject } from '../inspect/pageObjects'
 
 const GAP = 16
 const PAD = 24
+
+// Состояние инспектора объектов для каждой стороны сравнения.
+const inspectA = createPageInspect()
+const inspectB = createPageInspect()
+
+/** Степень совпадения областей — отношение площади пересечения к площади объединения. */
+function overlap(a: PageObject['bbox'], b: PageObject['bbox']): number {
+  const ix = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]))
+  const iy = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+  const inter = ix * iy
+  const union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+  return union > 0 ? inter / union : 0
+}
+
+/** Ищем наиболее похожий объект на другой стороне по типу, положению и тексту. */
+function counterpart(o: PageObject, candidates: PageObject[]): PageObject | null {
+  let best: PageObject | null = null
+  let bestScore = 0.15
+  for (const c of candidates) {
+    if (c.kind !== o.kind) continue
+    let score = overlap(o.bbox, c.bbox)
+    if (o.kind === 'text' && c.kind === 'text') {
+      if (c.text === o.text) score += 0.5
+      else if (Math.abs(c.origin[1] - o.origin[1]) < 2) score += 0.2
+    }
+    if (score > bestScore) {
+      bestScore = score
+      best = c
+    }
+  }
+  return best
+}
 
 export function CompareView() {
   const docs = useDocuments((s) => s.docs)
@@ -234,6 +268,12 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
               <ListTree size={16} /> {t('compare.structure')}
             </button>
           </div>
+          {c.view === 'side' && (
+            <label className="flex items-center gap-1.5 text-sm" title={t('compare.inspectHint')}>
+              <input type="checkbox" checked={c.structure} onChange={(e) => c.set({ structure: e.target.checked })} />
+              <ScanSearch size={15} /> {t('compare.inspect')}
+            </label>
+          )}
           {c.view === 'overlay' && (
             <>
               <label className="flex items-center gap-2 text-sm">
@@ -273,8 +313,10 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
                 <div key={it.key} className="absolute left-0 flex w-full justify-center" style={{ transform: `translateY(${it.start}px)`, gap: GAP, paddingInline: PAD }} data-row={it.index}>
                   {c.view === 'side' ? (
                     <>
-                      <Cell doc={a} page={pair.a} zoom={zoom} marks={pair.a !== null ? marksA.get(pair.a) : undefined} active={c.active} side="a" placeholder={t('compare.pageInserted')} width={maxW(pagesA)} />
-                      <Cell doc={b} page={pair.b} zoom={zoom} marks={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} side="b" placeholder={t('compare.pageDeleted')} width={maxW(pagesB)} />
+                      <Cell doc={a} page={pair.a} zoom={zoom} marks={pair.a !== null ? marksA.get(pair.a) : undefined} active={c.active} side="a" placeholder={t('compare.pageInserted')} width={maxW(pagesA)}
+                        inspect={c.structure ? { store: inspectA, other: inspectB, otherPage: pair.b } : undefined} />
+                      <Cell doc={b} page={pair.b} zoom={zoom} marks={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} side="b" placeholder={t('compare.pageDeleted')} width={maxW(pagesB)}
+                        inspect={c.structure ? { store: inspectB, other: inspectA, otherPage: pair.a } : undefined} />
                     </>
                   ) : c.view === 'pixels' ? (
                     <PixelCell a={a} b={b} pa={pair.a} pb={pair.b} zoom={zoom} threshold={c.threshold} marks={pair.b !== null ? marksB.get(pair.b) : undefined} active={c.active} />
@@ -287,8 +329,65 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
           </div>
         </div>
       </div>
-      <ChangesPanel a={a} b={b} />
+      {c.structure && c.view === 'side' ? <InspectPanel a={a} b={b} /> : <ChangesPanel a={a} b={b} />}
     </div>
+  )
+}
+
+/** Определяет, что выделится на другой стороне при щелчке в режиме сравнения. */
+interface CellInspect {
+  store: typeof inspectA
+  other: typeof inspectA
+  otherPage: number | null
+}
+
+function pickCounterpart(picked: Picked | null, ins: CellInspect) {
+  const other = ins.other.getState()
+  if (!picked || ins.otherPage === null) return other.set({ selected: null })
+  const match = counterpart(picked.object, other.objects[ins.otherPage] ?? [])
+  other.set({ selected: match ? { page: ins.otherPage, object: match } : null })
+}
+
+function InspectPanel({ a, b }: { a: OpenDoc; b: OpenDoc }) {
+  const { t } = useTranslation()
+  const sa = inspectA()
+  const sb = inspectB()
+  const shownA = sa.selected ?? sa.hovered
+  const shownB = sb.selected ?? sb.hovered
+  // Различающиеся строки свойств для двух объектов одного типа.
+  const differs = useMemo(() => {
+    if (!shownA || !shownB || shownA.object.kind !== shownB.object.kind) return undefined
+    const ra = new Map(detailRows(shownA.object, shownA.page, a, t).map(([k, , plain]) => [k, plain]))
+    const rb = new Map(detailRows(shownB.object, shownB.page, b, t).map(([k, , plain]) => [k, plain]))
+    return new Set([...ra.keys()].filter((k) => k !== t('objects.page') && ra.get(k) !== rb.get(k)))
+  }, [shownA, shownB, a, b, t])
+
+  useEffect(() => () => {
+    inspectA.getState().set({ hovered: null, selected: null })
+    inspectB.getState().set({ hovered: null, selected: null })
+  }, [])
+
+  const column = (doc: OpenDoc, picked: Picked | null, pinned: boolean, side: 'A' | 'B') => (
+    <section className="flex min-w-0 flex-1 flex-col" aria-label={`${t('compare.inspect')} ${side}`}>
+      <h3 className="border-b border-[var(--border)] px-3 py-2 text-xs font-medium"><span className="text-[var(--muted)]">{side} ·</span> <span className="truncate">{doc.name}</span></h3>
+      {picked ? (
+        <ObjectDetails doc={doc} picked={picked} pinned={pinned} differs={differs} compact />
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center text-xs text-[var(--muted)]"><MousePointerClick size={22} />{t('objects.empty')}</div>
+      )}
+    </section>
+  )
+
+  return (
+    <aside className="flex w-[34rem] shrink-0 flex-col border-l border-[var(--border)] bg-[var(--panel)]" aria-label={t('compare.inspectPanel')}>
+      <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)]">
+        {differs ? (differs.size ? t('compare.inspectDiffers', { count: differs.size }) : t('compare.inspectSame')) : t('compare.inspectHint')}
+      </p>
+      <div className="flex min-h-0 flex-1 divide-x divide-[var(--border)] overflow-auto">
+        {column(a, shownA, !!sa.selected, 'A')}
+        {column(b, shownB, !!sb.selected, 'B')}
+      </div>
+    </aside>
   )
 }
 
@@ -338,7 +437,9 @@ function MarkLayer({ marks, page, zoom, active }: { marks?: Marks; page: PageInf
   )
 }
 
-function Cell({ doc, page, zoom, marks, active, side, placeholder, width }: { doc: OpenDoc; page: number | null; zoom: number; marks?: Marks; active: number | null; side: 'a' | 'b'; placeholder: string; width: number }) {
+function Cell({ doc, page, zoom, marks, active, side, placeholder, width, inspect }: {
+  doc: OpenDoc; page: number | null; zoom: number; marks?: Marks; active: number | null; side: 'a' | 'b'; placeholder: string; width: number; inspect?: CellInspect
+}) {
   if (page === null) {
     return (
       <div className="flex flex-col gap-1" style={{ width: width * zoom }}>
@@ -354,6 +455,7 @@ function Cell({ doc, page, zoom, marks, active, side, placeholder, width }: { do
       <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: p.width * zoom, height: p.height * zoom }}>
         <Canvas doc={doc} page={page} zoom={zoom} className="absolute inset-0 h-full w-full" />
         <MarkLayer marks={marks} page={p} zoom={zoom} active={active} />
+        {inspect && <ObjectsLayer doc={doc} index={page} page={p} zoom={zoom} store={inspect.store} onPick={(picked) => pickCounterpart(picked, inspect)} />}
       </div>
     </div>
   )

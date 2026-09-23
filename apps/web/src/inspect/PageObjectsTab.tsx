@@ -1,7 +1,7 @@
 import { Copy, ExternalLink, ImageUp, MousePointerClick, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { create } from 'zustand'
+import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { engine } from '../engine/client'
 import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
@@ -14,50 +14,66 @@ import { hitTest, type PageObject, type PageObjectKind } from './pageObjects'
 const KINDS: PageObjectKind[] = ['text', 'image', 'vector', 'annotation', 'widget', 'link']
 
 /** Для каждого типа объекта контур, метка и заголовок карточки имеют общий цвет. */
-const KIND_COLOR: Record<PageObjectKind, string> = {
+export const KIND_COLOR: Record<PageObjectKind, string> = {
   text: '59 110 230', image: '142 78 198', vector: '230 140 0', annotation: '229 72 77', widget: '0 150 110', link: '0 140 200',
 }
 
-interface Picked {
+export interface Picked {
   page: number
   object: PageObject
 }
 
-interface PageInspectState {
+export interface PageInspectState {
   kinds: PageObjectKind[]
   showAll: boolean
   hovered: Picked | null
   selected: Picked | null
   /** Объекты по страницам для отображения количества в панели. */
   counts: Record<number, Partial<Record<PageObjectKind, number>>>
+  /** Загруженные объекты страниц для поиска соответствий при сравнении. */
+  objects: Record<number, PageObject[]>
   set(p: Partial<Omit<PageInspectState, 'set'>>): void
 }
 
-const usePageInspect = create<PageInspectState>((set) => ({
-  kinds: KINDS,
-  showAll: false,
-  hovered: null,
-  selected: null,
-  counts: {},
-  set: (p) => set(p),
-}))
+export type PageInspectStore = UseBoundStore<StoreApi<PageInspectState>>
+
+/**
+ * У каждого просмотрщика своё хранилище. В структуре оно одно, при сравнении — по одному на сторону.
+ */
+export function createPageInspect(): PageInspectStore {
+  return create<PageInspectState>((set) => ({
+    kinds: KINDS,
+    showAll: false,
+    hovered: null,
+    selected: null,
+    counts: {},
+    objects: {},
+    set: (p) => set(p),
+  }))
+}
+
+const usePageInspect = createPageInspect()
 
 export function PageObjectsTab({ doc, onObject }: { doc: OpenDoc; onObject: (ref: number) => void }) {
   // Привязываем выделение к версии документа, поскольку правка может переместить или удалить объект.
-  useEffect(() => usePageInspect.getState().set({ hovered: null, selected: null, counts: {} }), [doc.id, doc.version])
+  useEffect(() => usePageInspect.getState().set({ hovered: null, selected: null, counts: {}, objects: {} }), [doc.id, doc.version])
   return (
     <div className="flex h-full min-h-0">
       <div className="min-w-0 flex-1 bg-[var(--canvas)]">
-        <Viewer doc={doc} overlay={(index, page, zoom) => <ObjectsLayer doc={doc} index={index} page={page} zoom={zoom} />} />
+        <Viewer doc={doc} overlay={(index, page, zoom) => <ObjectsLayer doc={doc} index={index} page={page} zoom={zoom} store={usePageInspect} />} />
       </div>
       <ObjectPanel doc={doc} onObject={onObject} />
     </div>
   )
 }
 
-function ObjectsLayer({ doc, index, page, zoom }: { doc: OpenDoc; index: number; page: PageInfo; zoom: number }) {
+/**
+ * Слой определения объекта под указателем на одной странице. Обработчик onPick передаёт щелчки
+ * родительскому компоненту при сравнении.
+ */
+export function ObjectsLayer({ doc, index, page, zoom, store, onPick }: { doc: OpenDoc; index: number; page: PageInfo; zoom: number; store: PageInspectStore; onPick?: (p: Picked | null) => void }) {
   const [objects, setObjects] = useState<PageObject[]>([])
-  const { kinds, showAll, hovered, selected, set } = usePageInspect()
+  const { kinds, showAll, hovered, selected, set } = store()
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -69,12 +85,12 @@ function ObjectsLayer({ doc, index, page, zoom }: { doc: OpenDoc; index: number;
         setObjects(list)
         const counts: Partial<Record<PageObjectKind, number>> = {}
         for (const o of list) counts[o.kind] = (counts[o.kind] ?? 0) + 1
-        usePageInspect.setState((s) => ({ counts: { ...s.counts, [index]: counts } }))
+        store.setState((s) => ({ counts: { ...s.counts, [index]: counts }, objects: { ...s.objects, [index]: list } }))
       }, () => {})
     return () => {
       cancelled = true
     }
-  }, [doc.id, doc.version, index])
+  }, [doc.id, doc.version, index, store])
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = ref.current!.getBoundingClientRect()
@@ -97,7 +113,9 @@ function ObjectsLayer({ doc, index, page, zoom }: { doc: OpenDoc; index: number;
       onPointerLeave={() => hovered?.page === index && set({ hovered: null })}
       onClick={(e) => {
         const o = at(e)
-        set({ selected: o ? { page: index, object: o } : null })
+        const picked = o ? { page: index, object: o } : null
+        set({ selected: picked })
+        onPick?.(picked)
       }}
     >
       {showAll && objects.filter((o) => kinds.includes(o.kind)).map((o) => (
@@ -151,71 +169,76 @@ function ObjectPanel({ doc, onObject }: { doc: OpenDoc; onObject: (ref: number) 
   )
 }
 
-function ObjectDetails({ doc, picked, pinned, onObject }: { doc: OpenDoc; picked: Picked; pinned: boolean; onObject: (ref: number) => void }) {
-  const { t } = useTranslation()
-  const o = picked.object
-  const [x0, y0, x1, y1] = o.bbox
-  const rows: [string, React.ReactNode][] = [
-    [t('objects.page'), doc.info.pages[picked.page]?.label ?? picked.page + 1],
-    [t('objects.position'), `${x0}, ${y0}`],
-    [t('objects.size'), `${Math.round((x1 - x0) * 100) / 100} × ${Math.round((y1 - y0) * 100) / 100} pt`],
-  ]
-  const swatch = (c: string | null) => (c ? <span className="inline-flex items-center gap-1.5"><i className="swatch" style={{ background: c }} />{c}</span> : '—')
+export type DetailRow = [label: string, node: React.ReactNode, plain: string]
 
+/** Строки метаданных объекта. Значение plain используется при сравнении двух сторон. */
+export function detailRows(o: PageObject, pageIndex: number, doc: OpenDoc, t: (k: string, o?: Record<string, unknown>) => string): DetailRow[] {
+  const [x0, y0, x1, y1] = o.bbox
+  const swatch = (c: string | null) => (c ? <span className="inline-flex items-center gap-1.5"><i className="swatch" style={{ background: c }} />{c}</span> : '—')
+  const rows: DetailRow[] = []
+  const add = (label: string, node: React.ReactNode, plain?: string | number | null) =>
+    rows.push([label, node, plain === undefined ? (typeof node === 'string' || typeof node === 'number' ? String(node) : '') : String(plain ?? '')])
+  add(t('objects.page'), doc.info.pages[pageIndex]?.label ?? pageIndex + 1)
+  add(t('objects.position'), `${x0}, ${y0}`)
+  add(t('objects.size'), `${Math.round((x1 - x0) * 100) / 100} × ${Math.round((y1 - y0) * 100) / 100} pt`)
   switch (o.kind) {
     case 'text':
-      rows.push(
-        [t('objects.font'), o.font],
-        [t('objects.fontSize'), `${o.size} pt`],
-        [t('objects.color'), swatch(o.color)],
-        [t('objects.baseline'), `${o.origin[0]}, ${o.origin[1]}`],
-        [t('objects.chars'), [...o.text].length],
-      )
+      add(t('objects.font'), o.font)
+      add(t('objects.fontSize'), `${o.size} pt`)
+      add(t('objects.color'), swatch(o.color), o.color)
+      add(t('objects.baseline'), `${o.origin[0]}, ${o.origin[1]}`)
+      add(t('objects.chars'), [...o.text].length)
       if (o.fontInfo) {
-        rows.push(
-          [t('inspect.type'), o.fontInfo.type],
-          [t('inspect.embedding'), o.fontInfo.embedded ? `${t('inspect.yes')} · ${o.fontInfo.program}${o.fontInfo.subset ? ` · ${t('inspect.subset')}` : ''}` : o.fontInfo.standard14 ? t('inspect.standard14') : t('inspect.notEmbedded')],
-          [t('inspect.encoding'), o.fontInfo.encoding],
-          ['ToUnicode', o.fontInfo.toUnicode ? '✓' : '—'],
-        )
+        add(t('inspect.type'), o.fontInfo.type)
+        add(t('inspect.embedding'), o.fontInfo.embedded ? `${t('inspect.yes')} · ${o.fontInfo.program}${o.fontInfo.subset ? ` · ${t('inspect.subset')}` : ''}` : o.fontInfo.standard14 ? t('inspect.standard14') : t('inspect.notEmbedded'))
+        add(t('inspect.encoding'), o.fontInfo.encoding)
+        add('ToUnicode', o.fontInfo.toUnicode ? '✓' : '—')
       }
       break
     case 'image':
-      rows.push(
-        [t('inspect.pixels'), `${o.width} × ${o.height}`],
-        [t('objects.dpi'), o.dpi[0] === o.dpi[1] ? `${o.dpi[0]}` : `${o.dpi[0]} × ${o.dpi[1]}`],
-        [t('inspect.colorSpace'), o.colorSpace],
-        [t('inspect.bits'), o.bitsPerComponent],
-        [t('inspect.compression'), o.filters?.join(', ') || '—'],
-        [t('inspect.bytes'), o.bytes ? `${(o.bytes / 1024).toFixed(1)} KB` : '—'],
-        [t('inspect.masks'), o.mask ? t('inspect.yes') : t('inspect.no')],
-      )
+      add(t('inspect.pixels'), `${o.width} × ${o.height}`)
+      add(t('objects.dpi'), o.dpi[0] === o.dpi[1] ? `${o.dpi[0]}` : `${o.dpi[0]} × ${o.dpi[1]}`)
+      add(t('inspect.colorSpace'), o.colorSpace)
+      add(t('inspect.bits'), o.bitsPerComponent)
+      add(t('inspect.compression'), o.filters?.join(', ') || '—')
+      add(t('inspect.bytes'), o.bytes ? `${(o.bytes / 1024).toFixed(1)} KB` : '—')
+      add(t('inspect.masks'), o.mask ? t('inspect.yes') : t('inspect.no'))
       break
     case 'vector':
-      rows.push(
-        [t('objects.paint'), o.stroked ? t('objects.stroke') : t('objects.fill')],
-        [t('objects.color'), swatch(o.color)],
-        [t('objects.shape'), o.rectangle ? t('objects.rectangle') : t('objects.path')],
-      )
+      add(t('objects.paint'), o.stroked ? t('objects.stroke') : t('objects.fill'))
+      add(t('objects.color'), swatch(o.color), o.color)
+      add(t('objects.shape'), o.rectangle ? t('objects.rectangle') : t('objects.path'))
       break
     case 'annotation':
-      rows.push([t('inspect.type'), o.type], [t('objects.contents'), o.contents || '—'], [t('annot.author'), o.author || '—'], ['NM', o.annotId])
+      add(t('inspect.type'), o.type)
+      add(t('objects.contents'), o.contents || '—')
+      add(t('annot.author'), o.author || '—')
+      add('NM', o.annotId)
       break
     case 'widget':
-      rows.push(
-        [t('inspect.fieldName'), o.name],
-        [t('inspect.type'), o.fieldType],
-        [t('inspect.value'), o.value || '—'],
-        [t('inspect.flags'), o.field?.flags.join(', ') || '—'],
-      )
-      if (o.field?.font) rows.push([t('inspect.textStyle'), `/${o.field.font.resource} ${o.field.font.size || t('inspect.autoSize')}${o.field.font.size ? ' pt' : ''}`])
-      if (o.field?.maxLen !== undefined) rows.push(['MaxLen', o.field.maxLen])
+      add(t('inspect.fieldName'), o.name)
+      add(t('inspect.type'), o.fieldType)
+      add(t('inspect.value'), o.value || '—')
+      add(t('inspect.flags'), o.field?.flags.join(', ') || '—')
+      if (o.field?.font) add(t('inspect.textStyle'), `/${o.field.font.resource} ${o.field.font.size || t('inspect.autoSize')}${o.field.font.size ? ' pt' : ''}`)
+      if (o.field?.maxLen !== undefined) add('MaxLen', o.field.maxLen)
       break
     case 'link':
-      rows.push([t('objects.target'), o.targetPage !== undefined ? t('objects.toPage', { page: doc.info.pages[o.targetPage]?.label ?? o.targetPage + 1 }) : o.uri])
+      add(t('objects.target'), o.targetPage !== undefined ? t('objects.toPage', { page: doc.info.pages[o.targetPage]?.label ?? o.targetPage + 1 }) : o.uri)
       break
   }
+  return rows
+}
 
+/**
+ * Свойства одного объекта. При сравнении differs отмечает отличия, compact скрывает кнопки правки.
+ */
+export function ObjectDetails({ doc, picked, pinned, onObject, differs, compact }: {
+  doc: OpenDoc; picked: Picked; pinned: boolean; onObject?: (ref: number) => void; differs?: Set<string>; compact?: boolean
+}) {
+  const { t } = useTranslation()
+  const o = picked.object
+  const rows = detailRows(o, picked.page, doc, t)
   return (
     <div className="p-3 text-sm" data-testid="object-details">
       <div className="mb-2 flex items-center gap-2">
@@ -230,14 +253,14 @@ function ObjectDetails({ doc, picked, pinned, onObject }: { doc: OpenDoc; picked
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-[var(--muted)]">{k}</dt>
-            <dd className="min-w-0 break-words">{v}</dd>
+          <div key={k} className="contents" data-differs={differs?.has(k) || undefined}>
+            <dt className={differs?.has(k) ? 'rounded-l bg-amber-500/15 px-1 text-amber-800 dark:text-amber-300' : 'text-[var(--muted)]'}>{k}</dt>
+            <dd className={`min-w-0 break-words ${differs?.has(k) ? 'rounded-r bg-amber-500/15 px-1 font-medium' : ''}`}>{v}</dd>
           </div>
         ))}
       </dl>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {o.ref !== undefined && (
+      {!compact && <div className="mt-3 flex flex-wrap gap-2">
+        {o.ref !== undefined && onObject && (
           <button className="btn border border-[var(--border)] text-xs" onClick={() => onObject(o.ref!)}>
             {t(o.kind === 'text' ? 'objects.openFont' : 'objects.openObject', { ref: `${o.ref} 0 R` })}
           </button>
@@ -259,7 +282,7 @@ function ObjectDetails({ doc, picked, pinned, onObject }: { doc: OpenDoc; picked
         {o.kind === 'link' && o.targetPage === undefined && /^https?:/i.test(o.uri) && (
           <a className="btn border border-[var(--border)] text-xs" href={o.uri} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} /> {t('objects.openLink')}</a>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

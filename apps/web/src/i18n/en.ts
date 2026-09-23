@@ -139,6 +139,8 @@ const en: Shape<typeof ru> = {
     binary: 'Binary data — no preview',
   },
   compare: {
+    inspect: 'Objects', inspectPanel: 'Page objects', inspectHint: 'Hover text or an object on either page; a click pins it and finds its counterpart on the other side.',
+    inspectDiffers: 'Properties that differ: {{count}}', inspectSame: 'The objects’ properties match',
     structure: 'File structure', structChanged: 'Structure differences: {{count}}', structSame: 'The structure is the same', structShowAll: 'Show unchanged too',
     struct: { properties: 'Document properties', pages: 'Pages', fonts: 'Fonts', fields: 'Form fields', annotations: 'Annotations', bookmarks: 'Bookmarks', attachments: 'Attachments', layers: 'Layers' },
     structStatus: { added: 'Added', removed: 'Removed', changed: 'Changed', same: 'Unchanged' },

@@ -34,8 +34,13 @@ interface CompareState {
   difference: boolean
   /** Множитель масштаба относительно подгонки по ширине. */
   zoom: number
+  /**
+   * При просмотре рядом можно навести указатель на объект или нажать на него для сравнения
+   * метаданных.
+   */
+  structure: boolean
 
-  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'ignoreCase' | 'formatting' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom'>>): void
+  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'ignoreCase' | 'formatting' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom' | 'structure'>>): void
   swap(): void
   run(): Promise<void>
   reset(): void
@@ -63,6 +68,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   opacity: 0.5,
   difference: false,
   zoom: 1,
+  structure: false,
 
   set: (patch) => set(patch),
   swap: () => set((s) => ({ aId: s.bId, bId: s.aId })),

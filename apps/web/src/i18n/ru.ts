@@ -135,6 +135,8 @@ const ru = {
     binary: 'Двоичные данные — предпросмотр недоступен',
   },
   compare: {
+    inspect: 'Объекты', inspectPanel: 'Объекты страниц', inspectHint: 'Наведите на текст или объект на любой из страниц; щелчок закрепляет его и находит пару на другой стороне.',
+    inspectDiffers: 'Отличаются свойства: {{count}}', inspectSame: 'Свойства объектов совпадают',
     structure: 'Структура файла', structChanged: 'Различий в структуре: {{count}}', structSame: 'Структура совпадает', structShowAll: 'Показать и совпадающее',
     struct: { properties: 'Свойства документа', pages: 'Страницы', fonts: 'Шрифты', fields: 'Поля форм', annotations: 'Аннотации', bookmarks: 'Закладки', attachments: 'Вложения', layers: 'Слои' },
     structStatus: { added: 'Добавлено', removed: 'Удалено', changed: 'Изменено', same: 'Без изменений' },
