@@ -62,7 +62,7 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
 
   return (
     <div
-      className="page relative bg-white shadow-md ring-1 ring-black/10"
+      className="page relative shrink-0 bg-white shadow-md ring-1 ring-black/10"
       style={{ width, height }}
       data-page={index}
       aria-label={`Page ${page.label}`}

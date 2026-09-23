@@ -108,3 +108,18 @@ test('page rasters are never stretched, also right after a rotation', async ({ p
   await expect.poll(async () => (await ratios()).css).toBeGreaterThan(1)
   await expect.poll(async () => Math.abs((await ratios()).px - (await ratios()).css)).toBeLessThan(0.01)
 })
+
+test('on a narrow screen the page keeps its shape and fits the width', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 890 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'ru-RU' })
+  const page = await ctx.newPage()
+  await openFixture(page, 'scan.pdf')
+  const box = page.locator('.viewer .page[data-page="0"]')
+  await expect.poll(async () => {
+    const r = (await box.boundingBox())!
+    return Math.abs(r.width / r.height - 595 / 842)
+  }).toBeLessThan(0.01)
+  const r = (await box.boundingBox())!
+  expect(r.width).toBeLessThanOrEqual(412)
+  expect(r.width).toBeGreaterThan(300)
+  await ctx.close()
+})

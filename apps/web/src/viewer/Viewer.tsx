@@ -6,7 +6,7 @@ import { useSearch } from '../store/search'
 import { takePendingGoto, type GotoDetail } from './navigation'
 import { PageView } from './PageView'
 
-import { GAP, PAD } from './layout'
+import { fitZoom, GAP, PAD } from './layout'
 import { pageRows, useView } from './viewSettings'
 
 /** При непрерывной вертикальной прокрутке монтируем только видимые страницы. */
@@ -95,6 +95,15 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
     window.addEventListener('pdfutil:goto', onGoto)
     return () => window.removeEventListener('pdfutil:goto', onGoto)
   }, [pages, zoom, virtualizer, rowOf])
+
+  // На узких экранах изначально вписываем широкую страницу по ширине, чтобы она не обрезалась.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const widest = Math.max(...pages.map((p) => p.width)) * (layout === 'single' ? 1 : 2)
+    if (widest * useDocuments.getState().zoom > el.clientWidth - PAD * 2) setZoom(fitZoom(doc, 'width'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.id])
 
   // Ctrl/⌘ и колесо мыши меняют масштаб. Такое же событие отправляет жест масштабирования на трекпаде.
   useEffect(() => {

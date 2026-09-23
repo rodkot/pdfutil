@@ -442,7 +442,7 @@ function Cell({ doc, page, zoom, marks, active, side, placeholder, width, inspec
 }) {
   if (page === null) {
     return (
-      <div className="flex flex-col gap-1" style={{ width: width * zoom }}>
+      <div className="flex shrink-0 flex-col gap-1" style={{ width: width * zoom }}>
         <span className="h-4 text-xs text-[var(--muted)]" />
         <div className="flex flex-1 items-center justify-center rounded border-2 border-dashed border-[var(--border)] text-sm text-[var(--muted)]" style={{ minHeight: 120 }}>{placeholder}</div>
       </div>
@@ -450,7 +450,7 @@ function Cell({ doc, page, zoom, marks, active, side, placeholder, width, inspec
   }
   const p = doc.info.pages[page]
   return (
-    <div className="flex flex-col gap-1" data-side={side} data-page={page}>
+    <div className="flex shrink-0 flex-col gap-1" data-side={side} data-page={page}>
       <span className="h-4 truncate text-xs text-[var(--muted)]">{side.toUpperCase()} · {p.label}</span>
       <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: p.width * zoom, height: p.height * zoom }}>
         <Canvas doc={doc} page={page} zoom={zoom} className="absolute inset-0 h-full w-full" />
@@ -470,7 +470,7 @@ function OverlayCell({ a, b, pa, pb, zoom, marksA, marksB, active, opacity, diff
   const base = pageB ?? pageA!
   const label = pa === null ? t('compare.pageInserted') : pb === null ? t('compare.pageDeleted') : `A · ${pageA!.label}  ↔  B · ${pageB!.label}`
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex shrink-0 flex-col gap-1">
       <span className="h-4 text-xs text-[var(--muted)]">{label}</span>
       <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: base.width * zoom, height: base.height * zoom }}>
         {/* В режиме разности обе страницы непрозрачны. При вычитании белых фонов получается чёрный, который инвертируем в белый. Видны только различия. */}
@@ -525,7 +525,7 @@ function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
 
   if (pa === null || pb === null) {
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex shrink-0 flex-col gap-1">
         <span className="h-4 text-xs text-[var(--muted)]">{pa === null ? t('compare.pageInserted') : t('compare.pageDeleted')}</span>
         <div className="relative bg-white shadow-md ring-1 ring-black/10" style={{ width: width * zoom, height: height * zoom }}>
           <Canvas doc={pa === null ? b : a} page={(pa ?? pb)!} zoom={zoom} className="absolute inset-0 h-full w-full opacity-40" />
@@ -535,7 +535,7 @@ function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
   }
   const pct = stats ? stats.ratio * 100 : null
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex shrink-0 flex-col gap-1">
       <span className="h-4 text-xs text-[var(--muted)]" data-testid="pixel-stats">
         A · {pageA!.label} ↔ B · {pageB!.label}
         {pct !== null && ` — ${t('compare.pxChanged', { pct: pct === 0 ? '0' : pct < 0.01 ? '<0.01' : pct.toFixed(2) })}`}
