@@ -39,6 +39,7 @@ There is no file storage, no job store and no queue on the server.
 | Search: case-insensitive/regex, highlights, results with context | ✅ |
 | Pages: rotate, delete, reorder (drag & drop), duplicate, extract to new document, insert blank, reverse, merge | ✅ |
 | Undo/redo (operation log), multi-document tabs, download, password-protected files | ✅ |
+| Open from the clipboard: Ctrl+V anywhere or the “Open from clipboard” tool; PDF files, images (each becomes a page) and text with base64 (plain, data: URL, PEM armour, URL-safe) | ✅ |
 | Tab session: open documents and their history survive a reload; closed tabs are purged | ✅ |
 | Command palette (Ctrl+K), keyboard shortcuts, RU/EN, light/dark theme | ✅ |
 | Server tools: OCR, compress, repair, linearize, sanitize, protect/unlock, PDF→Word/images/text/Markdown, Office→PDF, images→PDF, PDF/A | ✅ |

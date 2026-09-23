@@ -4,7 +4,7 @@ type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> }
 
 const en: Shape<typeof ru> = {
   app: { name: 'PDFUtil', tagline: 'View, edit and compare PDFs right in your browser', local: 'Documents are processed in your browser and kept only in this tab' },
-  home: { drop: 'Drop PDFs here', or: 'or', choose: 'Choose files', search: 'Find a tool…', soon: 'soon' },
+  home: { drop: 'Drop PDFs here', or: 'or', choose: 'Choose files', paste: 'or paste from the clipboard (Ctrl+V): a PDF, an image or base64', search: 'Find a tool…', soon: 'soon' },
   mode: { view: 'View', pages: 'Pages', annotate: 'Annotate', edit: 'Edit', forms: 'Forms', compare: 'Compare', inspect: 'Structure', redact: 'Redact', sign: 'Sign' },
   cat: { view: 'View', pages: 'Pages', annotate: 'Annotate', edit: 'Edit', forms: 'Forms', compare: 'Compare', convert: 'Convert', ocr: 'OCR', optimize: 'Optimize', security: 'Security', file: 'File', inspect: 'Structure' },
   sidebar: { thumbs: 'Thumbnails', outline: 'Outline', search: 'Search', info: 'Properties', noOutline: 'This document has no outline',
@@ -16,7 +16,7 @@ const en: Shape<typeof ru> = {
   password: { title: 'This document is password protected', placeholder: 'Password', submit: 'Open' },
   info: { title: 'Title', author: 'Author', subject: 'Subject', keywords: 'Keywords', creator: 'Creator', producer: 'Producer', format: 'Format', encryption: 'Encryption', pages: 'Pages' },
   tool: {
-    open: 'Open file', download: 'Download PDF', merge: 'Merge PDFs', rotateCw: 'Rotate clockwise', rotateCcw: 'Rotate counter-clockwise',
+    open: 'Open file', openClipboard: 'Open from clipboard', download: 'Download PDF', merge: 'Merge PDFs', rotateCw: 'Rotate clockwise', rotateCcw: 'Rotate counter-clockwise',
     delete: 'Delete pages', extract: 'Extract pages', duplicate: 'Duplicate pages', insertBlank: 'Insert blank page',
     reverse: 'Reverse order', split: 'Split PDF', undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     search: 'Search text', compare: 'Compare two PDFs', annotate: 'Annotate', editText: 'Edit text', fillForm: 'Fill form',
@@ -235,6 +235,7 @@ const en: Shape<typeof ru> = {
     err_localOnly: '“Browser only” is on, but the chain has server steps', err_password: 'The file is password-protected',
   },
   pad: { title: 'Draw your signature', area: 'Signature area', hint: 'With a mouse, pen or finger. The signature is kept only in this tab’s memory.', clear: 'Clear', done: 'Done' },
+  clipboard: { empty: 'The clipboard holds no file, image or text', notBase64: 'The clipboard text does not look like base64 or a data: URL', unknownData: 'The clipboard data decoded, but it is neither a PDF nor an image', denied: 'The browser refused clipboard access. Press Ctrl+V on the page instead.' },
   privacy: {
     title: 'Privacy', more: 'details', badgeLocal: 'Browser only', badgeHybrid: 'Browser + server',
     local: 'Viewing, annotations, forms, text editing, page tools, comparison, redaction, signing, password protection, compression, sanitising and conversion to images and text run on your device. The file is not sent anywhere.',

@@ -51,6 +51,7 @@ export function Home() {
           <span className="text-sm text-[var(--muted)]">
             {t('home.or')} <span className="text-[var(--accent)] underline">{t('home.choose')}</span>
           </span>
+          <span className="text-xs text-[var(--muted)]">{t('home.paste')}</span>
         </button>
         <button className="mx-auto mt-3 flex items-center justify-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--text)]" onClick={showPrivacy}>
           <ShieldCheck size={14} /> {t('app.local')} · <span className="underline">{t('privacy.more')}</span>

@@ -4,12 +4,14 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet,
+  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
 import { useServerTool } from '../server/store'
+import i18n from '../i18n'
 import { pickFiles } from '../ui/files'
+import { openFromClipboard, readClipboard } from '../ui/clipboard'
 import { useClientTool } from './dialogs/store'
 import { useView } from '../viewer/viewSettings'
 import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
@@ -55,6 +57,15 @@ export const tools: ToolDefinition[] = [
   // Файл
   { id: 'open', category: 'file', icon: FileInput, runsOn: 'client', shortcut: 'Mod+O',
     run: async () => store().openFiles(await pickFiles({ accept: 'application/pdf', multiple: true })) },
+  { id: 'openClipboard', category: 'file', icon: ClipboardPaste, runsOn: 'client', shortcut: 'Mod+Shift+V', featured: true,
+    run: async () => {
+      try {
+        await openFromClipboard(await readClipboard())
+      } catch (e) {
+        const msg = (e as Error).message
+        store().setError(/denied|permission|not allowed|NotAllowed/i.test(msg) ? i18n.t('clipboard.denied') : msg)
+      }
+    } },
   { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
     run: () => store().download() },
   { id: 'batch', category: 'file', icon: Workflow, runsOn: 'client', featured: true, run: () => useBatch.getState().show() },

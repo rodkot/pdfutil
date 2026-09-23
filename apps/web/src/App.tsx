@@ -9,6 +9,7 @@ import { useClientTool } from './tools/dialogs/store'
 import { useBatch } from './tools/batch/store'
 import { CommandPalette } from './ui/CommandPalette'
 import { isPdf } from './ui/files'
+import { openFromClipboard, payloadOf, typingTarget } from './ui/clipboard'
 import { Home } from './ui/Home'
 import { PasswordPrompt } from './ui/PasswordPrompt'
 import { PrivacyDialog } from './ui/PrivacyDialog'
@@ -78,6 +79,19 @@ export default function App() {
       window.removeEventListener('drop', drop)
     }
   }, [openFiles])
+
+  // Вне полей ввода Ctrl+V вставляет PDF, изображения или текст Base64.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (typingTarget(e.target) || document.querySelector('[role="dialog"]')) return
+      const payload = payloadOf(e)
+      if (!payload.files.length && !payload.text.trim()) return
+      e.preventDefault()
+      openFromClipboard(payload).catch((err: Error) => setError(err.message))
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [setError])
 
   // Предупреждаем о возможной потере несохранённых правок.
   useEffect(() => {
