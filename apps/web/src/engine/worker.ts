@@ -15,6 +15,7 @@ import { compressImages, documentText, htmlToPdf, imagesToPdf, pageImage, protec
 import { applyOp, type Op } from './ops'
 import { exportXfdf } from './xfdf'
 import { checkAccessibility, type A11yCheck } from './a11y'
+import { colourInventory, iccBytes, type ColourInventory } from './icc'
 import { attachmentData, extractImages, listAttachments, listLayers, type AttachmentInfo, type ExtractedImage } from './pageops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
 import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
@@ -570,6 +571,16 @@ const api = {
   async accessibility(id: DocId): Promise<A11yCheck[]> {
     await ready
     return checkAccessibility(entry(id).doc)
+  },
+
+  async colours(id: DocId): Promise<ColourInventory> {
+    await ready
+    return colourInventory(entry(id).doc)
+  },
+
+  async iccProfile(id: DocId, ref: number): Promise<Uint8Array> {
+    await ready
+    return transfer(iccBytes(entry(id).doc, ref))
   },
 
   async layers(id: DocId): Promise<{ name: string; visible: boolean }[]> {

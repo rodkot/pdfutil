@@ -50,6 +50,25 @@ const en: Shape<typeof ru> = {
     visible: 'Visible signature', invisible: 'Invisible signature', draw: 'Place it on the page', redraw: 'Place again',
     drawHint: 'Draw a box on the page or click where it should go.', placed: 'Placed on page {{page}}',
     timestampOpt: 'Add a timestamp (PAdES B-T)', timestampHint: 'Independent proof of signing time from a TSA.',
+    timestampGost: 'Timestamps are available for RSA/ECDSA only: the TSA speaks SHA-256. For GOST use a CA timestamp.',
+    source: { file: 'Key file', plugin: 'CryptoPro CSP' },
+    plugin: {
+      hint: 'Keys on a token (Rutoken, JaCarta) or in the registry. Needs CryptoPro CSP and the CryptoPro CAdES Browser plug-in. The hash is computed here; the key never leaves CryptoPro.',
+      find: 'Find certificates', certs: 'CryptoPro certificates', noCerts: 'No certificates with a GOST key found',
+      unavailable: 'The CryptoPro plug-in is unavailable: {{error}}',
+    },
+    trust: {
+      label: 'Trust', trusted: 'chain trusted', untrusted: 'chain not trusted', invalid: 'chain broken', expired: 'a certificate in the chain has expired',
+      problem: { expired: 'expired', notYetValid: 'not yet valid', badSignature: 'certificate signature does not match the issuer', noIssuer: 'issuer certificate not found', notTrusted: 'root certificate is not in the trust store', selfSigned: 'self-signed certificate' },
+      store: 'Trusted certificate authorities', storeHint: 'Root and intermediate certificates (.cer, .pem, .p7b). Kept only in this browser. Revocation lists are not checked.',
+      add: 'Add certificates', added: 'Added: {{count}}', noneFound: 'No certificates found in the file', remove: 'Remove',
+    },
+    files: {
+      title: 'File signatures (.sig)', hint: 'Detached or attached CMS/CAdES signature of any file: GOST or RSA/ECDSA, DER or base64.',
+      verify: 'Verify .sig', pickData: 'Choose the signed file', needData: '{{name}}: detached signature; the file it signs is needed.', noSig: 'None of the chosen files is a CMS signature',
+      sign: 'Sign a file', signText: 'Sign (base64)', needKey: 'Open a key or pick a CryptoPro certificate first',
+      attached: 'attached', detached: 'detached', saveContent: 'Save the signed file',
+    },
     sign: 'Sign', signedLine: 'Signed: {{date}}', encrypted: 'Remove the document password before signing.',
   },
   redact: {
@@ -110,6 +129,7 @@ const en: Shape<typeof ru> = {
     openFontutil: 'Open in {{host}}', fontutilUnsupported: 'fontutil opens only TrueType and OpenType; this font is {{format}}',
     fontutilConfirm: 'The font “{{font}}” will be sent to {{host}}, a separate service that uploads it to its server. The document itself is not sent. Continue?',
     fontutilPopup: 'The browser blocked the new tab. Allow pop-ups for this site.', fontutilTimeout: '{{host}} did not answer. It may be down or not accept fonts yet.',
+    tabColour: 'Colour',
     tabPage: 'On the page', tabDoc: 'Document', tabFonts: 'Fonts', tabFields: 'Form fields', tabImages: 'Images', tabObjects: 'Objects',
     warnings: '{{count}} warnings', yes: 'yes', no: 'no',
     general: 'General', version: 'Version', objects: 'Objects', linearized: 'Fast web view', tagged: 'Tagged (accessibility)',
@@ -181,6 +201,14 @@ const en: Shape<typeof ru> = {
     page_size: 'Page size', page_size_fit: 'Fit to image', page_size_a4: 'A4', page_size_letter: 'Letter', margin: 'Margin, pt',
   },
   view: { presentation: 'Presentation', exitPresentation: 'Exit presentation', layout: 'Page layout', layouts: { single: 'Single page', spread: 'Two pages', book: 'Book (cover alone)' } },
+  icc: {
+    profiles: 'ICC profiles', noProfiles: 'No embedded ICC profiles: colours are given in device spaces (DeviceRGB, DeviceCMYK, DeviceGray) and depend on the output device.',
+    unnamed: 'Unnamed profile', components: 'component(s)', outputIntent: 'Output intent', class: 'Class', classes: { input: 'input device (scanner, camera)', display: 'display', output: 'output device (printer, press)', 'device link': 'device link', 'colour space': 'colour space', abstract: 'abstract', 'named colour': 'named colours' },
+    space: 'Space → PCS', version: 'Version', intent: 'Rendering intent', created: 'Created', platform: 'Platform', creator: 'creator', device: 'Device', whitePoint: 'White point (XYZ)', primaries: 'Primaries (XYZ)', trc: 'Tone curves', model: 'Model', lut: 'lookup tables (LUT, A2B/B2A)', matrix: 'matrix and curves',
+    copyright: 'Copyright', tags: 'Tags', usage: 'Used by', resources: 'resources', images: '{{count}} image(s)', alternate: 'Alternate space', download: 'Download .icc',
+    outputIntents: 'Output intents', spots: 'Spot colours', spotName: 'Name', spaces: 'Colour spaces', noSpaces: 'No colour spaces declared.',
+    hint: 'A profile says how colour numbers map to real colours. Without one, the same RGB or CMYK prints differently on different devices.',
+  },
   a11y: {
     summaryFail: 'Requirements not met: {{count}}', summaryPass: 'Automatic checks passed. Check the reading order and the meaning of alternative texts by hand.',
     tagged_pass: 'The document is tagged', tagged_fail: 'No tags (document structure): screen readers can’t tell the reading order or roles',

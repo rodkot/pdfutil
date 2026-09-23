@@ -8,10 +8,11 @@ import { toolFilter } from '../ui/filter'
 import { gotoPage } from '../viewer/navigation'
 import type { DocInfo, FieldInfo, FontInfo, ImageInfo, ObjNode } from './inspect'
 import { PageObjectsTab } from './PageObjectsTab'
+import type { ColourInventory, IccProfile } from '../engine/icc'
 import { fontutilCanOpen, FONTUTIL_URL, openInFontutil } from './fontutil'
 import { usePrivacy } from '../store/privacy'
 
-type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'objects'
+type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'colour' | 'objects'
 
 interface Overview {
   info: DocInfo
@@ -58,6 +59,7 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
     { id: 'fonts', label: t('inspect.tabFonts'), count: o.fonts.length, warn: fontWarnings },
     { id: 'fields', label: t('inspect.tabFields'), count: o.fields.length, warn: o.fields.filter((f) => f.fontMissing).length },
     { id: 'images', label: t('inspect.tabImages'), count: o.images.length },
+    { id: 'colour', label: t('inspect.tabColour') },
     { id: 'objects', label: t('inspect.tabObjects') },
   ]
 
@@ -84,6 +86,7 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
         {tab === 'fonts' && <FontsTab doc={doc} fonts={o.fonts} onObject={openObject} />}
         {tab === 'fields' && <FieldsTab doc={doc} fields={o.fields} onObject={openObject} />}
         {tab === 'images' && <ImagesTab doc={doc} images={o.images} onObject={openObject} />}
+        {tab === 'colour' && <ColourTab doc={doc} onObject={openObject} />}
         {tab === 'objects' && <ObjectsTab doc={doc} target={target} onNavigate={setTarget} />}
       </div>
     </div>
@@ -557,5 +560,112 @@ function FontutilButton({ doc, font }: { doc: OpenDoc; font: FontInfo }) {
     >
       <ExternalLink size={15} />
     </button>
+  )
+}
+
+// ---------------------------------------------------------------------------------------
+
+/** Управление цветом — профили ICC, условия вывода, плашечные цвета и пространства устройств. */
+function ColourTab({ doc, onObject }: { doc: OpenDoc; onObject: (n: number) => void }) {
+  const { t, i18n } = useTranslation()
+  const [inv, setInv] = useState<ColourInventory | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    engine().colours(doc.id).then((c) => !cancelled && setInv(c), () => !cancelled && setInv({ profiles: [], outputIntents: [], spots: [], spaces: [] }))
+    return () => {
+      cancelled = true
+    }
+  }, [doc.id, doc.version])
+  if (!inv) return <div className="flex h-full items-center justify-center"><Loader2 className="animate-spin text-[var(--muted)]" /></div>
+  const xyz = (v?: [number, number, number]) => (v ? v.map((x) => x.toFixed(4)).join(', ') : '—')
+  const profileRows = (p: IccProfile): [string, React.ReactNode][] => [
+    [t('icc.class'), t(`icc.classes.${p.deviceClass}`, { defaultValue: p.deviceClass })],
+    [t('icc.space'), `${p.colorSpace} → ${p.pcs}`],
+    [t('icc.version'), `ICC ${p.version}`],
+    [t('icc.intent'), p.renderingIntent],
+    [t('icc.created'), p.created ? p.created.toLocaleDateString(i18n.language) : '—'],
+    [t('icc.platform'), [p.platform, p.cmm && `CMM ${p.cmm}`, p.creator && `${t('icc.creator')} ${p.creator}`].filter(Boolean).join(' · ') || '—'],
+    [t('icc.device'), [p.deviceManufacturer ?? p.manufacturer, p.deviceModel ?? p.model].filter(Boolean).join(' ') || '—'],
+    [t('icc.whitePoint'), xyz(p.whitePoint)],
+    ...(p.primaries ? [[t('icc.primaries'), `R ${xyz(p.primaries.r)} · G ${xyz(p.primaries.g)} · B ${xyz(p.primaries.b)}`] as [string, React.ReactNode]] : []),
+    ...(p.trc ? [[t('icc.trc'), p.trc.join(' · ')] as [string, React.ReactNode]] : []),
+    [t('icc.model'), p.lut ? t('icc.lut') : p.primaries ? t('icc.matrix') : '—'],
+    [t('icc.copyright'), p.copyright || '—'],
+    [t('icc.tags'), p.tags.join(' ')],
+  ]
+  return (
+    <div className="space-y-6 p-4 text-sm" data-testid="colour-tab">
+      <section>
+        <h3 className="mb-2 font-medium">{t('icc.profiles')} <span className="text-[var(--muted)]">{inv.profiles.length}</span></h3>
+        {!inv.profiles.length && <p className="text-[var(--muted)]">{t('icc.noProfiles')}</p>}
+        <div className="space-y-3">
+          {inv.profiles.map((u) => (
+            <details key={u.ref} className="rounded-xl border border-[var(--border)] bg-[var(--panel)]" data-icc={u.ref} open={inv.profiles.length === 1}>
+              <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2">
+                <span className="font-medium">{u.profile?.description || t('icc.unnamed')}</span>
+                {u.profile && <Badge>{u.profile.colorSpace} · {u.n} {t('icc.components')}</Badge>}
+                {u.outputIntent && <Badge tone="ok">{t('icc.outputIntent')}</Badge>}
+                {u.error && <Badge tone="bad">{u.error}</Badge>}
+                <span className="ml-auto text-xs text-[var(--muted)]">{u.profile ? formatSize(u.profile.size) : ''}</span>
+              </summary>
+              <div className="border-t border-[var(--border)] p-3">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                  {u.profile && profileRows(u.profile).map(([k, v]) => (
+                    <div key={k} className="contents"><dt className="text-[var(--muted)]">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>
+                  ))}
+                  <div className="contents"><dt className="text-[var(--muted)]">{t('icc.usage')}</dt><dd>{[
+                    u.names.length && `${t('icc.resources')} ${u.names.join(', ')}`,
+                    u.images && t('icc.images', { count: u.images }),
+                    u.pages.length && `${t('inspect.usedOn')}: ${pagesText(doc, u.pages)}`,
+                  ].filter(Boolean).join(' · ') || '—'}</dd></div>
+                  <div className="contents"><dt className="text-[var(--muted)]">{t('icc.alternate')}</dt><dd>{u.alternate}</dd></div>
+                  <div className="contents"><dt className="text-[var(--muted)]">{t('inspect.object')}</dt><dd><Ref n={u.ref} onObject={onObject} /></dd></div>
+                </dl>
+                {u.profile?.warning && <p className="mt-2 text-xs text-amber-700">{u.profile.warning}</p>}
+                <button className="btn mt-2 border border-[var(--border)] text-xs" onClick={async () => saveBytes(`${(u.profile?.description || 'profile').replace(/[^\w\d.-]+/g, '_')}.icc`, await engine().iccProfile(doc.id, u.ref), 'application/vnd.iccprofile')}>
+                  <Download size={13} /> {t('icc.download')}
+                </button>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {inv.outputIntents.length > 0 && (
+        <section>
+          <h3 className="mb-2 font-medium">{t('icc.outputIntents')}</h3>
+          <ul className="space-y-1">
+            {inv.outputIntents.map((oi, i) => (
+              <li key={i} className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs" data-output-intent={oi.subtype}>
+                <span className="font-medium">{oi.subtype}</span> · {oi.identifier || '—'}{oi.info ? ` · ${oi.info}` : ''}{oi.condition ? ` · ${oi.condition}` : ''}{oi.registry ? ` · ${oi.registry}` : ''}
+                {oi.profileRef !== null && <> · <Ref n={oi.profileRef} onObject={onObject} /></>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {inv.spots.length > 0 && (
+        <section>
+          <h3 className="mb-2 font-medium">{t('icc.spots')} <span className="text-[var(--muted)]">{inv.spots.length}</span></h3>
+          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--panel)]">
+            <table className="w-full text-sm">
+              <thead><tr><Th>{t('icc.spotName')}</Th><Th>{t('inspect.type')}</Th><Th>{t('icc.alternate')}</Th><Th>{t('inspect.usedOn')}</Th></tr></thead>
+              <tbody>{inv.spots.map((s) => <tr key={s.kind + s.name}><Td>{s.name}</Td><Td>{s.kind}</Td><Td>{s.alternate}</Td><Td>{pagesText(doc, s.pages)}</Td></tr>)}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section>
+        <h3 className="mb-2 font-medium">{t('icc.spaces')}</h3>
+        {!inv.spaces.length ? <p className="text-[var(--muted)]">{t('icc.noSpaces')}</p> : (
+          <ul className="flex flex-wrap gap-2 text-xs">
+            {inv.spaces.map((s) => <li key={s.name} className="rounded-full border border-[var(--border)] px-2.5 py-0.5">{s.name} <span className="text-[var(--muted)]">· {pagesText(doc, s.pages)}</span></li>)}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-[var(--muted)]">{t('icc.hint')}</p>
+      </section>
+    </div>
   )
 }

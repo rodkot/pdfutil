@@ -1,4 +1,4 @@
-import { AlertTriangle, BadgeCheck, ChevronRight, FileKey2, Loader2, PenTool, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react'
+import { BadgeCheck, ChevronRight, Download, FileCheck2, FileKey2, KeyRound, Loader2, PenTool, Plus, ShieldAlert, ShieldCheck, ShieldX, Trash2, Usb } from 'lucide-react'
 import { assertNetworkAllowed, usePrivacy } from '../store/privacy'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,14 +6,19 @@ import { create } from 'zustand'
 import { engine } from '../engine/client'
 import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
-import { pickFiles } from '../ui/files'
+import { pickFiles, saveBytes } from '../ui/files'
 import { Viewer } from '../viewer/Viewer'
 import { gotoPage } from '../viewer/navigation'
-import { buildCms, sha256, verifySignature, type SignatureCheck } from './cms'
+import { buildCms, digestFor, verifySignature, type SignatureCheck } from './cms'
 import { certInfo, loadPkcs12, WrongPassword, type CertInfo, type SigningIdentity } from './pkcs12'
 import { useHandwriting } from './handwriting'
 import { SignaturePad } from './SignaturePad'
 import { embed, fillByteRange, locate, signedBytes, type SignatureOptions } from './prepare'
+import { pluginCertificates, pluginSignHash, type PluginCertificate } from './cryptoPro'
+import { gostDigest } from './gost'
+import { cmsBytes, pemCms, signFileDetached, verifyCmsFile, type FileSignatureCheck } from './sig'
+import { certificatesFromFile, trustedDers, useTrust } from './trust'
+import type { ChainResult } from './chain'
 
 /** Положение видимой подписи на странице. */
 const usePlacement = create<{ drawing: boolean; page: number | null; rect: Box | null; set(p: Partial<{ drawing: boolean; page: number | null; rect: Box | null }>): void }>((set) => ({
@@ -32,15 +37,29 @@ async function fetchTimestamp(req: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await r.arrayBuffer())
 }
 
-/** Все этапы подписания. Движок подготавливает PDF, а здесь формируем CMS с помощью WebCrypto. */
-async function signDocument(docId: string, identity: SigningIdentity, opts: SignatureOptions, timestamp: boolean): Promise<Uint8Array> {
+/**
+ * Источник подписи — загруженный файл ключа или сертификат КриптоПро CSP. Расширение подписывает хеш.
+ */
+type Signer = { kind: 'file'; id: SigningIdentity; info: CertInfo } | { kind: 'plugin'; cert: PluginCertificate; info: CertInfo }
+
+/** Подготавливаем PDF в движке, затем формируем CMS через WebCrypto, gost.ts или расширение. */
+async function signDocument(docId: string, signer: Signer, opts: SignatureOptions, timestamp: boolean): Promise<Uint8Array> {
   const prepared = await engine().prepareSignature(docId, opts)
   const p = locate(prepared)
   const range = fillByteRange(prepared, p)
-  const cms = await buildCms(identity, await sha256(signedBytes(prepared, range)), timestamp ? fetchTimestamp : undefined)
+  const covered = signedBytes(prepared, range)
+  const cms = signer.kind === 'file'
+    ? await buildCms(signer.id, await digestFor(signer.id, covered), timestamp ? fetchTimestamp : undefined)
+    : await pluginSignHash(signer.cert, gostDigest(signer.cert.digestOid, covered))
   embed(prepared, p, cms)
   return prepared
 }
+
+/** Выбранный в форме подписант используется и для подписи файлов. Хранится только в памяти. */
+const useSigner = create<{ signer: Signer | null; set(s: Signer | null): void }>((set) => ({ signer: null, set: (signer) => set({ signer }) }))
+
+/** Служба меток времени RFC 3161 работает с SHA-256, для подписи ГОСТ она недоступна. */
+const canTimestamp = (s: Signer | null) => !!s && s.kind === 'file' && !s.id.gost
 
 export function SignView({ doc }: { doc: OpenDoc }) {
   const drawing = usePlacement((s) => s.drawing)
@@ -52,6 +71,8 @@ export function SignView({ doc }: { doc: OpenDoc }) {
       <aside className="flex w-96 shrink-0 flex-col overflow-auto border-l border-[var(--border)] bg-[var(--panel)]" aria-label="signatures">
         <Signatures doc={doc} />
         <SignForm doc={doc} />
+        <FileSignatures />
+        <TrustStore />
       </aside>
     </div>
   )
@@ -63,20 +84,22 @@ function Signatures({ doc }: { doc: OpenDoc }) {
   const { t, i18n } = useTranslation()
   const [state, setState] = useState<{ checks: SignatureCheck[]; edited: boolean } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const trusted = useTrust((s) => s.certs)
 
   useEffect(() => {
     let cancelled = false
+    const anchors = trusted.map((c) => c.der)
     engine()
       .signatures(doc.id)
       .then(async ({ bytes, signatures, edited }) => {
-        const checks = await Promise.all(signatures.map((s) => verifySignature(bytes, s)))
+        const checks = await Promise.all(signatures.map((s) => verifySignature(bytes, s, anchors)))
         if (!cancelled) setState({ checks, edited })
       })
       .catch(() => !cancelled && setState({ checks: [], edited: false }))
     return () => {
       cancelled = true
     }
-  }, [doc.id, doc.version])
+  }, [doc.id, doc.version, trusted])
 
   const fmt = (d: Date | null) => (d ? d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
   const icon = (c: SignatureCheck) =>
@@ -109,12 +132,12 @@ function Signatures({ doc }: { doc: OpenDoc }) {
                   <dt className="text-[var(--muted)]">{t('sign.subject')}</dt><dd className="break-words">{c.signer.subject}</dd>
                   <dt className="text-[var(--muted)]">{t('sign.issuer')}</dt><dd className="break-words">{c.signer.issuer}</dd>
                   <dt className="text-[var(--muted)]">{t('sign.validity')}</dt><dd>{fmt(c.signer.notBefore)} — {fmt(c.signer.notAfter)}</dd>
-                  <dt className="text-[var(--muted)]">{t('sign.algorithm')}</dt><dd>{c.signer.keyAlgorithm} · {c.subFilter}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.algorithm')}</dt><dd>{c.algorithm || c.signer.keyAlgorithm} · {c.subFilter}</dd>
                 </>}
                 {c.reason && <><dt className="text-[var(--muted)]">{t('sign.reason')}</dt><dd>{c.reason}</dd></>}
                 {c.location && <><dt className="text-[var(--muted)]">{t('sign.location')}</dt><dd>{c.location}</dd></>}
                 {c.error && <><dt className="text-[var(--muted)]">{t('sign.error')}</dt><dd className="text-red-600">{c.error}</dd></>}
-                <dd className="col-span-2 mt-1 flex items-start gap-1 text-[var(--muted)]"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{c.signer?.selfSigned ? t('sign.selfSigned') : t('sign.trustNotChecked')}</dd>
+                <dt className="text-[var(--muted)]">{t('sign.trust.label')}</dt><dd><TrustLine trust={c.trust} /></dd>
                 {c.page !== null && <dd className="col-span-2"><button className="text-[var(--accent)] hover:underline" onClick={() => gotoPage({ page: c.page! })}>{t('sign.showOnPage')}</button></dd>}
               </dl>
             )}
@@ -134,7 +157,9 @@ function SignForm({ doc }: { doc: OpenDoc }) {
   const placement = usePlacement()
   const [file, setFile] = useState<File | null>(null)
   const [password, setPassword] = useState('')
-  const [identity, setIdentity] = useState<{ id: SigningIdentity; info: CertInfo } | null>(null)
+  const signer = useSigner((s) => s.signer)
+  const setSigner = useSigner((s) => s.set)
+  const [source, setSource] = useState<'file' | 'plugin'>('file')
   const [visible, setVisible] = useState(true)
   const handwriting = useHandwriting((s) => s.value)
   const [useDrawing, setUseDrawing] = useState(false)
@@ -148,7 +173,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
   const [error, setError] = useState<string | null>(null)
 
   // Ключ остаётся в памяти компонента и удаляется при выходе.
-  useEffect(() => () => setIdentity(null), [])
+  useEffect(() => () => setSigner(null), [setSigner])
   useEffect(() => usePlacement.getState().set({ drawing: false, page: null, rect: null }), [doc.id])
 
   const unlock = async () => {
@@ -156,7 +181,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
     setError(null)
     try {
       const id = loadPkcs12(new Uint8Array(await file.arrayBuffer()), password)
-      setIdentity({ id, info: certInfo(id.certificates[0]) })
+      setSigner({ kind: 'file', id, info: certInfo(id.certificates[0]) })
       setPassword('')
     } catch (e) {
       setError(e instanceof WrongPassword ? t('sign.wrongPassword') : (e as Error).message)
@@ -164,7 +189,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
   }
 
   const sign = async () => {
-    if (!identity) return
+    if (!signer) return
     setBusy(true)
     setError(null)
     try {
@@ -172,19 +197,19 @@ function SignForm({ doc }: { doc: OpenDoc }) {
       let n = signatures.length + 1
       while (signatures.some((s) => s.fieldName === `Signature${n}`)) n++
       const now = new Date()
-      const lines = [identity.info.commonName, t('sign.signedLine', { date: now.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) })]
+      const lines = [signer.info.commonName, t('sign.signedLine', { date: now.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) })]
       if (reason) lines.push(reason)
       if (location) lines.push(location)
       const opts: SignatureOptions = {
         fieldName: `Signature${n}`,
-        name: identity.info.commonName,
+        name: signer.info.commonName,
         reason: reason || undefined,
         location: location || undefined,
         contactInfo: contact || undefined,
         date: now,
         ...(visible && placement.rect && placement.page !== null ? { page: placement.page, rect: placement.rect, appearance: lines, handwriting: useDrawing && handwriting ? handwriting : undefined } : {}),
       }
-      const signed = await signDocument(doc.id, identity.id, opts, timestamp && !localOnly)
+      const signed = await signDocument(doc.id, signer, opts, timestamp && !localOnly && canTimestamp(signer))
       await openBytes(doc.name.replace(/\.pdf$/i, '') + '-signed.pdf', signed)
       setMode('sign')
       placement.set({ drawing: false, page: null, rect: null })
@@ -196,16 +221,22 @@ function SignForm({ doc }: { doc: OpenDoc }) {
     }
   }
 
-  const expired = identity && (identity.info.notAfter < new Date() || identity.info.notBefore > new Date())
-  const ready = identity && (!visible || placement.rect)
+  const expired = signer && (signer.info.notAfter < new Date() || signer.info.notBefore > new Date())
+  const ready = signer && (!visible || placement.rect)
 
   return (
     <section className="space-y-3 p-4 text-sm">
       <h2 className="font-medium">{t('sign.title')}</h2>
       <p className="text-xs text-[var(--muted)]">{t('sign.privacy')}</p>
 
-      {!identity ? (
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void unlock() }}>
+      {!signer ? (
+        <div className="space-y-2">
+          <div role="tablist" className="flex rounded-md border border-[var(--border)] p-0.5 text-xs">
+            <button role="tab" aria-selected={source === 'file'} className={`btn flex-1 justify-center py-1 ${source === 'file' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => setSource('file')}><FileKey2 size={14} /> {t('sign.source.file')}</button>
+            <button role="tab" aria-selected={source === 'plugin'} className={`btn flex-1 justify-center py-1 ${source === 'plugin' ? 'bg-[var(--hover)] font-medium' : ''}`} onClick={() => setSource('plugin')}><KeyRound size={14} /> {t('sign.source.plugin')}</button>
+          </div>
+          {source === 'plugin' && <PluginPicker onPick={(cert) => setSigner({ kind: 'plugin', cert, info: cert.info })} />}
+          {source === 'file' && <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void unlock() }}>
           <button type="button" className="btn w-full justify-center border border-dashed border-[var(--border)] py-2" onClick={async () => { const [f] = await pickFiles({ accept: '.p12,.pfx,application/x-pkcs12' }); if (f) setFile(f) }}>
             <FileKey2 size={16} /> {file ? file.name : t('sign.chooseCert')}
           </button>
@@ -215,17 +246,19 @@ function SignForm({ doc }: { doc: OpenDoc }) {
               <button className="btn-primary w-full" type="submit">{t('sign.unlock')}</button>
             </>
           )}
-        </form>
+          </form>}
+        </div>
       ) : (
-        <div className="rounded-lg border border-[var(--border)] p-2.5" data-testid="certificate">
-          <div className="font-medium">{identity.info.commonName}</div>
-          <div className="text-xs text-[var(--muted)]">{identity.info.issuer} · {t('sign.until', { date: identity.info.notAfter.toLocaleDateString(i18n.language) })}</div>
+        <div className="rounded-lg border border-[var(--border)] p-2.5" data-testid="certificate" data-signer={signer.kind}>
+          <div className="font-medium">{signer.info.commonName}</div>
+          <div className="text-xs text-[var(--muted)]">{signer.info.issuer} · {t('sign.until', { date: signer.info.notAfter.toLocaleDateString(i18n.language) })}</div>
+          <div className="text-xs text-[var(--muted)]">{signer.info.keyAlgorithm}{signer.kind === 'plugin' ? ` · ${t('sign.source.plugin')}` : ''}</div>
           {expired && <div className="mt-1 text-xs text-red-600">{t('sign.expired')}</div>}
-          <button className="mt-1 text-xs text-[var(--accent)] hover:underline" onClick={() => { setIdentity(null); setFile(null) }}>{t('sign.otherCert')}</button>
+          <button className="mt-1 text-xs text-[var(--accent)] hover:underline" onClick={() => { setSigner(null); setFile(null) }}>{t('sign.otherCert')}</button>
         </div>
       )}
 
-      {identity && (
+      {signer && (
         <>
           <fieldset className="space-y-1.5">
             <label className="flex items-center gap-2"><input type="radio" checked={visible} onChange={() => setVisible(true)} /> {t('sign.visible')}</label>
@@ -248,7 +281,7 @@ function SignForm({ doc }: { doc: OpenDoc }) {
           <input className="input w-full" placeholder={t('sign.reason')} aria-label={t('sign.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
           <input className="input w-full" placeholder={t('sign.location')} aria-label={t('sign.location')} value={location} onChange={(e) => setLocation(e.target.value)} />
           <input className="input w-full" placeholder={t('sign.contact')} aria-label={t('sign.contact')} value={contact} onChange={(e) => setContact(e.target.value)} />
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={timestamp && !localOnly} disabled={localOnly} onChange={(e) => setTimestamp(e.target.checked)} /> <span>{t('sign.timestampOpt')}<span className="block text-xs text-[var(--muted)]">{t('sign.timestampHint')}</span></span></label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={timestamp && !localOnly && canTimestamp(signer)} disabled={localOnly || !canTimestamp(signer)} onChange={(e) => setTimestamp(e.target.checked)} /> <span>{t('sign.timestampOpt')}<span className="block text-xs text-[var(--muted)]">{canTimestamp(signer) ? t('sign.timestampHint') : t('sign.timestampGost')}</span></span></label>
           <button className="btn-primary flex w-full items-center justify-center gap-2 disabled:opacity-40" disabled={!ready || busy} onClick={() => void sign()}>
             {busy && <Loader2 size={15} className="animate-spin" />} {t('sign.sign')}
           </button>
@@ -293,5 +326,226 @@ function PlacementLayer({ index, page, zoom, active }: { index: number; page: Pa
     >
       {shown && <div className="absolute rounded border-2 border-dashed border-[var(--accent)] bg-[var(--accent)]/10" style={px(shown)} data-testid="signature-placement" />}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------
+
+/** Краткий результат проверки цепочки — доверенный корень или причина остановки. */
+function TrustLine({ trust }: { trust: ChainResult | null }) {
+  const { t } = useTranslation()
+  if (!trust) return <span className="text-[var(--muted)]">—</span>
+  const tone = trust.status === 'trusted' ? 'text-emerald-600' : trust.status === 'untrusted' ? 'text-amber-600' : 'text-red-600'
+  return (
+    <span data-trust={trust.status}>
+      <span className={tone}>{t(`sign.trust.${trust.status}`)}</span>
+      {trust.anchor && <span className="text-[var(--muted)]"> · {trust.anchor.commonName}</span>}
+      {trust.problems.length > 0 && <span className="block text-[var(--muted)]">{trust.problems.map((p) => t(`sign.trust.problem.${p}`)).join('; ')}</span>}
+      {trust.path.length > 1 && <span className="block text-[var(--muted)]">{trust.path.map((c) => c.commonName).join(' → ')}</span>}
+    </span>
+  )
+}
+
+/** Доверенные корневые и промежуточные сертификаты пользователя хранятся на устройстве. */
+function TrustStore() {
+  const { t, i18n } = useTranslation()
+  const { certs, add, remove } = useTrust()
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  return (
+    <section className="border-t border-[var(--border)] p-4 text-sm" data-testid="trust-store">
+      <button className="flex w-full items-center gap-2 text-left font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <ChevronRight size={16} className={`shrink-0 text-[var(--muted)] transition-transform ${open ? 'rotate-90' : ''}`} />
+        {t('sign.trust.store')} <span className="text-[var(--muted)]">{certs.length}</span>
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-[var(--muted)]">{t('sign.trust.storeHint')}</p>
+          <button className="btn border border-[var(--border)]" onClick={async () => {
+            const files = await pickFiles({ accept: '.cer,.crt,.pem,.der,.p7b,.p7c,application/x-x509-ca-cert,application/pkix-cert', multiple: true })
+            let found = 0
+            let added = 0
+            for (const f of files) {
+              const ders = certificatesFromFile(new Uint8Array(await f.arrayBuffer()))
+              found += ders.length
+              added += add(ders)
+            }
+            setMessage(found ? t('sign.trust.added', { count: added }) : t('sign.trust.noneFound'))
+          }}>
+            <Plus size={14} /> {t('sign.trust.add')}
+          </button>
+          {message && <p className="text-xs text-[var(--muted)]" role="status">{message}</p>}
+          <ul className="space-y-1">
+            {certs.map((c, i) => (
+              <li key={i} className="flex items-start gap-2 rounded-md border border-[var(--border)] p-2 text-xs" data-trusted-cert={c.info.commonName}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{c.info.commonName}</span>
+                  <span className="block truncate text-[var(--muted)]">{c.info.issuer} · {t('sign.until', { date: c.info.notAfter.toLocaleDateString(i18n.language) })}</span>
+                </span>
+                <button className="icon-btn" onClick={() => remove(i)} aria-label={`${t('sign.trust.remove')} ${c.info.commonName}`}><Trash2 size={13} /></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Сертификаты КриптоПро CSP, доступные через расширение браузера. */
+function PluginPicker({ onPick }: { onPick: (c: PluginCertificate) => void }) {
+  const { t, i18n } = useTranslation()
+  const [list, setList] = useState<PluginCertificate[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const load = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const certs = await pluginCertificates()
+      setList(certs)
+      if (!certs.length) setError(t('sign.plugin.noCerts'))
+    } catch (e) {
+      setError(t('sign.plugin.unavailable', { error: (e as Error).message }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-[var(--muted)]">{t('sign.plugin.hint')}</p>
+      <button className="btn w-full justify-center border border-[var(--border)]" onClick={() => void load()} disabled={busy}>
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Usb size={14} />} {t('sign.plugin.find')}
+      </button>
+      {list && list.length > 0 && (
+        <ul className="space-y-1" aria-label={t('sign.plugin.certs')}>
+          {list.map((c) => (
+            <li key={c.thumbprint}>
+              <button className="w-full rounded-md border border-[var(--border)] p-2 text-left text-xs hover:border-[var(--accent)]" onClick={() => onPick(c)}>
+                <span className="block font-medium">{c.info.commonName}</span>
+                <span className="block text-[var(--muted)]">{c.info.issuer} · {t('sign.until', { date: c.info.notAfter.toLocaleDateString(i18n.language) })} · {c.info.keyAlgorithm}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="rounded-md bg-red-500/10 p-2 text-xs text-red-600">{error}</p>}
+    </div>
+  )
+}
+
+/** Проверка и создание отсоединённых подписей CMS для любых файлов (.sig). */
+function FileSignatures() {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [result, setResult] = useState<{ name: string; check: FileSignatureCheck } | null>(null)
+  /** Отсоединённая подпись в ожидании исходного файла. */
+  const [pending, setPending] = useState<{ name: string; sig: Uint8Array } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const signer = useSigner((s) => s.signer)
+  const fmt = (d: Date | null) => (d ? d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
+
+  const check = async (name: string, sig: Uint8Array, data: Uint8Array | null) => {
+    setBusy(true)
+    try {
+      const check = await verifyCmsFile(sig, data, trustedDers())
+      if (!check.attached && !data) {
+        setPending({ name, sig })
+        setResult(null)
+      } else {
+        setPending(null)
+        setResult({ name, check })
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Файл .sig отдельно либо вместе с подписанным файлом в любом порядке. */
+  const verify = async () => {
+    setError(null)
+    const files = await pickFiles({ multiple: true })
+    if (!files.length) return
+    const loaded = await Promise.all(files.map(async (f) => ({ f, bytes: new Uint8Array(await f.arrayBuffer()) })))
+    const isCms = (b: Uint8Array) => {
+      try {
+        cmsBytes(b)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const sigEntry = loaded.find((x) => /\.(sig|p7s|p7m|sgn)$/i.test(x.f.name) && isCms(x.bytes)) ?? loaded.find((x) => isCms(x.bytes))
+    if (!sigEntry) return setError(t('sign.files.noSig'))
+    const dataEntry = loaded.find((x) => x !== sigEntry)
+    await check(sigEntry.f.name, sigEntry.bytes, dataEntry?.bytes ?? null)
+  }
+
+  const pickData = async () => {
+    if (!pending) return
+    const [f] = await pickFiles({})
+    if (f) await check(pending.name, pending.sig, new Uint8Array(await f.arrayBuffer()))
+  }
+
+  const sign = async (asText: boolean) => {
+    if (!signer) return
+    setError(null)
+    const [file] = await pickFiles({})
+    if (!file) return
+    setBusy(true)
+    try {
+      const data = new Uint8Array(await file.arrayBuffer())
+      const der = signer.kind === 'file' ? await signFileDetached(signer.id, data) : await pluginSignHash(signer.cert, gostDigest(signer.cert.digestOid, data))
+      saveBytes(`${file.name}.sig`, asText ? new TextEncoder().encode(pemCms(der)) : der, 'application/pkcs7-signature')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="border-t border-[var(--border)] p-4 text-sm" data-testid="file-signatures">
+      <button className="flex w-full items-center gap-2 text-left font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <ChevronRight size={16} className={`shrink-0 text-[var(--muted)] transition-transform ${open ? 'rotate-90' : ''}`} />
+        {t('sign.files.title')}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-[var(--muted)]">{t('sign.files.hint')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn border border-[var(--border)]" onClick={() => void verify()} disabled={busy}><FileCheck2 size={14} /> {t('sign.files.verify')}</button>
+            {pending && <button className="btn-primary" onClick={() => void pickData()} disabled={busy}>{t('sign.files.pickData')}</button>}
+            <button className="btn border border-[var(--border)]" onClick={() => void sign(false)} disabled={busy || !signer} title={signer ? undefined : t('sign.files.needKey')}><Download size={14} /> {t('sign.files.sign')}</button>
+            <button className="btn border border-[var(--border)]" onClick={() => void sign(true)} disabled={busy || !signer} title={signer ? undefined : t('sign.files.needKey')}>{t('sign.files.signText')}</button>
+          </div>
+          {pending && <p className="text-xs text-[var(--muted)]" role="status">{t('sign.files.needData', { name: pending.name })}</p>}
+          {result && (
+            <div className="rounded-lg border border-[var(--border)] p-2 text-xs" data-testid="file-signature-result">
+              <div className="mb-1 truncate font-medium">{result.name} · {result.check.attached ? t('sign.files.attached') : t('sign.files.detached')}</div>
+              {result.check.error && <p className="text-red-600">{result.check.error}</p>}
+              {result.check.signers.map((s, i) => (
+                <dl key={i} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-[var(--border)] pt-1" data-intact={s.intact}>
+                  <dt className="text-[var(--muted)]">{t('sign.integrity')}</dt><dd className={s.intact ? 'text-emerald-600' : 'text-red-600'}>{s.intact ? t('sign.intactYes') : t('sign.intactNo')}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.subject')}</dt><dd className="break-words">{s.signer?.subject ?? '—'}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.algorithm')}</dt><dd>{s.algorithm}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.signedAt')}</dt><dd>{fmt(s.signingTime)}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.timestamp')}</dt><dd>{s.timestamp ? fmt(s.timestamp) : t('sign.noTimestamp')}</dd>
+                  <dt className="text-[var(--muted)]">{t('sign.trust.label')}</dt><dd><TrustLine trust={s.trust} /></dd>
+                  {s.error && <><dt className="text-[var(--muted)]">{t('sign.error')}</dt><dd className="text-red-600">{s.error}</dd></>}
+                </dl>
+              ))}
+              {result.check.attached && result.check.content && (
+                <button className="mt-1 text-[var(--accent)] hover:underline" onClick={() => saveBytes(result.name.replace(/\.(sig|p7m|p7s|sgn)$/i, '') || 'content', result.check.content!)}>{t('sign.files.saveContent')}</button>
+              )}
+            </div>
+          )}
+          {error && <p role="alert" className="rounded-md bg-red-500/10 p-2 text-xs text-red-600">{error}</p>}
+        </div>
+      )}
+    </section>
   )
 }

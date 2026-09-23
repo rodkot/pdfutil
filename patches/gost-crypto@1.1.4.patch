@@ -1,0 +1,45 @@
+diff --git a/lib/gostDigest.js b/lib/gostDigest.js
+index a54d86be6ed5079f2984ba65930b4991136e48a9..1331da007a1afdbb934df2cd879e5afd6222ba86 100644
+--- a/lib/gostDigest.js
++++ b/lib/gostDigest.js
+@@ -35,7 +35,7 @@
+  */
+ const GostRandom = require('./gostRandom');
+ 
+-const GostCipher = require('./gostCipher');
++let GostCipher = require('./gostCipher');
+ /*
+  * GOST R 34.11
+  * Common methods
+diff --git a/lib/gostEngine.js b/lib/gostEngine.js
+index 537c0cc2d22a37d5749268db73cc033cd57c0755..ec0f85c1e7d7b66c5a4f581d8a506af7409f90bc 100644
+--- a/lib/gostEngine.js
++++ b/lib/gostEngine.js
+@@ -31,11 +31,11 @@
+  */
+ const GostRandom = require('./gostRandom');
+ 
+-const GostCipher = require('./gostCipher');
++let GostCipher = require('./gostCipher');
+ 
+-const GostDigest = require('./gostDigest');
++let GostDigest = require('./gostDigest');
+ 
+-const GostSign = require('./gostSign');
++let GostSign = require('./gostSign');
+ /*
+  * Engine definition base on normalized algorithm identifier
+  *
+diff --git a/lib/gostSign.js b/lib/gostSign.js
+index a3a39cab8d0904b8eb9a7ad89a999430276b56fd..df9fa0e44f7fce48fab48051f45c2216e96f8f59 100644
+--- a/lib/gostSign.js
++++ b/lib/gostSign.js
+@@ -34,7 +34,7 @@
+  */
+ const GostRandom = require('./gostRandom');
+ 
+-const GostDigest = require('./gostDigest');
++let GostDigest = require('./gostDigest');
+ /*
+  * Predefined curves and params collection
+  *

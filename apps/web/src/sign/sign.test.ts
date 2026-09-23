@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
-import { buildCms, sha256, verifySignature } from './cms'
+import { buildCms, digestFor, verifySignature } from './cms'
 import { loadPkcs12 } from './pkcs12'
 import { embed, fillByteRange, locate, prepareSignature, readSignatures, signedBytes, type SignatureOptions } from './prepare'
 
@@ -16,7 +16,8 @@ async function sign(pdf: Uint8Array, cert: string, opts: Partial<SignatureOption
   const prepared = prepareSignature(mupdf, open(pdf), { fieldName: `Signature${Math.random().toString(36).slice(2, 6)}`, ...opts })
   const p = locate(prepared)
   const range = fillByteRange(prepared, p)
-  const cms = await buildCms(loadPkcs12(file(`certs/${cert}`), 'test'), await sha256(signedBytes(prepared, range)))
+  const identity = loadPkcs12(file(`certs/${cert}`), 'test')
+  const cms = await buildCms(identity, await digestFor(identity, signedBytes(prepared, range)))
   embed(prepared, p, cms)
   return prepared
 }

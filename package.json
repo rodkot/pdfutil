@@ -8,5 +8,10 @@
     "test": "pnpm -r test",
     "lint": "pnpm -r lint"
   },
-  "packageManager": "pnpm@9.12.3"
+  "packageManager": "pnpm@9.12.3",
+  "pnpm": {
+    "patchedDependencies": {
+      "gost-crypto@1.1.4": "patches/gost-crypto@1.1.4.patch"
+    }
+  }
 }

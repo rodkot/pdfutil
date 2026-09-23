@@ -5,9 +5,11 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // В mupdf.js есть await верхнего уровня и собственный файл .wasm, поэтому исключаем библиотеку из
-  // предварительной сборки.
-  optimizeDeps: { exclude: ['mupdf'] },
+  // У mupdf.js собственный файл .wasm и await на уровне модуля. Исключаем его из предварительной
+  // сборки. Для gost-crypto определяем глобальную переменную Node.js global при сборке исходников и
+  // подготовке зависимостей в режиме разработки.
+  optimizeDeps: { exclude: ['mupdf'], esbuildOptions: { define: { global: 'globalThis' } } },
+  define: { global: 'globalThis' },
   worker: { format: 'es' },
   // Загружаем модуль подписания (pkijs и node-forge, около 160 КБ после gzip) только при открытии
   // этого режима. Начальный пакет укладывается в лимит с запасом.

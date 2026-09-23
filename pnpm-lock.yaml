@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  gost-crypto@1.1.4:
+    hash: ggdco7zserliipr7e2l2y66ozq
+    path: patches/gost-crypto@1.1.4.patch
+
 importers:
 
   .: {}
@@ -25,9 +30,15 @@ importers:
       comlink:
         specifier: ^4.4.2
         version: 4.4.2
+      crypto-pro:
+        specifier: ^2.5.2
+        version: 2.5.2
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      gost-crypto:
+        specifier: ^1.1.4
+        version: 1.1.4(patch_hash=ggdco7zserliipr7e2l2y66ozq)
       i18next:
         specifier: ^26.4.2
         version: 26.4.2(typescript@6.0.3)
@@ -666,6 +677,9 @@ packages:
     resolution: {integrity: sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA==}
     engines: {node: '>=10'}
 
+  arraybuffer-to-string@1.0.2:
+    resolution: {integrity: sha512-WbIYlLVmvIAyUBdQRRuyGOJRriOQy9OAsWcyURmsRQp9+g647hdMSS2VFKXbJLVw0daUu06hqwLXm9etVrXI9A==}
+
   asn1js@3.0.10:
     resolution: {integrity: sha512-S2s3aOytiKdFRdulw2qPE51MzjzVOisppcVv7jVFR+Kw0kxwvFrDcYA0h7Ndqbmj0HkMIXYWaoj7fli8kgx1eg==}
     engines: {node: '>=12.0.0'}
@@ -673,6 +687,9 @@ packages:
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
+
+  atob-lite@2.0.0:
+    resolution: {integrity: sha512-LEeSAWeh2Gfa2FtlQE1shxQ8zi5F9GHarrGKz08TMdODD5T4eH6BMsvtnhbWZ+XQn+Gb6om/917ucvRu7l7ukw==}
 
   bytestreamjs@2.0.1:
     resolution: {integrity: sha512-U1Z/ob71V/bXfVABvNr/Kumf5VyeQRBEm6Txb0PQ6S7V5GpBM3w4Cbqz/xPDicR5tN0uvDifng8C+5qECeGwyQ==}
@@ -690,6 +707,9 @@ packages:
 
   comlink@4.4.2:
     resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
+
+  crypto-pro@2.5.2:
+    resolution: {integrity: sha512-RC2WstXqH1yvx9CePEDxYz+cpCss5VVfl0Rnp/Oi3vQiLDEN6ZOjagdGnySB209z7H/T9RO6uo08gZTtkKqqaQ==}
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
@@ -740,6 +760,9 @@ packages:
     resolution: {integrity: sha512-FJhYRoDaiatfEkUK8HKlicmu/3SGFD51q3itKDGoSTysQJBnfOcxU5GxnhE1E6soB76MbT0MBtnKJuXyAx+96Q==}
     engines: {node: '>=6'}
 
+  gost-crypto@1.1.4:
+    resolution: {integrity: sha512-3dlRbC40ycXlNeCFTl9E2abYBxsATd7dCmjCu/tzXCO4dlG1aEAeTRo3JWQfa0BBUCAsNi1JwsiAdfxMMk6dgQ==}
+
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
@@ -753,6 +776,9 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
+
+  is-base64@0.1.0:
+    resolution: {integrity: sha512-WRRyllsGXJM7ZN7gPTCCQ/6wNPTRDwiWdPK66l5sJzcU/oOzcIcRRf0Rux8bkpox/1yjt0F6VJRsQOIG2qz5sg==}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -1050,6 +1076,9 @@ packages:
 
   std-env@4.2.0:
     resolution: {integrity: sha512-oCUKSupKTHX53EyjDtuZQ64pjLJ6yYCtpmEw0goYxtjG9KpbRe8KAsl2tBUGU9DyMcJ0RwJ8GqJAFzMXcXW1Rw==}
+
+  string-to-arraybuffer@1.0.2:
+    resolution: {integrity: sha512-DaGZidzi93dwjQen5I2osxR9ERS/R7B1PFyufNMnzhj+fmlDQAc1DSDIJVJhgI8Oq221efIMbABUBdPHDRt43Q==}
 
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
@@ -1613,6 +1642,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  arraybuffer-to-string@1.0.2: {}
+
   asn1js@3.0.10:
     dependencies:
       pvtsutils: 1.3.6
@@ -1620,6 +1651,8 @@ snapshots:
       tslib: 2.8.1
 
   assertion-error@2.0.1: {}
+
+  atob-lite@2.0.0: {}
 
   bytestreamjs@2.0.1: {}
 
@@ -1638,6 +1671,8 @@ snapshots:
       - '@types/react-dom'
 
   comlink@4.4.2: {}
+
+  crypto-pro@2.5.2: {}
 
   csstype@3.2.3: {}
 
@@ -1671,6 +1706,11 @@ snapshots:
 
   get-nonce@1.0.1: {}
 
+  gost-crypto@1.1.4(patch_hash=ggdco7zserliipr7e2l2y66ozq):
+    dependencies:
+      arraybuffer-to-string: 1.0.2
+      string-to-arraybuffer: 1.0.2
+
   graceful-fs@4.2.11: {}
 
   html-parse-stringify@4.0.1: {}
@@ -1678,6 +1718,8 @@ snapshots:
   i18next@26.4.2(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
+
+  is-base64@0.1.0: {}
 
   jiti@2.7.0: {}
 
@@ -1929,6 +1971,11 @@ snapshots:
   stackback@0.0.2: {}
 
   std-env@4.2.0: {}
+
+  string-to-arraybuffer@1.0.2:
+    dependencies:
+      atob-lite: 2.0.0
+      is-base64: 0.1.0
 
   tailwindcss@4.3.3: {}
 

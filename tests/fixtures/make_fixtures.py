@@ -157,9 +157,56 @@ def structure() -> None:
     doc.save(OUT / "structure.pdf", garbage=3, deflate=True)
 
 
+def color() -> None:
+    """Образец для проверки цвета с изображением AdobeRGB и заливкой на основе ICC, плашечным цветом
+    Separation, текстом DeviceCMYK и условиями вывода OutputIntent по образцу PDF/A.
+    """
+    import pikepdf
+
+    icc_rgb = Path("/usr/share/color/icc/colord/AdobeRGB1998.icc").read_bytes()
+    icc_gray = Path("/usr/share/color/icc/colord/Gray.icc").read_bytes() if Path("/usr/share/color/icc/colord/Gray.icc").exists() else None
+    doc = pymupdf.open()
+    page = _page(doc, ["# Цвет", "Изображение с профилем AdobeRGB, плашечный цвет и CMYK."])
+    image = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 45), False)
+    image.set_rect(image.irect, (80, 130, 200))
+    page.insert_image(pymupdf.Rect(72, 150, 272, 300), pixmap=image)
+    page.insert_text((72, 340), "DeviceCMYK text", fontname="helv", fontsize=12, color=(0, 1, 1, 0))
+    doc.save(OUT / "color-tmp.pdf", garbage=3, deflate=True)
+    doc.close()
+
+    with pikepdf.open(OUT / "color-tmp.pdf") as pdf:
+        p = pdf.pages[0]
+        icc = pdf.make_stream(icc_rgb, N=3, Alternate=pikepdf.Name.DeviceRGB)
+        # Задаём изображению цветовое пространство на основе ICC.
+        for _, xobj in p.Resources.XObject.items():
+            if xobj.get("/Subtype") == pikepdf.Name.Image:
+                xobj.ColorSpace = pikepdf.Array([pikepdf.Name.ICCBased, icc])
+        # Рисуем плашечный цвет Separation с преобразованием оттенка в CMYK и заливку на основе ICC.
+        tint = pdf.make_stream(b"{dup 0.8 mul exch dup 0.2 mul exch dup 0 mul exch 0.1 mul}", FunctionType=4, Domain=[0, 1], Range=[0, 1, 0, 1, 0, 1, 0, 1])
+        sep = pikepdf.Array([pikepdf.Name.Separation, pikepdf.Name("/PANTONE 300 C"), pikepdf.Name.DeviceCMYK, tint])
+        cs = p.Resources.get("/ColorSpace", pikepdf.Dictionary())
+        cs["/CS0"] = pikepdf.Array([pikepdf.Name.ICCBased, icc])
+        cs["/Spot"] = sep
+        p.Resources.ColorSpace = cs
+        extra = pdf.make_stream(b"q /Spot cs 1 scn 320 150 150 60 re f /CS0 cs 0.2 0.5 0.8 sc 320 230 150 60 re f Q")
+        p.Contents = pikepdf.Array([*(p.Contents if isinstance(p.Contents, pikepdf.Array) else [p.Contents]), extra])
+        # Условия вывода в формате PDF/A.
+        oi = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.OutputIntent, S=pikepdf.Name.GTS_PDFA1,
+                                                  OutputConditionIdentifier=pikepdf.String("AdobeRGB1998"),
+                                                  Info=pikepdf.String("Adobe RGB (1998)"), DestOutputProfile=icc))
+        pdf.Root.OutputIntents = pikepdf.Array([oi])
+        if icc_gray:
+            g = pdf.make_stream(icc_gray, N=1, Alternate=pikepdf.Name.DeviceGray)
+            cs["/CS1"] = pikepdf.Array([pikepdf.Name.ICCBased, g])
+        pdf.docinfo["/Title"] = "Цвет"
+        pdf.save(OUT / "color.pdf")
+    (OUT / "color-tmp.pdf").unlink()
+
+
 if __name__ == "__main__":
     sample()
     compare_pair()
     scan()
     structure()
     print("fixtures written to", OUT)
+    color()
