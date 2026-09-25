@@ -56,7 +56,7 @@ There is no file storage, no job store and no queue on the server.
 | Whole-file tools in the browser: AES-256 protection with permissions, password removal, repair, sanitise (scripts, metadata, attachments, links, comments), image compression with a size report, PDF → PNG/JPEG, PDF → Markdown/text/HTML/JSON, images → PDF | ✅ |
 | Privacy: browser-only mode, encrypted tab storage, memory-only option, erase all data, CSP and security headers | ✅ |
 | Viewer: single page, two-page spread and book layouts, night mode, full-screen presentation (F5); sidebar tabs for attachments (add, download, remove) and layers (show/hide, saved as the default state) | ✅ |
-| Insert images into pages (edit mode: drag a box or click); handwritten signature drawn on a pad, placed as an ink annotation or inside a visible digital signature (kept in memory only) | ✅ |
+| Move paragraphs and images by dragging them in edit mode (a paragraph is re-set at the new place, an image is re-drawn from the same object; both one undo step); insert images into pages (edit mode: drag a box or click); handwritten signature drawn on a pad, placed as an ink annotation or inside a visible digital signature (kept in memory only) | ✅ |
 | XFDF export/import of comments and form field values (threads kept, one undo step) | ✅ |
 | Compare → objects: in the side-by-side view, hover or click text, images and other objects on either page; a click finds the counterpart on the other side and the panel shows both objects' metadata with differing properties highlighted (font subset, size, colour, baseline, encoding…) | ✅ |
 | Compare → file structure: properties, pages, fonts, form fields, annotations, bookmarks, attachments, layers | ✅ |

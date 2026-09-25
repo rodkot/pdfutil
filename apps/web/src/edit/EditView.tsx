@@ -5,6 +5,7 @@ import { toCss } from '../annotate/store'
 import { engine } from '../engine/client'
 import type { Rgb } from '../engine/annots'
 import { BASE_FONTS, type Align, type TextBlock } from '../engine/textedit'
+import type { ImageObject } from '../inspect/pageObjects'
 import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { Sidebar } from '../viewer/Sidebar'
@@ -165,10 +166,34 @@ function EditBar({ doc: _doc }: { doc: OpenDoc }) {
 
 // ---------------------------------------------------------------------------------------
 
+/** Состояние перетаскивания абзаца или изображения в координатах экрана. */
+interface Drag {
+  kind: 'text' | 'image'
+  id: string
+  start: [number, number]
+  dx: number
+  dy: number
+  moved: boolean
+}
+const DRAG_THRESHOLD = 4
+
 function EditLayer({ doc, index, page, zoom, editing }: { doc: OpenDoc; index: number; page: PageInfo; zoom: number; editing: Editing | null }) {
+  const { t } = useTranslation()
   const tool = useEdit((s) => s.tool)
   const [blocks, setBlocks] = useState<TextBlock[]>([])
+  const [images, setImages] = useState<ImageObject[]>([])
+  const [drag, setDrag] = useState<Drag | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+
+  // Перемещаем только изображения с собственным объектом. Встроенные в поток изображения нельзя
+  // нарисовать повторно.
+  useEffect(() => {
+    let cancelled = false
+    engine().pageObjects(doc.id, index).then((list) => !cancelled && setImages(list.filter((o): o is ImageObject => o.kind === 'image' && o.ref !== undefined)), () => {})
+    return () => {
+      cancelled = true
+    }
+  }, [doc.id, doc.version, index])
 
   useEffect(() => {
     let cancelled = false
@@ -179,6 +204,46 @@ function EditLayer({ doc, index, page, zoom, editing }: { doc: OpenDoc; index: n
   }, [doc.id, doc.version, index])
 
   const px = (b: Box) => ({ left: (b[0] - page.x) * zoom, top: (b[1] - page.y) * zoom, width: (b[2] - b[0]) * zoom, height: (b[3] - b[1]) * zoom })
+  const shifted = (b: Box, d: Drag | null, id: string): Box => (d && d.id === id && d.moved ? [b[0] + d.dx / zoom, b[1] + d.dy / zoom, b[2] + d.dx / zoom, b[3] + d.dy / zoom] : b)
+
+  // Для перемещения абзаца или изображения нажимаем кнопку, преодолеваем небольшой порог сдвига и
+  // отпускаем.
+  const startDrag = (e: React.PointerEvent, kind: Drag['kind'], id: string) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.preventDefault()
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    setDrag({ kind, id, start: [e.clientX, e.clientY], dx: 0, dy: 0, moved: false })
+  }
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!drag) return
+    const dx = e.clientX - drag.start[0]
+    const dy = e.clientY - drag.start[1]
+    setDrag({ ...drag, dx, dy, moved: drag.moved || Math.hypot(dx, dy) > DRAG_THRESHOLD })
+  }
+  const endDrag = async (e: React.PointerEvent, onClick: () => void) => {
+    const d = drag
+    setDrag(null)
+    if (!d) return
+    if (!d.moved) return onClick()
+    const dx = (e.clientX - d.start[0]) / zoom
+    const dy = (e.clientY - d.start[1]) / zoom
+    if (d.kind === 'text') {
+      const b = blocks.find((x) => x.id === d.id)
+      if (!b) return
+      await commit()
+      await useDocuments.getState().apply({
+        type: 'editText',
+        page: index,
+        edit: { region: b.bbox, text: b.text, origin: [b.lines[0].origin[0] + dx, b.lines[0].origin[1] + dy], width: b.lines.length > 1 ? b.bbox[2] - b.bbox[0] : 0, lineHeight: b.lineHeight, align: b.align, style: b.style },
+      })
+    } else {
+      const im = images.find((x) => x.id === d.id)
+      if (!im || im.ref === undefined) return
+      await commit()
+      await useDocuments.getState().apply({ type: 'moveImage', page: index, ref: im.ref, bbox: im.bbox, dx, dy })
+    }
+  }
 
   const open = async (b: TextBlock) => {
     await commit() // Одновременно редактируем только один объект.
@@ -262,15 +327,25 @@ function EditLayer({ doc, index, page, zoom, editing }: { doc: OpenDoc; index: n
       {tool === 'edit' && blocks.map((b) => (
         <div
           key={b.id}
-          className="edit-block"
-          style={{ ...px(b.bbox), visibility: editing?.region === b.bbox ? 'hidden' : undefined }}
-          onPointerDown={(e) => {
-            e.stopPropagation()
-            e.preventDefault()
-            void open(b)
-          }}
+          className={`edit-block ${drag?.id === b.id && drag.moved ? 'edit-dragging' : ''}`}
+          style={{ ...px(shifted(b.bbox, drag, b.id)), visibility: editing?.region === b.bbox ? 'hidden' : undefined }}
+          onPointerDown={(e) => startDrag(e, 'text', b.id)}
+          onPointerMove={onDragMove}
+          onPointerUp={(e) => void endDrag(e, () => void open(b))}
           title={b.text}
           data-block={b.text}
+        />
+      ))}
+      {tool === 'edit' && images.map((im) => (
+        <div
+          key={im.id}
+          className={`edit-block edit-image ${drag?.id === im.id && drag.moved ? 'edit-dragging' : ''}`}
+          style={px(shifted(im.bbox, drag, im.id))}
+          onPointerDown={(e) => startDrag(e, 'image', im.id)}
+          onPointerMove={onDragMove}
+          onPointerUp={(e) => void endDrag(e, () => {})}
+          title={t('edit.imageHint')}
+          data-image={im.ref}
         />
       ))}
       {drawing && (

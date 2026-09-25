@@ -437,3 +437,36 @@ export function deleteImage(doc: M.PDFDocument, pageIndex: number, bbox: Box): v
     page.destroy()
   }
 }
+
+/**
+ * Сдвигает изображение на (dx, dy). Удаляем старую отрисовку без затрагивания текста и рисуем тот же
+ * объект в новой рамке. Поворот и наклон исходного размещения при этом сбрасываются.
+ */
+export function moveImage(lib: typeof M, doc: M.PDFDocument, pageIndex: number, ref: number, bbox: Box, dx: number, dy: number): void {
+  const image = doc.loadImage(doc.newIndirect(ref))
+  try {
+    deleteImage(doc, pageIndex, bbox)
+    const page = doc.loadPage(pageIndex)
+    try {
+      // Удаление убрало рисунок со страницы. Убираем также запись ресурса, иначе старый объект
+      // останется в файле вместе с новой копией.
+      const xobjects = page.getObject().get('Resources').get('XObject')
+      if (xobjects.isDictionary()) {
+        const content = streamsText(page.getObject().get('Contents'))
+        const stale: string[] = []
+        xobjects.forEach((v, k) => {
+          if (v.isIndirect() && v.asIndirect() === ref && !new RegExp(`/${String(k)}\\s+Do`).test(content)) stale.push(String(k))
+        })
+        for (const k of stale) xobjects.delete(k)
+      }
+      const [x0, y0, x1, y1] = bbox
+      const [w, h] = [x1 - x0, y1 - y0]
+      const m: M.Matrix = [w, 0, 0, -h, x0 + dx, y0 + dy + h]
+      appendContent(lib, doc, pageIndex, page, (dev, toTemp) => dev.fillImage(image, lib.Matrix.concat(m, toTemp), 1))
+    } finally {
+      page.destroy()
+    }
+  } finally {
+    image.destroy()
+  }
+}

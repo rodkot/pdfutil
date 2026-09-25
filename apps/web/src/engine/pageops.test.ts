@@ -198,3 +198,28 @@ describe('image replace and delete', () => {
     expect(text(back)).toContain('Глава 1')
   })
 })
+
+describe('moving objects', () => {
+  const imageBoxes = (d: mupdf.PDFDocument, i = 0) => {
+    const out: number[][] = []
+    d.loadPage(i).run(new mupdf.Device({ fillImage: (_im, ctm) => out.push([ctm[4], ctm[5] + ctm[3], ctm[0], -ctm[3]]) }), mupdf.Matrix.identity)
+    return out
+  }
+  it('moves an image by re-drawing the same object elsewhere', () => {
+    const src = open(bytes('sample.pdf'))
+    const png = src.loadPage(0).toPixmap(mupdf.Matrix.scale(0.1, 0.1), mupdf.ColorSpace.DeviceRGB).asPNG()
+    const doc = run([{ type: 'insertImage', spec: { page: 0, data: png, rect: [300, 500, 500, 700] } }])
+    const [before] = imageBoxes(doc)
+    const [ref] = listImages(doc).filter((i) => i.ref !== null).map((i) => i.ref!)
+    const bbox: [number, number, number, number] = [before[0], before[1], before[0] + before[2], before[1] + before[3]]
+    applyOp(doc, { type: 'moveImage', page: 0, ref, bbox, dx: -100, dy: -200 }, ctx)
+    const back = open(doc.saveToBuffer('garbage=compact').asUint8Array().slice())
+    const boxes = imageBoxes(back)
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0][0]).toBeCloseTo(before[0] - 100, 0)
+    expect(boxes[0][1]).toBeCloseTo(before[1] - 200, 0)
+    expect(boxes[0][2]).toBeCloseTo(before[2], 0)
+    expect(listImages(back)).toHaveLength(1)
+    expect(text(back)).toContain('Глава 1')
+  })
+})

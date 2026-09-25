@@ -119,6 +119,9 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
 /* При наведении подсвечиваем абзац. Редактор перекрывает исходный текст. */
 .edit-block { position: absolute; pointer-events: auto; cursor: text; border-radius: 2px; margin: -2px; padding: 2px; box-sizing: content-box; }
 .edit-block:hover { outline: 1px dashed rgb(59 110 230); background: rgb(59 110 230 / 0.06); }
+.edit-image { cursor: move; }
+.edit-image:hover { outline: 1px dashed rgb(142 78 198); background: rgb(142 78 198 / 0.06); }
+.edit-dragging, .edit-dragging:hover { cursor: grabbing; outline: 2px dashed rgb(59 110 230); background: rgb(59 110 230 / 0.12); z-index: 5; }
 .text-editor { box-sizing: content-box; margin: 0; padding: 0 1px; border: none; outline: 2px solid rgb(59 110 230); outline-offset: 2px;
   background: #fff; resize: none; overflow: hidden; white-space: pre-wrap; border-radius: 1px; }
 .text-editor[wrap="off"] { white-space: pre; }

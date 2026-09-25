@@ -75,8 +75,7 @@ export function appendContent(
     let content = streamsText(tp.get('Contents'))
 
     // При объединении меняем имена ресурсов, исключая конфликты с ресурсами страницы.
-    if (pobj.get('Resources').isNull()) pobj.put('Resources', pobj.getInheritable('Resources')) // Делаем унаследованные ресурсы локальными.
-    const res = pobj.get('Resources')
+    const res = ownResources(doc, pobj)
     const tag = uniqueTag(res)
     tp.get('Resources').forEach((dict, category) => {
       if (!dict.isDictionary()) return
@@ -106,4 +105,29 @@ export function appendContent(
   } finally {
     tmp.destroy()
   }
+}
+
+/**
+ * Собственный словарь Resources страницы. Унаследованные и косвенные словари могут быть общими,
+ * поэтому перед добавлением ресурсов копируем их на один уровень.
+ */
+function ownResources(doc: M.PDFDocument, pobj: M.PDFObject): M.PDFObject {
+  const direct = pobj.get('Resources')
+  if (!direct.isNull() && !direct.isIndirect()) return direct
+  const source = direct.isNull() ? pobj.getInheritable('Resources') : direct
+  const copy = doc.newDictionary()
+  if (source && !source.isNull()) {
+    source.forEach((v, k) => {
+      const r = v.isIndirect() ? v.resolve() : v
+      if (r.isDictionary() && !r.isStream()) {
+        const sub = doc.newDictionary()
+        r.forEach((vv, kk) => sub.put(String(kk), vv))
+        copy.put(String(k), sub)
+      } else {
+        copy.put(String(k), v)
+      }
+    })
+  }
+  pobj.put('Resources', copy)
+  return copy
 }
