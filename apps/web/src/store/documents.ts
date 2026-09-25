@@ -39,6 +39,11 @@ interface DocumentsState {
   openBytes(name: string, bytes: Uint8Array, ops?: Op[]): Promise<void>
   unlock(id: string, password: string): Promise<void>
   close(id: string): void
+  /** Меняет имя документа для скачивания и производных файлов, сохраняя расширение .pdf. */
+  rename(id: string, name: string): void
+  /** Вкладка, имя которой сейчас меняют, если такая есть. */
+  renamingId: string | null
+  setRenaming(id: string | null): void
   activate(id: string): void
   setMode(mode: Mode): void
   setZoom(zoom: number): void
@@ -153,6 +158,18 @@ export const useDocuments = create<DocumentsState>((set, get) => {
         return { docs, activeId: s.activeId === id ? (docs.at(-1)?.id ?? null) : s.activeId }
       })
     },
+
+    rename: (id, name) => {
+      const clean = name.trim().replace(/[\\/]/g, '_').slice(0, 200)
+      if (!clean || clean === '.pdf') return
+      const next = /\.pdf$/i.test(clean) ? clean : `${clean}.pdf`
+      const doc = get().docs.find((d) => d.id === id)
+      if (!doc || doc.name === next) return
+      update(id, { name: next })
+      persist(session.patchDoc(doc.uid, { name: next }))
+    },
+    renamingId: null,
+    setRenaming: (renamingId) => set({ renamingId }),
 
     activate: (id) => set({ activeId: id, currentPage: 0, selection: [] }),
     setMode: (mode) => set({ mode }),

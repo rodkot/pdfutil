@@ -14,12 +14,14 @@ export const RELEASES: Release[] = [
     title: { ru: 'Перетаскивание, буфер обмена, темы', en: 'Dragging, clipboard, themes' },
     items: {
       ru: [
+        'Документ можно переименовать прямо на вкладке: двойной щелчок или F2.',
         'Редактирование: абзацы и изображения можно перетаскивать мышью на новое место.',
         'Открытие из буфера обмена: Ctrl+V или кнопка на главной. Принимаются PDF, картинки и текст в base64, в том числе data:-адреса.',
         'Тёмная тема: исправлена читаемость выделенных объектов в «Структуре» и статусных надписей.',
         'На узких экранах страница открывается по ширине и не сжимается.',
       ],
       en: [
+        'Rename a document from its tab: double-click or F2.',
         'Edit mode: paragraphs and images can be dragged to a new place.',
         'Open from the clipboard: Ctrl+V or the button on the home page. PDFs, images and base64 text, data: URLs included.',
         'Dark theme: selected objects in Structure and status texts are readable again.',

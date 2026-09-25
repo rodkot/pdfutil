@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, MoonStar, Presentation, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setLanguage } from '../i18n'
 import { useActiveDoc, useDocuments, type Mode } from '../store/documents'
@@ -37,7 +37,7 @@ function IconButton({ label, shortcut, onClick, disabled, children }: {
 export function Toolbar({ onPalette }: { onPalette: () => void }) {
   const { t, i18n } = useTranslation()
   const doc = useActiveDoc()
-  const { docs, activeId, mode, zoom, currentPage, activate, close, setMode, setZoom, undo, redo } = useDocuments()
+  const { docs, activeId, mode, zoom, currentPage, activate, close, setMode, setZoom, undo, redo, renamingId, setRenaming } = useDocuments()
   const { theme, toggle } = useTheme()
   const run = (id: string) => void toolById(id)?.run?.()
   const localOnly = usePrivacy((p) => p.localOnly)
@@ -75,10 +75,14 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
               key={d.id}
               className={`group flex max-w-52 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm ${d.id === activeId ? 'bg-[var(--hover)] font-medium' : 'text-[var(--muted)] hover:bg-[var(--hover)]'}`}
             >
-              <button className="truncate" onClick={() => activate(d.id)} title={d.name}>
-                {d.history.length !== d.savedAt && <span className="mr-1 text-[var(--accent)]">●</span>}
-                {d.name}
-              </button>
+              {renamingId === d.id ? (
+                <RenameInput name={d.name} onDone={(name) => { setRenaming(null); if (name !== null) useDocuments.getState().rename(d.id, name) }} />
+              ) : (
+                <button className="truncate" onClick={() => activate(d.id)} onDoubleClick={() => setRenaming(d.id)} title={`${d.name} · ${t('toolbar.renameHint')}`}>
+                  {d.history.length !== d.savedAt && <span className="mr-1 text-[var(--accent)]">●</span>}
+                  {d.name}
+                </button>
+              )}
               <button className="opacity-50 hover:opacity-100" onClick={() => close(d.id)} aria-label={t('toolbar.close')}>
                 <X size={14} />
               </button>
@@ -192,5 +196,36 @@ function PageInput({ current, total }: { current: number; total: number }) {
       />
       <span className="text-[var(--muted)]">/ {total}</span>
     </span>
+  )
+}
+
+/**
+ * Редактор имени вкладки. Enter и потеря фокуса применяют имя, Esc отменяет ввод. Расширение
+ * сохраняется.
+ */
+function RenameInput({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const { t } = useTranslation()
+  const [value, setValue] = useState(name.replace(/\.pdf$/i, ''))
+  const done = useRef(false)
+  const finish = (v: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(v)
+  }
+  return (
+    <input
+      className="input w-44 py-0.5 text-sm"
+      aria-label={t('toolbar.rename')}
+      value={value}
+      autoFocus
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => finish(value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(value)
+        else if (e.key === 'Escape') finish(null)
+        e.stopPropagation()
+      }}
+    />
   )
 }

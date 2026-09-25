@@ -68,6 +68,7 @@ export const tools: ToolDefinition[] = [
         store().setError(/denied|permission|not allowed|NotAllowed/i.test(msg) ? i18n.t('clipboard.denied') : msg)
       }
     } },
+  { id: 'rename', category: 'file', icon: PenLine, runsOn: 'client', shortcut: 'F2', needsDoc: true, run: () => store().setRenaming(store().activeId) },
   { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
     run: () => store().download() },
   { id: 'tour', category: 'file', icon: GraduationCap, runsOn: 'client', run: () => useTour.getState().start() },
