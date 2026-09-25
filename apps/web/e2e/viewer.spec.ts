@@ -99,6 +99,8 @@ test('page rasters are never stretched, also right after a rotation', async ({ p
     const r = c.getBoundingClientRect()
     return { px: c.width / c.height, css: r.width / r.height, fit: getComputedStyle(c).objectFit }
   })
+  // На медленных машинах дождёмся первого растра перед измерением.
+  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(0)
   const before = await ratios()
   expect(before.fit).toBe('contain')
   expect(Math.abs(before.px - before.css)).toBeLessThan(0.01)
