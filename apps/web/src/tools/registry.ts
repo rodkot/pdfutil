@@ -4,7 +4,7 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet,
+  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
@@ -16,6 +16,8 @@ import { useClientTool } from './dialogs/store'
 import { useView } from '../viewer/viewSettings'
 import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
 import { useBatch } from './batch/store'
+import { useWhatsNew } from '../ui/WhatsNew'
+import { useTour } from '../ui/Tour'
 
 export type Category =
   | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'
@@ -68,6 +70,8 @@ export const tools: ToolDefinition[] = [
     } },
   { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
     run: () => store().download() },
+  { id: 'tour', category: 'file', icon: GraduationCap, runsOn: 'client', run: () => useTour.getState().start() },
+  { id: 'whatsNew', category: 'file', icon: Sparkles, runsOn: 'client', run: () => useWhatsNew.getState().show() },
   { id: 'batch', category: 'file', icon: Workflow, runsOn: 'client', featured: true, run: () => useBatch.getState().show() },
   { id: 'undo', category: 'file', icon: Undo2, runsOn: 'client', shortcut: 'Mod+Z', needsDoc: true, run: () => store().undo() },
   { id: 'redo', category: 'file', icon: Redo2, runsOn: 'client', shortcut: 'Mod+Shift+Z', needsDoc: true, run: () => store().redo() },

@@ -86,12 +86,13 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
           ))}
         </nav>
 
-        <button className="btn hidden text-[var(--muted)] sm:flex" onClick={onPalette} title={t('toolbar.palette')}>
+        <button className="btn hidden text-[var(--muted)] sm:flex" onClick={onPalette} title={t('toolbar.palette')} data-tour="palette">
           <Command size={14} /> <span className="text-xs">{formatShortcut('Mod+K')}</span>
         </button>
         <button
           className={`btn text-xs ${localOnly ? 'text-emerald-600' : 'text-[var(--muted)]'}`}
           onClick={showPrivacy}
+          data-tour="privacy"
           title={t('privacy.title')}
           aria-label={t('privacy.title')}
         >

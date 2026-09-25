@@ -142,6 +142,17 @@ Server settings (environment, prefix `PDFUTIL_`): `SCRATCH_DIR`, `MAX_UPLOAD_MB`
 `MAX_CONCURRENT` (tools running at once per process), `QUEUE_TIMEOUT` (seconds to wait for a slot → 503),
 `TSA_URL` (RFC 3161 timestamp authority for signatures; default DigiCert), `TSA_TIMEOUT`.
 
+## First visit and release notes
+
+A first visit starts a short tour (`apps/web/src/ui/Tour.tsx`): seven steps that spotlight the drop zone,
+the tool grid, the command palette and the privacy badge, skippable at any step (Esc). It is remembered
+per browser and can be replayed from the home page or the command palette.
+
+`apps/web/src/changelog.ts` holds the release notes shown in the "What's new" dialog. A browser that has
+seen an earlier release gets the newer entries once on its next visit; a first visit only records the
+current release. The notes can be reopened from the home page or the command palette. Add an entry (dated
+`id`, newest first) whenever a deploy brings something users can see.
+
 ## Adding a tool
 
 - **Browser tool:** add an entry to `apps/web/src/tools/registry.ts`. If it changes the document, add an

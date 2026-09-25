@@ -27,7 +27,7 @@ const en: Shape<typeof ru> = {
     sign: 'Sign', watermark: 'Watermark', pageNumbers: 'Page numbers',
     exportXfdf: 'Export comments and fields (XFDF)', importXfdf: 'Import comments and fields (XFDF)',
     toPowerPoint: 'PDF → PowerPoint', toExcel: 'PDF → Excel (tables)',
-    batch: 'Batch processing', fromHtml: 'HTML / Markdown → PDF', accessibility: 'Accessibility check (PDF/UA)',
+    batch: 'Batch processing', whatsNew: 'What’s new', tour: 'Tour', fromHtml: 'HTML / Markdown → PDF', accessibility: 'Accessibility check (PDF/UA)',
     present: 'Presentation', nightMode: 'Night mode', twoPages: 'Two-page spread',
     headerFooter: 'Header & footer', bates: 'Bates numbering', crop: 'Crop margins', resize: 'Resize pages',
     nup: 'Multiple pages per sheet (N-up)', booklet: 'Booklet', extractImages: 'Extract all images',
@@ -236,6 +236,19 @@ const en: Shape<typeof ru> = {
     err_localOnly: '“Browser only” is on, but the chain has server steps', err_password: 'The file is password-protected',
   },
   pad: { title: 'Draw your signature', area: 'Signature area', hint: 'With a mouse, pen or finger. The signature is kept only in this tab’s memory.', clear: 'Clear', done: 'Done' },
+  tour: {
+    link: 'tour', skip: 'Skip', back: 'Back', next: 'Next', finish: 'Start working',
+    steps: {
+      welcome: { title: 'Welcome to PDFUtil', text: 'View, edit, compare and sign PDFs right in the browser. Documents are never sent anywhere and live only in this tab. A couple of minutes and you are set; press "Skip" at any time.' },
+      drop: { title: 'Open a document', text: 'Drop a PDF here, choose a file, or paste from the clipboard (Ctrl+V): a PDF, an image or base64 text. Several files open as tabs.' },
+      tools: { title: 'Tools', text: 'One operation, one step: merge, split, compress, OCR, password, watermark, conversion. Tools marked with the server icon send the file to the server; the rest run in the browser.' },
+      palette: { title: 'Command palette', text: 'Ctrl+K searches every tool and mode. Faster than hunting for a button.' },
+      privacy: { title: 'Privacy', text: 'This badge shows which operations go to the server. "Browser only" blocks every request that carries document data. Everything the app keeps on the device can be erased there too.' },
+      modes: { title: 'Modes', text: 'Once a document is open, the modes appear at the top: View, Pages, Annotate, Edit, Forms, Redact, Sign, Compare and Structure. Each has its own tools; undo and redo work everywhere.' },
+      done: { title: 'Done', text: 'Release notes open from the "what’s new" link on the home page after every update. The tour can be replayed from there or from the command palette.' },
+    },
+  },
+  whatsNew: { title: 'What’s new in PDFUtil', ok: 'Got it', link: 'what’s new' },
   clipboard: { empty: 'The clipboard holds no file, image or text', notBase64: 'The clipboard text does not look like base64 or a data: URL', unknownData: 'The clipboard data decoded, but it is neither a PDF nor an image', denied: 'The browser refused clipboard access. Press Ctrl+V on the page instead.' },
   privacy: {
     title: 'Privacy', more: 'details', badgeLocal: 'Browser only', badgeHybrid: 'Browser + server',

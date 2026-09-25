@@ -6,7 +6,12 @@ const external = process.env.BASE_URL
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  use: { baseURL: external ?? 'http://localhost:5173', locale: 'ru-RU' },
+  use: {
+    baseURL: external ?? 'http://localhost:5173',
+    locale: 'ru-RU',
+    // Вводный обзор перекрыл бы интерфейс во всех тестах. Его проверяем отдельно.
+    storageState: { cookies: [], origins: [{ origin: new URL(external ?? 'http://localhost:5173').origin, localStorage: [{ name: 'pdfutil.tourDone', value: '1' }] }] },
+  },
   webServer: external ? [] : [
     { command: 'pnpm dev --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true },
     {

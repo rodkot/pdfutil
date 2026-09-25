@@ -7,6 +7,8 @@ import { pickFiles } from './files'
 import { toolFilter } from './filter'
 import { usePrivacy } from '../store/privacy'
 import { usePrivacyDialog } from './PrivacyDialog'
+import { useWhatsNew } from './WhatsNew'
+import { useTour } from './Tour'
 
 /** Начальный экран с областью загрузки и поиском по всем инструментам. */
 export function Home() {
@@ -44,6 +46,7 @@ export function Home() {
         <h1 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">{t('app.tagline')}</h1>
         <button
           onClick={async () => openFiles(await pickFiles({ accept: 'application/pdf', multiple: true }))}
+          data-tour="drop"
           className="dropzone mx-auto mt-8 flex w-full max-w-2xl flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--border)] px-6 py-12 hover:border-[var(--accent)]"
         >
           <FileUp size={40} className="text-[var(--accent)]" />
@@ -56,6 +59,11 @@ export function Home() {
         <button className="mx-auto mt-3 flex items-center justify-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--text)]" onClick={showPrivacy}>
           <ShieldCheck size={14} /> {t('app.local')} · <span className="underline">{t('privacy.more')}</span>
         </button>
+        <p className="mt-1 text-center text-xs text-[var(--muted)]">
+          <button className="underline hover:text-[var(--text)]" onClick={() => useWhatsNew.getState().show()}>{t('whatsNew.link')}</button>
+          {' · '}
+          <button className="underline hover:text-[var(--text)]" onClick={() => useTour.getState().start()}>{t('tour.link')}</button>
+        </p>
 
         <input
           value={q}
@@ -63,7 +71,7 @@ export function Home() {
           placeholder={t('home.search')}
           className="input mx-auto mt-12 block w-full max-w-md"
         />
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-tour="tools">
           {shown.map((tool) => (
             <button
               key={tool.id}

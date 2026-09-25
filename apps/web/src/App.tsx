@@ -13,6 +13,8 @@ import { openFromClipboard, payloadOf, typingTarget } from './ui/clipboard'
 import { Home } from './ui/Home'
 import { PasswordPrompt } from './ui/PasswordPrompt'
 import { PrivacyDialog } from './ui/PrivacyDialog'
+import { checkWhatsNew, WhatsNewDialog } from './ui/WhatsNew'
+import { Tour } from './ui/Tour'
 import { Toolbar } from './ui/Toolbar'
 import { PagesGrid } from './viewer/PagesGrid'
 import { Sidebar } from './viewer/Sidebar'
@@ -52,6 +54,7 @@ export default function App() {
   // Восстанавливаем документы текущей вкладки и удаляем данные закрытых вкладок.
   useEffect(() => {
     restoring ??= useDocuments.getState().restore()
+    checkWhatsNew()
     return startSession()
   }, [])
 
@@ -149,6 +152,8 @@ export default function App() {
         {batchOpen && <BatchDialog />}
       </Suspense>
       <PrivacyDialog />
+      <WhatsNewDialog />
+      <Tour />
       <Presentation />
 
       {dragOver && (
