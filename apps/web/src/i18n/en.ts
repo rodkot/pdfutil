@@ -239,13 +239,46 @@ const en: Shape<typeof ru> = {
   tour: {
     link: 'tour', skip: 'Skip', back: 'Back', next: 'Next', finish: 'Start working',
     steps: {
-      welcome: { title: 'Welcome to PDFUtil', text: 'View, edit, compare and sign PDFs right in the browser. Documents are never sent anywhere and live only in this tab. A couple of minutes and you are set; press "Skip" at any time.' },
-      drop: { title: 'Open a document', text: 'Drop a PDF here, choose a file, or paste from the clipboard (Ctrl+V): a PDF, an image or base64 text. Several files open as tabs.' },
-      tools: { title: 'Tools', text: 'One operation, one step: merge, split, compress, OCR, password, watermark, conversion. Tools marked with the server icon send the file to the server; the rest run in the browser.' },
-      palette: { title: 'Command palette', text: 'Ctrl+K searches every tool and mode. Faster than hunting for a button.' },
-      privacy: { title: 'Privacy', text: 'This badge shows which operations go to the server. "Browser only" blocks every request that carries document data. Everything the app keeps on the device can be erased there too.' },
-      modes: { title: 'Modes', text: 'Once a document is open, the modes appear at the top: View, Pages, Annotate, Edit, Forms, Redact, Sign, Compare and Structure. Each has its own tools; undo and redo work everywhere.' },
-      done: { title: 'Done', text: 'Release notes open from the "what’s new" link on the home page after every update. The tour can be replayed from there or from the command palette.' },
+      welcome: {
+        title: 'Welcome to PDFUtil',
+        lead: 'Everything for working with PDFs, right in the browser:',
+        points: ['viewing, annotations and text editing;', 'pages, forms, redaction;', 'signing, comparison and file structure.'],
+        hint: 'Documents are never sent anywhere and live only in this tab. Skip the tour at any time.',
+      },
+      drop: {
+        title: 'Open a document',
+        lead: 'Three ways:',
+        points: ['drop a PDF into this area;', 'press "Choose files";', 'paste from the clipboard: Ctrl+V takes a PDF, an image or base64.'],
+        hint: 'Several files open as tabs.',
+      },
+      tools: {
+        title: 'Tools',
+        lead: 'One operation, one step:',
+        points: ['merge, split, rotate, compress;', 'OCR, password protection, watermark;', 'conversion to Word, images, Markdown and back.'],
+        hint: 'A server icon on a tool means the file goes to the server. The rest run in the browser.',
+      },
+      palette: {
+        title: 'Command palette',
+        lead: 'Ctrl+K searches the whole app:',
+        points: ['tools and modes;', 'keyboard shortcuts next to the commands.'],
+        hint: 'Faster than hunting for a button.',
+      },
+      privacy: {
+        title: 'Privacy',
+        lead: 'This badge opens the privacy settings:',
+        points: ['what goes to the server and what does not;', '"Browser only" blocks every request that carries data;', '"Erase all data" clears the device.'],
+      },
+      modes: {
+        title: 'Modes',
+        lead: 'Once a document is open, the modes appear at the top:',
+        points: ['View, Pages, Annotate;', 'Edit, Forms, Redact;', 'Sign, Compare, Structure.'],
+        hint: 'Each mode has its own tools. Undo and redo work everywhere.',
+      },
+      done: {
+        title: 'Done',
+        lead: 'If something slips your mind:',
+        points: ['"tour" on the home page replays this;', '"what’s new" shows the changes after updates;', 'Ctrl+K searches everything.'],
+      },
     },
   },
   whatsNew: { title: 'What’s new in PDFUtil', ok: 'Got it', link: 'what’s new' },
