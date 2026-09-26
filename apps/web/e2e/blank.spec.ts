@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test'
+import { downloadPdf, openFixture } from './helpers'
+
+test('blank scan pages (clean, dusty, shadowed) are removed; text pages stay; undo restores', async ({ page }) => {
+  await openFixture(page, 'blanks.pdf')
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Найти инструмент…').fill('пустые страницы')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('в браузере')
+  await expect(dialog.getByLabel('Что считать пустым')).toHaveValue('normal')
+  await dialog.getByRole('button', { name: 'Применить' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Удалено пустых страниц: 3 из 5')
+  const items = dialog.getByRole('list', { name: 'Результаты проверки' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toContainText('Стр. 2: пустая')
+  await expect(items.nth(1)).toContainText('Стр. 4: пустая')
+  await expect(items.nth(2)).toContainText('Стр. 5: пустая')
+  await dialog.getByRole('button', { name: 'Готово' }).click()
+
+  expect((await downloadPdf(page)).countPages()).toBe(2)
+  await page.keyboard.press('Control+z')
+  expect((await downloadPdf(page)).countPages()).toBe(5)
+})
+
+test('pages with text are never removed, even at the loosest setting; a single chosen blank page is removed', async ({ page }) => {
+  await openFixture(page)
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Найти инструмент…').fill('пустые страницы')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Что считать пустым').selectOption('loose')
+  await dialog.getByRole('button', { name: 'Применить' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Удалено пустых страниц: 0 из 3')
+  await dialog.getByRole('button', { name: 'Готово' }).click()
+
+  await openFixture(page, 'blanks.pdf')
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Найти инструмент…').fill('пустые страницы')
+  await page.keyboard.press('Enter')
+  await dialog.getByLabel('Страницы').fill('4')
+  await page.getByRole('dialog').getByRole('button', { name: 'Применить' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Удалено пустых страниц: 1 из 1')
+  await dialog.getByRole('button', { name: 'Готово' }).click()
+})

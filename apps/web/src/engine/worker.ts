@@ -3,6 +3,7 @@ import * as Comlink from 'comlink'
 import type * as M from 'mupdf'
 import type { CompareResult } from '../compare/diff'
 import { estimateSkew, type SkewEstimate } from './deskew'
+import { estimateBlank, type BlankEstimate } from './blank'
 import { wordModel, type WordModel } from './wordModel'
 import { compareDocuments, type RunOptions } from '../compare/run'
 import { padTo, pixelDiff } from '../compare/visual'
@@ -280,6 +281,30 @@ const api = {
         const px = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceGray, false, false)
         try {
           return { page: index, ...estimateSkew({ width: px.getWidth(), height: px.getHeight(), data: new Uint8Array(px.getPixels()) }, maxAngle) }
+        } finally {
+          px.destroy()
+        }
+      }),
+    )
+  },
+
+  /**
+   * Ищем пустые страницы по серому растру без полей и одиночных точек. Текст или аннотации исключают
+   * страницу из результата.
+   */
+  async detectBlank(id: DocId, pages: number[], threshold: number): Promise<({ page: number } & BlankEstimate)[]> {
+    await ready
+    return pages.map((index) =>
+      withPage(id, index, (page) => {
+        const st = page.toStructuredText('')
+        const hasText = st.asText().trim().length > 0
+        st.destroy()
+        const hasAnnots = page.getAnnotations().some((a) => !['Link', 'Popup'].includes(a.getType()))
+        const [x0, y0, x1, y1] = page.getBounds()
+        const scale = Math.min(1, 600 / Math.max(x1 - x0, y1 - y0))
+        const px = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceGray, false, true)
+        try {
+          return { page: index, ...estimateBlank({ width: px.getWidth(), height: px.getHeight(), data: new Uint8Array(px.getPixels()) }, threshold, hasText || hasAnnots) }
         } finally {
           px.destroy()
         }

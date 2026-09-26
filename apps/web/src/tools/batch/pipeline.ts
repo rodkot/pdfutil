@@ -9,7 +9,7 @@ import type { OcrLanguages } from '../../ocr/ocr'
 import type { OpenResult } from '../../engine/types'
 import { runTool } from '../../server/api'
 import { usePrivacy } from '../../store/privacy'
-import { deskewItems, dialogById, type DocLike, type FieldDef, type Values } from '../dialogs/specs'
+import { BLANK_THRESHOLD, deskewItems, dialogById, type DocLike, type FieldDef, type Values } from '../dialogs/specs'
 import { parsePageRanges } from '../ranges'
 
 export interface StepDef {
@@ -37,6 +37,7 @@ export const STEP_DEFS: StepDef[] = [
       { name: 'pages', kind: 'pages', default: '' },
     ],
   },
+  { id: 'removeBlank', fields: dialogById('removeBlank')!.fields },
   { id: 'deskew', fields: dialogById('deskew')!.fields },
   { id: 'compress', fields: dialogById('compress')!.fields },
   { id: 'ocr', fields: dialogById('ocr')!.fields },
@@ -109,6 +110,12 @@ export async function runPipeline(name: string, input: Uint8Array, steps: Step[]
             permissions: Object.fromEntries(perms.map((p) => [p, !!v[`perm_${p}`]])) as Record<(typeof perms)[number], boolean>,
           })
           return { name, data }
+        }
+        case 'removeBlank': {
+          const pages = parsePageRanges(String(v.pages ?? ''), info.pages.length)
+          const blank = (await engine().detectBlank(doc.id, pages, BLANK_THRESHOLD[String(v.sensitivity)] ?? BLANK_THRESHOLD.normal)).filter((f) => f.blank).map((f) => f.page)
+          if (blank.length && blank.length < info.pages.length) info = await engine().apply(doc.id, { type: 'delete', pages: blank })
+          break
         }
         case 'deskew': {
           const pages = parsePageRanges(String(v.pages ?? ''), info.pages.length)

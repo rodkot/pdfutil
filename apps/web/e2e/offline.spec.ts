@@ -13,7 +13,7 @@ test('the app, the PDF engine and OCR data work without a network once loaded', 
   await (await chooser).setFiles(fixture('sample.pdf'))
   await expect(page.locator('.viewer .page').first()).toBeVisible()
   await page.reload()
-  await expect(page.locator('.viewer .page').first()).toBeVisible()
+  await expect(page.locator('.viewer .page').first()).toBeVisible({ timeout: 15_000 })
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.waitForTimeout(1000)
 

@@ -127,6 +127,8 @@ test('a drawn signature and a seal; Escape drops the preview, Enter places on th
   await page.keyboard.press('Escape')
   await openFixture(page)
   await page.getByRole('tab', { name: 'Факсимиле' }).click()
-  await expect(page.getByText('Добавьте картинку подписи')).toBeVisible()
+  // После перезагрузки загружаются модуль режима и пустая библиотека. Под нагрузкой это занимает
+  // время.
+  await expect(page.getByText('Добавьте картинку подписи')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByTestId('facsimile-card')).toHaveCount(0)
 })

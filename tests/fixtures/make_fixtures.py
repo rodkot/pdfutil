@@ -241,6 +241,32 @@ def skewed() -> None:
     pages[0].save(OUT / "skewed.pdf", save_all=True, append_images=pages[1:], resolution=150)
 
 
+def blanks() -> None:
+    """Пять страниц скана — текст, пустая с пылью, текст, белая и пустая с тенью сканера."""
+    import random
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.truetype(FONT, 28)
+    rnd = random.Random(7)
+
+    def text(n: int) -> Image.Image:
+        im = Image.new("L", (1240, 1754), 250)
+        d = ImageDraw.Draw(im)
+        for i in range(12):
+            d.text((120, 160 + i * 60), f"Лист {n}, строка {i + 1}: текст на странице", font=font, fill=20)
+        return im
+
+    dusty = Image.new("L", (1240, 1754), 248)
+    for _ in range(400):
+        dusty.putpixel((rnd.randrange(80, 1160), rnd.randrange(80, 1674)), rnd.randrange(0, 90))
+    white = Image.new("L", (1240, 1754), 255)
+    shadow = Image.new("L", (1240, 1754), 246)
+    ImageDraw.Draw(shadow).rectangle([0, 0, 50, 1754], fill=60)
+    pages = [text(1), dusty, text(2), white, shadow]
+    pages[0].save(OUT / "blanks.pdf", save_all=True, append_images=pages[1:], resolution=150)
+
+
 if __name__ == "__main__":
     sample()
     compare_pair()
@@ -250,3 +276,4 @@ if __name__ == "__main__":
     color()
     facsimile()
     skewed()
+    blanks()

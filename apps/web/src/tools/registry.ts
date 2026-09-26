@@ -4,7 +4,7 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, ArrowRightLeft, CornerUpLeft, CornerUpRight,
+  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, FileX2, ArrowRightLeft, CornerUpLeft, CornerUpRight,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
@@ -171,6 +171,7 @@ export const tools: ToolDefinition[] = [
   // Диалог серверного инструмента отправляет текущий документ или выбранные файлы на обработку.
   { id: 'ocr', category: 'ocr', icon: ScanText, runsOn: 'client', featured: true, needsDoc: true, run: dialog('ocr') },
   { id: 'ocrServer', category: 'ocr', icon: ScanText, runsOn: 'server', run: server('ocr') },
+  { id: 'removeBlank', category: 'pages', icon: FileX2, runsOn: 'client', needsDoc: true, run: dialog('removeBlank') },
   { id: 'deskew', category: 'optimize', icon: ScanLine, runsOn: 'client', featured: true, needsDoc: true, run: dialog('deskew') },
   { id: 'compress', category: 'optimize', icon: Minimize2, runsOn: 'client', featured: true, needsDoc: true, run: dialog('compress') },
   { id: 'compressServer', category: 'optimize', icon: Minimize2, runsOn: 'server', run: server('compress') },

@@ -517,6 +517,25 @@ dialogs.push(
     },
   },
   {
+    id: 'removeBlank',
+    fields: [
+      { name: 'sensitivity', kind: 'select', default: 'normal', options: ['strict', 'normal', 'loose'] },
+      pagesField(),
+    ],
+    run: async (v, doc) => {
+      const pages = pagesOf(v, doc)
+      const found = await engine().detectBlank(doc.id, pages, BLANK_THRESHOLD[String(v.sensitivity)] ?? BLANK_THRESHOLD.normal)
+      const blank = found.filter((f) => f.blank).map((f) => f.page)
+      if (blank.length >= doc.info.pages.length) throw new RangeError('allBlank')
+      if (blank.length) await store().apply({ type: 'delete', pages: blank })
+      const label = (p: number) => doc.info.pages[p]?.label ?? String(p + 1)
+      return {
+        summary: i18n.t('ctool.done_removeBlank', { count: blank.length, total: pages.length }),
+        items: found.filter((f) => f.blank).map((f) => ({ status: 'pass' as const, text: i18n.t('ctool.blank_removed', { page: label(f.page), ink: (f.ink * 100).toFixed(2) }) })),
+      }
+    },
+  },
+  {
     id: 'deskew',
     fields: [
       { name: 'maxAngle', kind: 'number', default: 10, min: 1, max: 30, step: 1 },
@@ -630,6 +649,9 @@ dialogs.push(
     },
   },
 )
+
+/** Максимальная доля закраски пустой страницы для каждой чувствительности. */
+export const BLANK_THRESHOLD: Record<string, number> = { strict: 0.0005, normal: 0.002, loose: 0.006 }
 
 /** Выравниваем страницы с обнаруженными строками и наклоном не меньше minAngle градусов. */
 export const MIN_SKEW_CONFIDENCE = 0.1
