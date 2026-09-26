@@ -19,7 +19,7 @@ import { checkAccessibility, type A11yCheck } from './a11y'
 import { colourInventory, iccBytes, type ColourInventory } from './icc'
 import { attachmentData, extractImages, listAttachments, listLayers, type AttachmentInfo, type ExtractedImage } from './pageops'
 import { findPattern, planFont, replaceEdits, textBlocks, type FontPlan, type ReplaceOptions, type TextBlock, type TextStyle } from './textedit'
-import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, SearchHit, TextLine } from './types'
+import type { Box, DocId, DocMeta, OpenResult, OutlineNode, PageInfo, PageLink, SearchHit, TextLine } from './types'
 
 interface Entry {
   doc: M.PDFDocument
@@ -103,6 +103,7 @@ function convertOutline(items: ReturnType<M.Document['loadOutline']>): OutlineNo
   return (items ?? []).map((it) => ({
     title: it.title ?? '',
     page: it.page ?? null,
+    ...(it.page === undefined && it.uri ? { uri: it.uri } : {}),
     children: convertOutline(it.down ?? null),
   }))
 }
@@ -227,6 +228,27 @@ const api = {
     } finally {
       pixmap.destroy()
     }
+  },
+
+  /** Ссылки страницы с номерами страниц для внутренних переходов. */
+  async pageLinks(id: DocId, index: number): Promise<PageLink[]> {
+    await ready
+    return withPage(id, index, (page) => {
+      const doc = entry(id).doc
+      return page.getLinks().map((l) => {
+        const bbox = [...l.getBounds()] as Box
+        if (!l.isExternal()) {
+          try {
+            const p = doc.resolveLink(l)
+            if (p >= 0) return { bbox, page: p }
+          } catch {
+            /* Повреждённая цель перехода */
+          }
+        }
+        const uri = l.getURI()
+        return /^https?:/i.test(uri) ? { bbox, uri } : { bbox }
+      })
+    })
   },
 
   /** По количеству извлекаемых символов отличаем сканы от страниц с текстовым слоем. */

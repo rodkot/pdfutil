@@ -14,6 +14,8 @@ export const RELEASES: Release[] = [
     title: { ru: 'OCR в браузере, факсимиле, выравнивание сканов', en: 'Browser OCR, facsimile, deskew' },
     items: {
       ru: [
+        'Закладки: добавление на текущую страницу, переименование, вложение, порядок, смена цели и удаление прямо в панели «Оглавление»; сохраняются в файл.',
+        'Ссылки в документе кликабельны прямо на странице; кнопки «Назад/Вперёд» и Alt+←/→ ходят по истории переходов (оглавление, ссылки, поиск, миниатюры).',
         'Страницы: «Вставить страницы из файла» (нужные страницы файла в выбранное место) и «Перенести страницы в другую вкладку» (скопировать или переместить).',
         'Распознавание текста (OCR) теперь в браузере: Tesseract, русский и английский, модели загружаются с этого же сервера, изображения страниц никуда не отправляются. Невидимый текстовый слой для поиска, выделения и копирования; страницы с текстом пропускаются; наклон выравнивается автоматически. Серверный вариант остался отдельным инструментом.',
         'Выравнивание сканов (deskew) в браузере: наклон строк определяется автоматически, страницы поворачиваются на нужный угол; отчёт по страницам; есть и как шаг пакетной обработки.',
@@ -22,6 +24,8 @@ export const RELEASES: Release[] = [
         'Библиотека хранится только на этом устройстве в зашифрованном виде; «Стереть все данные» удаляет и её.',
       ],
       en: [
+        'Bookmarks: add for the current page, rename, nest, reorder, retarget and delete right in the Outline panel; saved into the file.',
+        'Links in the document are clickable on the page; Back/Forward buttons and Alt+←/→ walk the jump history (outline, links, search, thumbnails).',
         'Pages: “Insert pages from a file” (chosen pages of a file at a chosen place) and “Send pages to another tab” (copy or move).',
         'Text recognition (OCR) now runs in the browser: Tesseract, Russian and English, models served by this site, page images never leave the device. An invisible text layer for search, selection and copying; pages with text are skipped; skew is straightened first. The server variant stays as a separate tool.',
         'Straightening scans (deskew) in the browser: the text-line skew is detected automatically and each page is rotated back; a per-page report; also a batch step.',

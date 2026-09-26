@@ -1,11 +1,12 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, ChevronRight, Info, Layers, List, Paperclip, Search, LayoutGrid } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookmarkPlus, ChevronDown, ChevronRight, Crosshair, IndentDecrease, IndentIncrease, Info, Layers, List, Paperclip, Pencil, Plus, Search, LayoutGrid, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { OutlineNode } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { useSearch } from '../store/search'
 import { gotoPage } from './navigation'
+import { indentAt, insertAt, moveAt, nodeAt, outdentAt, removeAt, updateAt, type Path } from './outlineEdit'
 import { nextSelection } from './selection'
 import { Thumbnail } from './Thumbnail'
 import { AttachmentsPanel, LayersPanel } from './DocPanels'
@@ -111,38 +112,105 @@ function ThumbStrip({ doc }: { doc: OpenDoc }) {
 
 function Outline({ doc }: { doc: OpenDoc }) {
   const { t } = useTranslation()
-  if (!doc.info.outline.length) return <p className="p-4 text-sm text-[var(--muted)]">{t('sidebar.noOutline')}</p>
+  const [editing, setEditing] = useState(false)
+  const currentPage = useDocuments((s) => s.currentPage)
+  const outline = doc.info.outline
+  const apply = (next: OutlineNode[]) => void useDocuments.getState().apply({ type: 'setOutline', outline: next })
+  const bookmark = (): OutlineNode => ({ title: t('outline.newTitle', { page: doc.info.pages[currentPage]?.label ?? currentPage + 1 }), page: currentPage, children: [] })
   return (
-    <ul className="h-full overflow-auto p-2 text-sm">
-      {doc.info.outline.map((n, i) => (
-        <OutlineItem key={i} node={n} depth={0} />
-      ))}
-    </ul>
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-1 border-b border-[var(--border)] px-2 py-1.5">
+        <button className="btn text-xs" onClick={() => apply([...outline, bookmark()])} title={t('outline.add')} aria-label={t('outline.add')}><BookmarkPlus size={14} /> {t('outline.addShort')}</button>
+        <span className="flex-1" />
+        <button className={`btn text-xs ${editing ? 'bg-[var(--accent)]/15 text-[var(--accent)]' : ''}`} onClick={() => setEditing(!editing)} aria-pressed={editing}>
+          <Pencil size={14} /> {editing ? t('outline.done') : t('outline.edit')}
+        </button>
+      </div>
+      {!outline.length ? (
+        <p className="p-4 text-sm text-[var(--muted)]">{t('sidebar.noOutline')}</p>
+      ) : (
+        <ul className="min-h-0 flex-1 overflow-auto p-2 text-sm" data-testid="outline">
+          {outline.map((n, i) => (
+            <OutlineItem key={i} node={n} depth={0} path={[i]} tree={outline} editing={editing} currentPage={currentPage} labels={doc.info.pages} onChange={apply} newNode={bookmark} />
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
-function OutlineItem({ node, depth }: { node: OutlineNode; depth: number }) {
+interface ItemProps {
+  node: OutlineNode
+  depth: number
+  path: Path
+  tree: OutlineNode[]
+  editing: boolean
+  currentPage: number
+  labels: { label: string }[]
+  onChange(next: OutlineNode[]): void
+  newNode(): OutlineNode
+}
+
+function OutlineItem({ node, depth, path, tree, editing, currentPage, labels, onChange, newNode }: ItemProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(depth === 0)
+  const [title, setTitle] = useState(node.title)
+  useEffect(() => setTitle(node.title), [node.title])
   const hasChildren = node.children.length > 0
+  const commitTitle = () => {
+    const clean = title.trim()
+    if (clean && clean !== node.title) onChange(updateAt(tree, path, { title: clean }))
+    else setTitle(node.title)
+  }
+  const where = node.page !== null ? t('outline.page', { page: labels[node.page]?.label ?? node.page + 1 }) : node.uri ? t('outline.external') : '—'
+  const act = (label: string, icon: React.ReactNode, run: () => void, disabled = false) => (
+    <button className="icon-btn h-6 w-6 disabled:opacity-30" title={label} aria-label={`${label}: ${node.title}`} onClick={run} disabled={disabled}>{icon}</button>
+  )
   return (
-    <li>
+    <li data-outline-title={node.title}>
       <div className="flex items-center rounded hover:bg-[var(--hover)]" style={{ paddingLeft: depth * 12 }}>
         <button className="w-5 shrink-0 text-[var(--muted)]" onClick={() => setOpen(!open)} aria-label="toggle" disabled={!hasChildren}>
           {hasChildren && (open ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
         </button>
-        <button
-          className="flex-1 truncate py-1 text-left"
-          title={node.title}
-          disabled={node.page === null}
-          onClick={() => node.page !== null && gotoPage({ page: node.page })}
-        >
-          {node.title}
-        </button>
+        {editing ? (
+          <input
+            className="input min-w-0 flex-1 px-1 py-0.5 text-sm"
+            value={title}
+            aria-label={t('outline.rename')}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+              if (e.key === 'Escape') setTitle(node.title)
+            }}
+          />
+        ) : (
+          <button
+            className="flex-1 truncate py-1 text-left"
+            title={`${node.title} · ${where}`}
+            disabled={node.page === null && !node.uri}
+            onClick={() => (node.page !== null ? gotoPage({ page: node.page }) : node.uri && window.open(node.uri, '_blank', 'noopener,noreferrer'))}
+          >
+            {node.title}
+          </button>
+        )}
       </div>
+      {editing && (
+        <div className="mb-1 flex flex-wrap items-center gap-0.5 text-xs text-[var(--muted)]" style={{ paddingLeft: depth * 12 + 20 }}>
+          <span className="mr-1">{where}</span>
+          {act(t('outline.here'), <Crosshair size={13} />, () => onChange(updateAt(tree, path, { page: currentPage })), node.page === currentPage)}
+          {act(t('outline.child'), <Plus size={13} />, () => { onChange(insertAt(tree, [...path, node.children.length], newNode())); setOpen(true) })}
+          {act(t('outline.up'), <ArrowUp size={13} />, () => onChange(moveAt(tree, path, -1)), path.at(-1) === 0)}
+          {act(t('outline.down'), <ArrowDown size={13} />, () => onChange(moveAt(tree, path, 1)), (nodeAt(tree, path.slice(0, -1))?.children ?? tree).length - 1 === path.at(-1))}
+          {act(t('outline.indent'), <IndentIncrease size={13} />, () => onChange(indentAt(tree, path)), path.at(-1) === 0)}
+          {act(t('outline.outdent'), <IndentDecrease size={13} />, () => onChange(outdentAt(tree, path)), path.length < 2)}
+          {act(t('outline.delete'), <Trash2 size={13} />, () => onChange(removeAt(tree, path)))}
+        </div>
+      )}
       {open && hasChildren && (
         <ul>
           {node.children.map((c, i) => (
-            <OutlineItem key={i} node={c} depth={depth + 1} />
+            <OutlineItem key={i} node={c} depth={depth + 1} path={[...path, i]} tree={tree} editing={editing} currentPage={currentPage} labels={labels} onChange={onChange} newNode={newNode} />
           ))}
         </ul>
       )}

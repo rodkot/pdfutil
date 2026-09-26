@@ -4,7 +4,7 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, ArrowRightLeft,
+  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, ArrowRightLeft, CornerUpLeft, CornerUpRight,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
@@ -14,6 +14,7 @@ import { pickFiles } from '../ui/files'
 import { openFromClipboard, readClipboard } from '../ui/clipboard'
 import { useClientTool } from './dialogs/store'
 import { useView } from '../viewer/viewSettings'
+import { goBack, goForward } from '../viewer/navigation'
 import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
 import { useBatch } from './batch/store'
 import { useWhatsNew } from '../ui/WhatsNew'
@@ -71,6 +72,8 @@ export const tools: ToolDefinition[] = [
   { id: 'rename', category: 'file', icon: PenLine, runsOn: 'client', shortcut: 'F2', needsDoc: true, run: () => store().setRenaming(store().activeId) },
   { id: 'download', category: 'file', icon: Download, runsOn: 'client', shortcut: 'Mod+S', needsDoc: true,
     run: () => store().download() },
+  { id: 'navBack', category: 'view', icon: CornerUpLeft, runsOn: 'client', shortcut: 'Alt+ArrowLeft', needsDoc: true, run: goBack },
+  { id: 'navForward', category: 'view', icon: CornerUpRight, runsOn: 'client', shortcut: 'Alt+ArrowRight', needsDoc: true, run: goForward },
   { id: 'tour', category: 'file', icon: GraduationCap, runsOn: 'client', run: () => useTour.getState().start() },
   { id: 'whatsNew', category: 'file', icon: Sparkles, runsOn: 'client', run: () => useWhatsNew.getState().show() },
   { id: 'batch', category: 'file', icon: Workflow, runsOn: 'client', featured: true, run: () => useBatch.getState().show() },

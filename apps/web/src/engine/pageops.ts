@@ -7,7 +7,7 @@ import { createAnnot, restoreRedactMarks, takeRedactMarks, type Rgb } from './an
 import { invert, mul, skewMatrix } from './deskew'
 import { appendContent, streamsText } from './draw'
 import { BASE_FONTS, type BaseFont } from './textedit'
-import type { Box } from './types'
+import type { Box, OutlineNode } from './types'
 
 // ---------------------------------------------------------------------------------------
 // Текстовые штампы.
@@ -112,6 +112,34 @@ export function insertImage(lib: typeof M, doc: M.PDFDocument, spec: InsertImage
   } finally {
     page.destroy()
     image.destroy()
+  }
+}
+
+/**
+ * Заменяем закладки документа. Для страниц создаём цели #page=N&view=Fit, у узлов без страницы
+ * сохраняем URI. Вставка добавляет элемент в конец текущего уровня. Для записи дочерних узлов
+ * возвращаемся к родителю и переходим в его пустой список.
+ */
+export function writeOutline(doc: M.PDFDocument, outline: OutlineNode[]): void {
+  const it = doc.outlineIterator()
+  try {
+    while (it.item()) it.delete()
+    const level = (nodes: OutlineNode[]) => {
+      for (const n of nodes) {
+        const uri = n.page !== null && n.page >= 0 && n.page < doc.countPages() ? doc.formatLinkURI({ type: 'Fit', chapter: 0, page: n.page, x: 0, y: 0, width: 0, height: 0, zoom: 0 }) : n.uri
+        it.insert({ title: n.title, uri, open: true })
+        if (n.children.length) {
+          it.prev()
+          it.down()
+          level(n.children)
+          it.up()
+          it.next()
+        }
+      }
+    }
+    level(outline)
+  } finally {
+    it.destroy()
   }
 }
 

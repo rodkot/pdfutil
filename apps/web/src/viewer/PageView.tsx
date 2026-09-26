@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { engine, renderPage } from '../engine/client'
-import type { Box, PageInfo, TextLine } from '../engine/types'
+import type { Box, PageInfo, PageLink, TextLine } from '../engine/types'
+import { gotoPage } from './navigation'
 
 interface Props {
   docId: string
@@ -19,6 +20,7 @@ interface Props {
 export const PageView = memo(function PageView({ docId, version, index, page, zoom, highlights, widgets = true, overlay }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [lines, setLines] = useState<TextLine[]>([])
+  const [links, setLinks] = useState<PageLink[]>([])
   const width = page.width * zoom
   const height = page.height * zoom
 
@@ -53,6 +55,16 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
     }
   }, [docId, version, index])
 
+  useEffect(() => {
+    let cancelled = false
+    engine()
+      .pageLinks(docId, index)
+      .then((l) => !cancelled && setLinks(l), () => {})
+    return () => {
+      cancelled = true
+    }
+  }, [docId, version, index])
+
   const box = (b: Box) => ({
     left: (b[0] - page.x) * zoom,
     top: (b[1] - page.y) * zoom,
@@ -73,6 +85,17 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
           <TextLineSpan key={i} text={line.spans[0].text} style={box(line.bbox)} />
         ))}
       </div>
+      {links.length > 0 && (
+        <div className="link-layer pointer-events-none absolute inset-0">
+          {links.map((l, i) =>
+            l.page !== undefined ? (
+              <button key={i} type="button" className="page-link pointer-events-auto absolute" style={box(l.bbox)} title={`→ ${l.page + 1}`} aria-label={`Link to page ${l.page + 1}`} onClick={() => gotoPage({ page: l.page! })} />
+            ) : l.uri ? (
+              <a key={i} className="page-link pointer-events-auto absolute" style={box(l.bbox)} href={l.uri} target="_blank" rel="noreferrer noopener" title={l.uri} aria-label={l.uri} />
+            ) : null,
+          )}
+        </div>
+      )}
       <div className="pointer-events-none absolute inset-0">
         {highlights.flatMap((h, i) =>
           h.boxes.map((b, j) => (

@@ -13,6 +13,8 @@ export interface PageInfo {
 export interface OutlineNode {
   title: string
   page: number | null
+  /** Внешний URL для закладки, не привязанной к странице. */
+  uri?: string
   children: OutlineNode[]
 }
 
@@ -33,6 +35,13 @@ export interface OpenResult {
   pages: PageInfo[]
   meta: DocMeta
   outline: OutlineNode[]
+}
+
+/** Ссылка со страницы на другую страницу документа или внешний URI. */
+export interface PageLink {
+  bbox: Box
+  page?: number
+  uri?: string
 }
 
 /** Прямоугольник вдоль осей в пунктах PDF [x0, y0, x1, y1]. */

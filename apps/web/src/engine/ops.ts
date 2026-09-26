@@ -1,10 +1,10 @@
 import type * as mupdf from 'mupdf'
 import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setField, stripMetadata, updateAnnot, type AnnotPatch, type AnnotSpec, type ImageRedaction, type NewField } from './annots'
-import { addTextLayer, applyStamp, attachFile, deleteImage, deskewPages, detachFile, impose, insertImage, moveImage, replaceImage, resizePages, setLayers, type AttachSpec, type DeskewItem, type LayerWord, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
+import { addTextLayer, applyStamp, writeOutline, attachFile, deleteImage, deskewPages, detachFile, impose, insertImage, moveImage, replaceImage, resizePages, setLayers, type AttachSpec, type DeskewItem, type LayerWord, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
 import { applyTextEdit, type TextEdit } from './textedit'
 import { sanitize, type SanitizeSpec } from './convert'
 import { importXfdf } from './xfdf'
-import type { Box } from './types'
+import type { Box, OutlineNode } from './types'
 
 /**
  * Исходные байты и журнал операций воспроизводят текущий документ, обеспечивают отмену и повтор и
@@ -39,6 +39,8 @@ export type Op =
   /** Водяные знаки, номера страниц, нумерация Бейтса и колонтитулы. */
   | { type: 'stamp'; spec: StampSpec }
   | { type: 'insertImage'; spec: InsertImageSpec }
+  /** Заменить оглавление с закладками. */
+  | { type: 'setOutline'; outline: OutlineNode[] }
   /** Невидимый слой OCR со словами в экранных координатах. */
   | { type: 'ocrText'; page: number; words: LayerWord[] }
   /** Выравниваем страницы по заранее найденным углам для точного повтора. */
@@ -155,6 +157,9 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'ocrText':
       addTextLayer(ctx.lib, doc, op.page, op.words)
       break
+    case 'setOutline':
+      writeOutline(doc, op.outline)
+      break
     case 'facsimile':
       for (const page of op.pages) insertImage(ctx.lib, doc, { page, data: op.data, rect: op.rect, opacity: op.opacity })
       break
@@ -239,6 +244,8 @@ export function describeOp(op: Op): string {
       return 'Deskew'
     case 'ocrText':
       return 'OCR'
+    case 'setOutline':
+      return 'Bookmarks'
     case 'facsimile':
       return 'Facsimile'
     case 'impose':

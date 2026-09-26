@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, MoonStar, Presentation, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Command, Download, FileInput, Languages, Moon, MoonStar, Presentation, Redo2, ShieldCheck, ShieldOff, Sun, Undo2, X, ZoomIn, ZoomOut, CornerUpLeft, CornerUpRight } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setLanguage } from '../i18n'
@@ -6,7 +6,8 @@ import { useActiveDoc, useDocuments, type Mode } from '../store/documents'
 import { toolById } from '../tools/registry'
 import { formatShortcut } from '../tools/shortcuts'
 import { fitZoom } from '../viewer/layout'
-import { gotoPage } from '../viewer/navigation'
+import { goBack, goForward, gotoPage } from '../viewer/navigation'
+import { canGoBack, canGoForward, useHistory } from '../viewer/history'
 import { usePrivacy } from '../store/privacy'
 import { usePrivacyDialog } from './PrivacyDialog'
 import { useTheme } from './theme'
@@ -39,6 +40,7 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
   const { t, i18n } = useTranslation()
   const doc = useActiveDoc()
   const { docs, activeId, mode, zoom, currentPage, activate, close, setMode, setZoom, undo, redo, renamingId, setRenaming } = useDocuments()
+  const history = useHistory((s) => s.docs)
   const { theme, toggle } = useTheme()
   const run = (id: string) => void toolById(id)?.run?.()
   const localOnly = usePrivacy((p) => p.localOnly)
@@ -65,6 +67,13 @@ export function Toolbar({ onPalette }: { onPalette: () => void }) {
             </IconButton>
             <IconButton label={t('toolbar.redo')} shortcut="Mod+Shift+Z" onClick={redo} disabled={!doc.future.length}>
               <Redo2 size={18} />
+            </IconButton>
+            <span className="sep" />
+            <IconButton label={t('toolbar.back')} shortcut="Alt+ArrowLeft" onClick={goBack} disabled={!canGoBack(history, activeId)}>
+              <CornerUpLeft size={18} />
+            </IconButton>
+            <IconButton label={t('toolbar.forward')} shortcut="Alt+ArrowRight" onClick={goForward} disabled={!canGoForward(history, activeId)}>
+              <CornerUpRight size={18} />
             </IconButton>
           </>
         )}
