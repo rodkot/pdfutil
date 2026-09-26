@@ -62,6 +62,7 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
     const v: Values = Object.fromEntries(spec.fields.map((f) => [f.name, f.default]))
     Object.assign(v, remembered(spec.id))
     if (spec.fields.some((f) => f.kind === 'pages') && selection.length) v.pages = formatRanges(selection)
+    for (const f of spec.fields) if (f.choices) { const c = f.choices(); if (!c.some((o) => o.value === v[f.name])) v[f.name] = c[0]?.value ?? '' }
     return v
   })
   const [error, setError] = useState<string | null>(null)
@@ -207,7 +208,7 @@ export function Field({ def, value, total, onChange }: { def: FieldDef; value: V
       <label htmlFor={id} className="block text-sm">{label}</label>
       {def.kind === 'select' ? (
         <select id={id} className="input w-full" value={String(value)} onChange={(e) => onChange(e.target.value)}>
-          {def.options!.map((o) => <option key={o} value={o}>{option(o)}</option>)}
+          {(def.choices ? def.choices() : def.options!.map((o) => ({ value: o, label: option(o) }))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : def.kind === 'number' ? (
         <input id={id} type="number" className="input w-full" min={def.min} max={def.max} step={def.step} value={value as number} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />

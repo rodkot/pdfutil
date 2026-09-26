@@ -18,7 +18,7 @@ const en: Shape<typeof ru> = {
   tool: {
     open: 'Open file', openClipboard: 'Open from clipboard', rename: 'Rename document', download: 'Download PDF', merge: 'Merge PDFs', rotateCw: 'Rotate clockwise', rotateCcw: 'Rotate counter-clockwise',
     delete: 'Delete pages', extract: 'Extract pages', duplicate: 'Duplicate pages', insertBlank: 'Insert blank page',
-    reverse: 'Reverse order', split: 'Split PDF', undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    reverse: 'Reverse order', insertPages: 'Insert pages from a file', sendPages: 'Send pages to another tab', split: 'Split PDF', undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     search: 'Search text', compare: 'Compare two PDFs', annotate: 'Annotate', editText: 'Edit text', fillForm: 'Fill form',
     ocr: 'Recognize text (OCR)', ocrServer: 'Recognize text on the server (ocrmypdf)', deskew: 'Straighten scan (deskew)', compress: 'Compress PDF', repair: 'Repair PDF', toWord: 'PDF → Word', toImages: 'PDF → images',
     fromOffice: 'Office → PDF', pdfa: 'Convert to PDF/A', protect: 'Protect with password', unlock: 'Remove password', redact: 'Redact',
@@ -298,6 +298,9 @@ const en: Shape<typeof ru> = {
     local: 'in browser', localHint: 'Runs on your device; the file is not sent anywhere', apply: 'Apply',
     languages_rus_eng: 'Russian + English', languages_rus: 'Russian', languages_eng: 'English', skipText: 'Skip pages that already have text', deskew: 'Straighten first', progress: 'Progress',
     done_ocr: 'Pages recognised: {{count}} of {{total}}', ocr_page: 'Page {{page}}: {{words}} words, confidence {{confidence}}%', ocr_skipped: 'Page {{page}}: already has text, skipped', ocr_empty: 'Page {{page}}: no text found', ocr_deskewed: 'Pages straightened: {{count}}', err_ocrLoad: 'The recognition module could not be loaded. Check the connection and try again.',
+    pdfs: 'PDF files', sourcePages: 'Pages from the file', sourcePages_hint: 'E.g. 1-3, 5 (empty: every page of the file)', insertAt: 'Where to insert', insertAt_after: 'After the current (selected) page', insertAt_before: 'Before the current (selected) page', insertAt_start: 'At the start', insertAt_end: 'At the end',
+    target: 'Target tab', targetAt: 'Where in the target', targetAt_end: 'At the end', targetAt_start: 'At the start', transfer: 'Action', transfer_copy: 'Copy', transfer_move: 'Move (delete here)',
+    done_copyPages: 'Pages copied: {{count}} to “{{name}}”', done_movePages: 'Pages moved: {{count}} to “{{name}}”', err_noTargets: 'Open a second document in another tab', err_moveAll: 'Cannot move every page: the document would be empty', err_password: 'The file is password-protected',
     maxAngle: 'Look for a skew up to, °', minAngle: 'Leave skews below, °',
     done_deskew: 'Pages straightened: {{count}} of {{total}}', deskew_fixed: 'Page {{page}}: skew {{angle}}°, straightened', deskew_kept: 'Page {{page}}: skew {{angle}}°, left as is', deskew_none: 'Page {{page}}: no text lines found',
     allPages: 'All pages', pages: 'Pages', pages_hint: 'For example: 1-3, 5, 8- ({{total}} in total)',

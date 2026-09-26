@@ -37,7 +37,7 @@ There is no file storage, no job store and no queue on the server.
 |---|---|
 | Viewer: virtualized scroll, zoom (Ctrl+wheel, fit width/page), thumbnails, outline, properties, selectable text layer | ✅ |
 | Search: case-insensitive/regex, highlights, results with context | ✅ |
-| Pages: rotate, delete, reorder (drag & drop), duplicate, extract to new document, insert blank, reverse, merge | ✅ |
+| Pages: rotate, delete, reorder (drag & drop), duplicate, extract to new document, insert blank, reverse, merge; insert chosen pages of another file before/after the current page or at either end (one undo step for several files); copy or move pages to another open tab | ✅ |
 | Undo/redo (operation log), multi-document tabs, download, password-protected files | ✅ |
 | Rename a document from its tab (double-click or F2); the name is used for downloads and derived files and survives a reload | ✅ |
 | Open from the clipboard: Ctrl+V anywhere or the “Open from clipboard” tool; PDF files, images (each becomes a page) and text with base64 (plain, data: URL, PEM armour, URL-safe) | ✅ |

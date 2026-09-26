@@ -4,7 +4,7 @@ import {
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
-  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine,
+  BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, ArrowRightLeft,
 } from 'lucide-react'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
@@ -102,6 +102,8 @@ export const tools: ToolDefinition[] = [
       for (const f of files) await store().apply({ type: 'insertFrom', at: pageCount(), data: new Uint8Array(await f.arrayBuffer()) })
       store().setMode('pages')
     } },
+  { id: 'insertPages', category: 'pages', icon: FileInput, runsOn: 'client', needsDoc: true, run: dialog('insertPages') },
+  { id: 'sendPages', category: 'pages', icon: ArrowRightLeft, runsOn: 'client', needsDoc: true, run: dialog('sendPages') },
   { id: 'split', category: 'pages', icon: Scissors, runsOn: 'client', featured: true, needsDoc: true, run: dialog('split') },
   { id: 'crop', category: 'pages', icon: Crop, runsOn: 'client', needsDoc: true, run: dialog('crop') },
   { id: 'resize', category: 'pages', icon: Scaling, runsOn: 'client', needsDoc: true, run: dialog('resize') },

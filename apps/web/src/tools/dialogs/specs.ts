@@ -34,6 +34,8 @@ export interface FieldDef {
   /** Для files указываем типы файлов, доступные в диалоге выбора. */
   accept?: string
   options?: string[]
+  /** Для select вычисляем варианты при открытии, например список других вкладок. */
+  choices?: () => { value: string; label: string }[]
   min?: number
   max?: number
   step?: number
@@ -426,6 +428,56 @@ dialogs.push(
         type: 'sanitize',
         spec: { javascript: !!v.javascript, metadata: !!v.metadata, attachments: !!v.attachments, links: !!v.links, annotations: !!v.annotations },
       }),
+  },
+  {
+    id: 'insertPages',
+    fields: [
+      { name: 'pdfs', kind: 'files', default: [], accept: 'application/pdf' },
+      { name: 'sourcePages', kind: 'text', default: '' },
+      { name: 'insertAt', kind: 'select', default: 'after', options: ['after', 'before', 'start', 'end'] },
+    ],
+    run: async (v, doc) => {
+      const files = (v.pdfs as File[]) ?? []
+      if (!files.length) throw new RangeError('noFiles')
+      const s = store()
+      const total = doc.info.pages.length
+      const sel = s.selection
+      const cur = s.currentPage
+      let at = v.insertAt === 'start' ? 0 : v.insertAt === 'end' ? total : v.insertAt === 'before' ? (sel.length ? Math.min(...sel) : cur) : (sel.length ? Math.max(...sel) : cur) + 1
+      const ops: Op[] = []
+      for (const f of files) {
+        const data = new Uint8Array(await f.arrayBuffer())
+        // Проверяем диапазон по числу страниц самого файла.
+        const probe = await engine().open(data.slice().buffer)
+        await engine().close(probe.id)
+        if (probe.needsPassword) throw new RangeError('password')
+        const pages = parsePageRanges(String(v.sourcePages ?? ''), probe.pages.length)
+        ops.push({ type: 'insertFrom', at, data, pages })
+        at += pages.length
+      }
+      await s.apply(ops.length === 1 ? ops[0] : { type: 'batch', label: 'Insert pages', ops })
+      s.setMode('pages')
+    },
+  },
+  {
+    id: 'sendPages',
+    fields: [
+      pagesField(),
+      { name: 'target', kind: 'select', default: '', choices: () => store().docs.filter((d) => d.id !== store().activeId && !d.info.needsPassword).map((d) => ({ value: d.id, label: d.name })) },
+      { name: 'targetAt', kind: 'select', default: 'end', options: ['end', 'start'] },
+      { name: 'transfer', kind: 'select', default: 'copy', options: ['copy', 'move'] },
+    ],
+    run: async (v, doc) => {
+      const s = store()
+      const target = s.docs.find((d) => d.id === String(v.target) && d.id !== doc.id)
+      if (!target) throw new RangeError('noTargets')
+      const pages = pagesOf(v, doc)
+      if (v.transfer === 'move' && pages.length >= doc.info.pages.length) throw new RangeError('moveAll')
+      const data = await engine().save(doc.id)
+      await s.applyTo(target.id, { type: 'insertFrom', at: v.targetAt === 'start' ? 0 : target.info.pages.length, data, pages })
+      if (v.transfer === 'move') await s.apply({ type: 'delete', pages })
+      return i18n.t(v.transfer === 'move' ? 'ctool.done_movePages' : 'ctool.done_copyPages', { count: pages.length, name: target.name })
+    },
   },
   {
     id: 'ocr',

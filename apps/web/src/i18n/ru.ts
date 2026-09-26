@@ -14,7 +14,7 @@ const ru = {
   tool: {
     open: 'Открыть файл', openClipboard: 'Открыть из буфера обмена', rename: 'Переименовать документ', download: 'Скачать PDF', merge: 'Объединить PDF', rotateCw: 'Повернуть по часовой', rotateCcw: 'Повернуть против часовой',
     delete: 'Удалить страницы', extract: 'Извлечь страницы', duplicate: 'Дублировать страницы', insertBlank: 'Вставить пустую страницу',
-    reverse: 'Обратный порядок', split: 'Разделить PDF', undo: 'Отменить', redo: 'Повторить', zoomIn: 'Увеличить', zoomOut: 'Уменьшить',
+    reverse: 'Обратный порядок', insertPages: 'Вставить страницы из файла', sendPages: 'Перенести страницы в другую вкладку', split: 'Разделить PDF', undo: 'Отменить', redo: 'Повторить', zoomIn: 'Увеличить', zoomOut: 'Уменьшить',
     search: 'Поиск по тексту', compare: 'Сравнить два PDF', annotate: 'Аннотировать', editText: 'Редактировать текст', fillForm: 'Заполнить форму',
     ocr: 'Распознать текст (OCR)', ocrServer: 'Распознать текст на сервере (ocrmypdf)', deskew: 'Выровнять скан (deskew)', compress: 'Сжать PDF', repair: 'Восстановить PDF', toWord: 'PDF → Word', toImages: 'PDF → изображения',
     fromOffice: 'Office → PDF', pdfa: 'Преобразовать в PDF/A', protect: 'Защитить паролем', unlock: 'Снять пароль', redact: 'Скрыть данные (редактура)',
@@ -293,6 +293,9 @@ const ru = {
     local: 'в браузере', localHint: 'Выполняется на вашем устройстве, файл никуда не отправляется', apply: 'Применить',
     languages_rus_eng: 'Русский + английский', languages_rus: 'Русский', languages_eng: 'Английский', skipText: 'Пропускать страницы, где уже есть текст', deskew: 'Сначала выровнять наклон', progress: 'Выполнение',
     done_ocr: 'Распознано страниц: {{count}} из {{total}}', ocr_page: 'Стр. {{page}}: слов {{words}}, уверенность {{confidence}}%', ocr_skipped: 'Стр. {{page}}: текст уже есть, пропущена', ocr_empty: 'Стр. {{page}}: текст не найден', ocr_deskewed: 'Выровнен наклон страниц: {{count}}', err_ocrLoad: 'Не удалось загрузить модуль распознавания. Проверьте соединение и попробуйте снова.',
+    pdfs: 'Файлы PDF', sourcePages: 'Страницы из файла', sourcePages_hint: 'Например: 1-3, 5 (пусто — все страницы файла)', insertAt: 'Куда вставить', insertAt_after: 'После текущей (выделенных) страницы', insertAt_before: 'Перед текущей (выделенными) страницей', insertAt_start: 'В начало', insertAt_end: 'В конец',
+    target: 'Вкладка-получатель', targetAt: 'Куда в получателе', targetAt_end: 'В конец', targetAt_start: 'В начало', transfer: 'Действие', transfer_copy: 'Скопировать', transfer_move: 'Переместить (удалить здесь)',
+    done_copyPages: 'Скопировано страниц: {{count}} в «{{name}}»', done_movePages: 'Перемещено страниц: {{count}} в «{{name}}»', err_noTargets: 'Откройте второй документ в другой вкладке', err_moveAll: 'Нельзя переместить все страницы: документ останется пустым', err_password: 'Файл защищён паролем',
     maxAngle: 'Искать наклон до, °', minAngle: 'Не трогать наклон меньше, °',
     done_deskew: 'Выровнено страниц: {{count}} из {{total}}', deskew_fixed: 'Стр. {{page}}: наклон {{angle}}°, выровнена', deskew_kept: 'Стр. {{page}}: наклон {{angle}}°, без изменений', deskew_none: 'Стр. {{page}}: строки текста не найдены',
     allPages: 'Все страницы', pages: 'Страницы', pages_hint: 'Например: 1-3, 5, 8- (всего {{total}})',

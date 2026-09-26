@@ -50,6 +50,10 @@ interface DocumentsState {
   setCurrentPage(page: number): void
   setSelection(pages: number[]): void
   apply(op: Op): Promise<void>
+  /**
+   * Выполняет операцию в другом открытом документе, например при передаче страниц из этой вкладки.
+   */
+  applyTo(id: string, op: Op): Promise<void>
   undo(): Promise<void>
   redo(): Promise<void>
   download(): Promise<void>
@@ -178,15 +182,17 @@ export const useDocuments = create<DocumentsState>((set, get) => {
     setSelection: (selection) => set({ selection }),
     setError: (error) => set({ error }),
 
-    apply: (op) =>
+    apply: (op) => get().applyTo(get().activeId ?? '', op),
+
+    applyTo: (id, op) =>
       guard(async () => {
-        const doc = active()
+        const doc = get().docs.find((d) => d.id === id)
         if (!doc) return
         const info = await engine().apply(doc.id, op)
         const history = [...doc.history, op]
         update(doc.id, { info, history, future: [] })
         persist(session.patchDoc(doc.uid, { history, future: [] }))
-        clampSelection(info)
+        if (id === get().activeId) clampSelection(info)
       }),
 
     undo: () =>

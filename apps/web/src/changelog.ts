@@ -14,6 +14,7 @@ export const RELEASES: Release[] = [
     title: { ru: 'OCR в браузере, факсимиле, выравнивание сканов', en: 'Browser OCR, facsimile, deskew' },
     items: {
       ru: [
+        'Страницы: «Вставить страницы из файла» (нужные страницы файла в выбранное место) и «Перенести страницы в другую вкладку» (скопировать или переместить).',
         'Распознавание текста (OCR) теперь в браузере: Tesseract, русский и английский, модели загружаются с этого же сервера, изображения страниц никуда не отправляются. Невидимый текстовый слой для поиска, выделения и копирования; страницы с текстом пропускаются; наклон выравнивается автоматически. Серверный вариант остался отдельным инструментом.',
         'Выравнивание сканов (deskew) в браузере: наклон строк определяется автоматически, страницы поворачиваются на нужный угол; отчёт по страницам; есть и как шаг пакетной обработки.',
         'Режим «Факсимиле»: библиотека подписей и печатей из скана, рисунка или буфера обмена; белый фон бумаги убирается автоматически.',
@@ -21,6 +22,7 @@ export const RELEASES: Release[] = [
         'Библиотека хранится только на этом устройстве в зашифрованном виде; «Стереть все данные» удаляет и её.',
       ],
       en: [
+        'Pages: “Insert pages from a file” (chosen pages of a file at a chosen place) and “Send pages to another tab” (copy or move).',
         'Text recognition (OCR) now runs in the browser: Tesseract, Russian and English, models served by this site, page images never leave the device. An invisible text layer for search, selection and copying; pages with text are skipped; skew is straightened first. The server variant stays as a separate tool.',
         'Straightening scans (deskew) in the browser: the text-line skew is detected automatically and each page is rotated back; a per-page report; also a batch step.',
         'Facsimile mode: a library of signatures and seals from a scan, a drawing or the clipboard; the white paper background is removed automatically.',
