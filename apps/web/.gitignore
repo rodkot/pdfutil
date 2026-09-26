@@ -26,3 +26,6 @@ dist-ssr
 # Ресурсы локального OCR загружает scripts/ocr-assets.mjs
 public/tesseract
 public/tessdata
+
+# Сервис-воркер для разработки создаёт vite-plugin-pwa
+dev-dist

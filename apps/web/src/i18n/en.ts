@@ -287,6 +287,7 @@ const en: Shape<typeof ru> = {
   privacy: {
     title: 'Privacy', more: 'details', badgeLocal: 'Browser only', badgeHybrid: 'Browser + server',
     local: 'Viewing, annotations, forms, text editing, page tools, comparison, redaction, signing, text recognition (OCR), deskew, facsimile, password protection, compression, sanitising and conversion to images and text run on your device. The file is not sent anywhere.',
+    offline: 'For offline use the browser caches only the app’s own files (code, the PDF engine, recognition data). Documents never enter that cache.',
     storage: 'Open documents are kept in this tab, encrypted (AES-256 with a key that exists only in this tab), and deleted when you close it.',
     server: 'A file is sent to the server only when you run one of these tools: {{tools}}. The server processes it in memory, keeps nothing and logs no content.',
     signing: 'Your signing key never leaves the browser. For a timestamp only a hash of the signature is sent.',
@@ -371,6 +372,7 @@ const en: Shape<typeof ru> = {
     moveHint: 'Drag to move; the corner resizes', pages: 'Place on', scope_current: 'this page', scope_all: 'all pages', scope_range: 'listed pages', range: 'Page numbers',
     opacity: 'Opacity', place: 'Place',
   },
+  pwa: { update: 'A new version of PDFUtil is available.', reload: 'Update' },
   err: { persist: 'Could not keep the document in the browser session (no space or private mode). It will not survive a reload.', title: 'Error' },
 }
 export default en

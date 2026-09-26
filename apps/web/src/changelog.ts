@@ -14,6 +14,7 @@ export const RELEASES: Release[] = [
     title: { ru: 'OCR в браузере, факсимиле, выравнивание сканов', en: 'Browser OCR, facsimile, deskew' },
     items: {
       ru: [
+        'Работа без сети: приложение, движок PDF и данные OCR кэшируются service worker, PDFUtil можно установить как приложение; при выходе новой версии появляется предложение обновить. Документы не кэшируются.',
         'Закладки: добавление на текущую страницу, переименование, вложение, порядок, смена цели и удаление прямо в панели «Оглавление»; сохраняются в файл.',
         'Ссылки в документе кликабельны прямо на странице; кнопки «Назад/Вперёд» и Alt+←/→ ходят по истории переходов (оглавление, ссылки, поиск, миниатюры).',
         'Страницы: «Вставить страницы из файла» (нужные страницы файла в выбранное место) и «Перенести страницы в другую вкладку» (скопировать или переместить).',
@@ -24,6 +25,7 @@ export const RELEASES: Release[] = [
         'Библиотека хранится только на этом устройстве в зашифрованном виде; «Стереть все данные» удаляет и её.',
       ],
       en: [
+        'Offline: the app, the PDF engine and the OCR data are cached by a service worker and PDFUtil can be installed as an app; a bar offers to update when a new version is out. Documents are never cached.',
         'Bookmarks: add for the current page, rename, nest, reorder, retarget and delete right in the Outline panel; saved into the file.',
         'Links in the document are clickable on the page; Back/Forward buttons and Alt+←/→ walk the jump history (outline, links, search, thumbnails).',
         'Pages: “Insert pages from a file” (chosen pages of a file at a chosen place) and “Send pages to another tab” (copy or move).',

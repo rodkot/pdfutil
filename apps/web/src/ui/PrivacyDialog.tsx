@@ -54,6 +54,7 @@ export function PrivacyDialog() {
           <ul className="space-y-2">
             <li className="flex gap-2"><Laptop size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span>{t('privacy.local')}</span></li>
             <li className="flex gap-2"><Lock size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span>{t('privacy.storage')}</span></li>
+            <li className="flex gap-2"><Lock size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span>{t('privacy.offline')}</span></li>
             <li className="flex gap-2"><Server size={16} className="mt-0.5 shrink-0 text-amber-600" /><span>{t('privacy.server', { tools: serverTools.map((x) => t(`tool.${x.id}`)).join(', ') })}</span></li>
             <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" /><span>{t('privacy.signing')}</span></li>
           </ul>
