@@ -89,6 +89,22 @@ def list_tools() -> list[dict[str, Any]]:
     return [t.describe() for t in TOOLS.values()]
 
 
+# В минимальном контейнере нет /etc/mime.types, а во встроенной таблице Python отсутствуют типы Office
+# Open XML и OpenDocument. Добавляем их для приёма .docx, .xlsx и .pptx.
+_EXTRA_TYPES = {
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".rtf": "application/rtf",
+    ".webp": "image/webp",
+}
+for _ext, _type in _EXTRA_TYPES.items():
+    mimetypes.add_type(_type, _ext)
+
+
 def _sniff(head: bytes, name: str) -> str:
     if b"%PDF-" in head[:1024]:
         return "application/pdf"

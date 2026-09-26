@@ -148,3 +148,19 @@ def test_tsa_relay_rejects_junk_and_reports_outages(client, monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", down)
     assert client.post("/api/tsa", content=b"\x30\x01\x00").status_code == 502
+
+
+def test_office_open_xml_types_are_known_without_system_mime_table(monkeypatch):
+    """В контейнере API нет /etc/mime.types. Форматы .docx и другие должны распознаваться и без него."""
+    import mimetypes
+
+    from pdfutil import api
+
+    monkeypatch.setattr(mimetypes, "_db", None)
+    mimetypes.init(files=[])
+    for _ext, _type in api._EXTRA_TYPES.items():
+        mimetypes.add_type(_type, _ext)
+    assert api._sniff(b"PK\x03\x04", "a.docx") == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert api._sniff(b"PK\x03\x04", "b.xlsx").endswith("spreadsheetml.sheet")
+    assert api._sniff(b"PK\x03\x04", "c.odt") == "application/vnd.oasis.opendocument.text"
+    assert api._sniff(b"%PDF-1.7", "x.docx") == "application/pdf"
