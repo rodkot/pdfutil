@@ -16,7 +16,7 @@ const ru = {
     delete: 'Удалить страницы', extract: 'Извлечь страницы', duplicate: 'Дублировать страницы', insertBlank: 'Вставить пустую страницу',
     reverse: 'Обратный порядок', split: 'Разделить PDF', undo: 'Отменить', redo: 'Повторить', zoomIn: 'Увеличить', zoomOut: 'Уменьшить',
     search: 'Поиск по тексту', compare: 'Сравнить два PDF', annotate: 'Аннотировать', editText: 'Редактировать текст', fillForm: 'Заполнить форму',
-    ocr: 'Распознать текст (OCR)', compress: 'Сжать PDF', repair: 'Восстановить PDF', toWord: 'PDF → Word', toImages: 'PDF → изображения',
+    ocr: 'Распознать текст (OCR)', deskew: 'Выровнять скан (deskew)', compress: 'Сжать PDF', repair: 'Восстановить PDF', toWord: 'PDF → Word', toImages: 'PDF → изображения',
     fromOffice: 'Office → PDF', pdfa: 'Преобразовать в PDF/A', protect: 'Защитить паролем', unlock: 'Снять пароль', redact: 'Скрыть данные (редактура)',
     linearize: 'Оптимизировать для веба', toText: 'PDF → текст / HTML / Markdown', fromImages: 'Изображения → PDF', sanitize: 'Очистить от метаданных и скриптов',
     inspect: 'Структура PDF: шрифты, поля, объекты',
@@ -291,6 +291,8 @@ const ru = {
   },
   ctool: {
     local: 'в браузере', localHint: 'Выполняется на вашем устройстве, файл никуда не отправляется', apply: 'Применить',
+    maxAngle: 'Искать наклон до, °', minAngle: 'Не трогать наклон меньше, °',
+    done_deskew: 'Выровнено страниц: {{count}} из {{total}}', deskew_fixed: 'Стр. {{page}}: наклон {{angle}}°, выровнена', deskew_kept: 'Стр. {{page}}: наклон {{angle}}°, без изменений', deskew_none: 'Стр. {{page}}: строки текста не найдены',
     allPages: 'Все страницы', pages: 'Страницы', pages_hint: 'Например: 1-3, 5, 8- (всего {{total}})',
     text: 'Текст', font: 'Шрифт', size: 'Размер, pt', color: 'Цвет', opacity: 'Непрозрачность, %', rotate: 'Поворот, °',
     position: 'Положение', position_center: 'По центру', 'position_top-left': 'Сверху слева', 'position_top-center': 'Сверху по центру',

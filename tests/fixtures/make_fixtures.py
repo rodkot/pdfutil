@@ -224,6 +224,23 @@ def facsimile() -> None:
     im2.save(OUT / "seal.jpg", quality=92)
 
 
+def skewed() -> None:
+    """Три страницы скана без текстового слоя с разрешением 150 точек на дюйм. Наклоны первых двух
+    составляют 2,5° и −1,5°, последняя ровная.
+    """
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.truetype(FONT, 28)
+    pages = []
+    for angle in (2.5, -1.5, 0.0):
+        im = Image.new("L", (1240, 1754), 255)
+        d = ImageDraw.Draw(im)
+        for i in range(34):
+            d.text((120, 120 + i * 44), f"Строка {i + 1}: договор поставки, пункт {i + 1}.{(i * 7) % 9 + 1}, условия и сроки оплаты", font=font, fill=0)
+        pages.append(im.rotate(angle, resample=Image.BICUBIC, fillcolor=255).convert("1"))
+    pages[0].save(OUT / "skewed.pdf", save_all=True, append_images=pages[1:], resolution=150)
+
+
 if __name__ == "__main__":
     sample()
     compare_pair()
@@ -232,3 +249,4 @@ if __name__ == "__main__":
     print("fixtures written to", OUT)
     color()
     facsimile()
+    skewed()

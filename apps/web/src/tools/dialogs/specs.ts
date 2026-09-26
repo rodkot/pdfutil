@@ -9,7 +9,8 @@ import i18n from '../../i18n'
 import type { Rgb } from '../../engine/annots'
 import { engine } from '../../engine/client'
 import type { Op } from '../../engine/ops'
-import type { StampPosition, StampSpec } from '../../engine/pageops'
+import type { DeskewItem, StampPosition, StampSpec } from '../../engine/pageops'
+import type { SkewEstimate } from '../../engine/deskew'
 import type { BaseFont } from '../../engine/textedit'
 import type { Box } from '../../engine/types'
 import { useDocuments, type OpenDoc } from '../../store/documents'
@@ -423,6 +424,31 @@ dialogs.push(
       }),
   },
   {
+    id: 'deskew',
+    fields: [
+      { name: 'maxAngle', kind: 'number', default: 10, min: 1, max: 30, step: 1 },
+      { name: 'minAngle', kind: 'number', default: 0.2, min: 0, max: 5, step: 0.1 },
+      pagesField(),
+    ],
+    run: async (v, doc) => {
+      const pages = pagesOf(v, doc)
+      const found = await engine().detectSkew(doc.id, pages, Number(v.maxAngle))
+      const items = deskewItems(found, Number(v.minAngle))
+      if (items.length) await store().apply({ type: 'deskew', items })
+      const fixed = new Set(items.map((i) => i.page))
+      return {
+        summary: i18n.t('ctool.done_deskew', { count: items.length, total: pages.length }),
+        items: found.map((f) => {
+          const page = doc.info.pages[f.page]?.label ?? String(f.page + 1)
+          // Наклон страницы противоположен направлению выравнивающего поворота.
+          if (fixed.has(f.page)) return { status: 'pass' as const, text: i18n.t('ctool.deskew_fixed', { page, angle: degrees(-f.angle) }) }
+          if (f.confidence < MIN_SKEW_CONFIDENCE) return { status: 'warn' as const, text: i18n.t('ctool.deskew_none', { page }) }
+          return { status: 'info' as const, text: i18n.t('ctool.deskew_kept', { page, angle: degrees(-f.angle) }) }
+        }),
+      }
+    },
+  },
+  {
     id: 'compress',
     fields: [
       { name: 'level', kind: 'select', default: 'medium', options: ['low', 'medium', 'high'] },
@@ -497,6 +523,14 @@ dialogs.push(
     },
   },
 )
+
+/** Выравниваем страницы с обнаруженными строками и наклоном не меньше minAngle градусов. */
+export const MIN_SKEW_CONFIDENCE = 0.1
+export function deskewItems(found: ({ page: number } & SkewEstimate)[], minAngle: number): DeskewItem[] {
+  return found.filter((f) => f.confidence >= MIN_SKEW_CONFIDENCE && Math.abs(f.angle) >= minAngle).map(({ page, angle }) => ({ page, angle }))
+}
+
+const degrees = (skew: number) => `${skew < 0 ? '−' : ''}${Math.abs(skew).toFixed(2)}`
 
 export const dialogById = (id: string) => dialogs.find((d) => d.id === id)
 

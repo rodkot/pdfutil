@@ -11,14 +11,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     id: '2026-09-26',
-    title: { ru: 'Факсимиле', en: 'Facsimile' },
+    title: { ru: 'Факсимиле и выравнивание сканов', en: 'Facsimile and deskew' },
     items: {
       ru: [
+        'Выравнивание сканов (deskew) в браузере: наклон строк определяется автоматически, страницы поворачиваются на нужный угол; отчёт по страницам; есть и как шаг пакетной обработки.',
         'Режим «Факсимиле»: библиотека подписей и печатей из скана, рисунка или буфера обмена; белый фон бумаги убирается автоматически.',
         'Факсимиле ставится щелчком по странице, перетаскивается и масштабируется за уголок; на одну страницу, на все или по списку; одним шагом отмены.',
         'Библиотека хранится только на этом устройстве в зашифрованном виде; «Стереть все данные» удаляет и её.',
       ],
       en: [
+        'Straightening scans (deskew) in the browser: the text-line skew is detected automatically and each page is rotated back; a per-page report; also a batch step.',
         'Facsimile mode: a library of signatures and seals from a scan, a drawing or the clipboard; the white paper background is removed automatically.',
         'A facsimile is placed with a click, dragged into place and resized by the corner; on one page, all pages or a list; one undo step.',
         'The library is kept only on this device, encrypted; “Erase all data” removes it too.',

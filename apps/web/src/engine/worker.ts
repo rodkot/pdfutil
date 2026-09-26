@@ -2,6 +2,7 @@
 import * as Comlink from 'comlink'
 import type * as M from 'mupdf'
 import type { CompareResult } from '../compare/diff'
+import { estimateSkew, type SkewEstimate } from './deskew'
 import { compareDocuments, type RunOptions } from '../compare/run'
 import { padTo, pixelDiff } from '../compare/visual'
 import { structSnapshot } from '../compare/snapshot'
@@ -226,6 +227,26 @@ const api = {
     } finally {
       pixmap.destroy()
     }
+  },
+
+  /**
+   * Оцениваем наклон по серому растру шириной около 1200 пикселей. Углы предназначены для
+   * выравнивания.
+   */
+  async detectSkew(id: DocId, pages: number[], maxAngle: number): Promise<({ page: number } & SkewEstimate)[]> {
+    await ready
+    return pages.map((index) =>
+      withPage(id, index, (page) => {
+        const [x0, y0, x1, y1] = page.getBounds()
+        const scale = Math.min(2, 1200 / Math.max(x1 - x0, y1 - y0))
+        const px = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceGray, false, false)
+        try {
+          return { page: index, ...estimateSkew({ width: px.getWidth(), height: px.getHeight(), data: new Uint8Array(px.getPixels()) }, maxAngle) }
+        } finally {
+          px.destroy()
+        }
+      }),
+    )
   },
 
   async annotations(id: DocId, index: number): Promise<AnnotInfo[]> {

@@ -4,6 +4,7 @@
  */
 import type * as M from 'mupdf'
 import { createAnnot, restoreRedactMarks, takeRedactMarks, type Rgb } from './annots'
+import { invert, mul, skewMatrix } from './deskew'
 import { appendContent, streamsText } from './draw'
 import { BASE_FONTS, type BaseFont } from './textedit'
 import type { Box } from './types'
@@ -111,6 +112,42 @@ export function insertImage(lib: typeof M, doc: M.PDFDocument, spec: InsertImage
   } finally {
     page.destroy()
     image.destroy()
+  }
+}
+
+export interface DeskewItem {
+  page: number
+  /** Угол выравнивания в градусах в экранных координатах по результату estimateSkew. */
+  angle: number
+}
+
+const num = (v: number) => Number(v.toFixed(6)).toString()
+
+/**
+ * Поворачиваем содержимое вокруг центра страницы до горизонтального положения строк. Обрамление
+ * потоков командами q <матрица> cm … Q сохраняет ресурсы, текстовые слои и ссылки.
+ */
+export function deskewPages(lib: typeof M, doc: M.PDFDocument, items: DeskewItem[]): void {
+  void lib
+  for (const { page: index, angle } of items) {
+    if (!angle) continue
+    const page = doc.loadPage(index)
+    try {
+      const [x0, y0, x1, y1] = page.getBounds()
+      const T = page.getTransform() // Пользовательские координаты → экранные
+      const R = skewMatrix(angle, (x0 + x1) / 2, (y0 + y1) / 2)
+      const m = mul(mul(T, R), invert(T)) // Тот же поворот в пользовательских координатах
+      const pobj = page.getObject()
+      const cur = pobj.get('Contents')
+      const contents = doc.newArray()
+      contents.push(doc.addStream(`q ${m.map(num).join(' ')} cm\n`, {}))
+      if (cur.isArray()) for (let i = 0; i < cur.length; i++) contents.push(cur.get(i))
+      else if (!cur.isNull()) contents.push(cur)
+      contents.push(doc.addStream('\nQ\n', {}))
+      pobj.put('Contents', contents)
+    } finally {
+      page.destroy()
+    }
   }
 }
 

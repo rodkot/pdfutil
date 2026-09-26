@@ -20,7 +20,7 @@ const en: Shape<typeof ru> = {
     delete: 'Delete pages', extract: 'Extract pages', duplicate: 'Duplicate pages', insertBlank: 'Insert blank page',
     reverse: 'Reverse order', split: 'Split PDF', undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     search: 'Search text', compare: 'Compare two PDFs', annotate: 'Annotate', editText: 'Edit text', fillForm: 'Fill form',
-    ocr: 'Recognize text (OCR)', compress: 'Compress PDF', repair: 'Repair PDF', toWord: 'PDF → Word', toImages: 'PDF → images',
+    ocr: 'Recognize text (OCR)', deskew: 'Straighten scan (deskew)', compress: 'Compress PDF', repair: 'Repair PDF', toWord: 'PDF → Word', toImages: 'PDF → images',
     fromOffice: 'Office → PDF', pdfa: 'Convert to PDF/A', protect: 'Protect with password', unlock: 'Remove password', redact: 'Redact',
     linearize: 'Optimize for web', toText: 'PDF → text / HTML / Markdown', fromImages: 'Images → PDF', sanitize: 'Remove metadata and scripts',
     inspect: 'PDF structure: fonts, fields, objects',
@@ -296,6 +296,8 @@ const en: Shape<typeof ru> = {
   },
   ctool: {
     local: 'in browser', localHint: 'Runs on your device; the file is not sent anywhere', apply: 'Apply',
+    maxAngle: 'Look for a skew up to, °', minAngle: 'Leave skews below, °',
+    done_deskew: 'Pages straightened: {{count}} of {{total}}', deskew_fixed: 'Page {{page}}: skew {{angle}}°, straightened', deskew_kept: 'Page {{page}}: skew {{angle}}°, left as is', deskew_none: 'Page {{page}}: no text lines found',
     allPages: 'All pages', pages: 'Pages', pages_hint: 'For example: 1-3, 5, 8- ({{total}} in total)',
     text: 'Text', font: 'Font', size: 'Size, pt', color: 'Colour', opacity: 'Opacity, %', rotate: 'Rotation, °',
     position: 'Position', position_center: 'Centre', 'position_top-left': 'Top left', 'position_top-center': 'Top centre',

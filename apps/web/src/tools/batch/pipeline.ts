@@ -7,7 +7,7 @@ import { engine } from '../../engine/client'
 import type { OpenResult } from '../../engine/types'
 import { runTool } from '../../server/api'
 import { usePrivacy } from '../../store/privacy'
-import { dialogById, type DocLike, type FieldDef, type Values } from '../dialogs/specs'
+import { deskewItems, dialogById, type DocLike, type FieldDef, type Values } from '../dialogs/specs'
 import { parsePageRanges } from '../ranges'
 
 export interface StepDef {
@@ -35,6 +35,7 @@ export const STEP_DEFS: StepDef[] = [
       { name: 'pages', kind: 'pages', default: '' },
     ],
   },
+  { id: 'deskew', fields: dialogById('deskew')!.fields },
   { id: 'compress', fields: dialogById('compress')!.fields },
   { id: 'ocr', server: true, fields: [{ name: 'languages', kind: 'text', default: 'rus, eng' }] },
   { id: 'pdfa', server: true, fields: [] },
@@ -105,6 +106,12 @@ export async function runPipeline(name: string, input: Uint8Array, steps: Step[]
             permissions: Object.fromEntries(perms.map((p) => [p, !!v[`perm_${p}`]])) as Record<(typeof perms)[number], boolean>,
           })
           return { name, data }
+        }
+        case 'deskew': {
+          const pages = parsePageRanges(String(v.pages ?? ''), info.pages.length)
+          const items = deskewItems(await engine().detectSkew(doc.id, pages, Number(v.maxAngle)), Number(v.minAngle))
+          if (items.length) info = await engine().apply(doc.id, { type: 'deskew', items })
+          break
         }
         case 'ocr':
         case 'pdfa': {

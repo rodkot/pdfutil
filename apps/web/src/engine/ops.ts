@@ -1,6 +1,6 @@
 import type * as mupdf from 'mupdf'
 import { addField, applyRedactions, createAnnot, deleteAnnot, resetForm, setField, stripMetadata, updateAnnot, type AnnotPatch, type AnnotSpec, type ImageRedaction, type NewField } from './annots'
-import { applyStamp, attachFile, deleteImage, detachFile, impose, insertImage, moveImage, replaceImage, resizePages, setLayers, type AttachSpec, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
+import { applyStamp, attachFile, deleteImage, deskewPages, detachFile, impose, insertImage, moveImage, replaceImage, resizePages, setLayers, type AttachSpec, type DeskewItem, type ImposeSpec, type InsertImageSpec, type ResizeSpec, type StampSpec } from './pageops'
 import { applyTextEdit, type TextEdit } from './textedit'
 import { sanitize, type SanitizeSpec } from './convert'
 import { importXfdf } from './xfdf'
@@ -39,6 +39,8 @@ export type Op =
   /** Водяные знаки, номера страниц, нумерация Бейтса и колонтитулы. */
   | { type: 'stamp'; spec: StampSpec }
   | { type: 'insertImage'; spec: InsertImageSpec }
+  /** Выравниваем страницы по заранее найденным углам для точного повтора. */
+  | { type: 'deskew'; items: DeskewItem[] }
   /** Факсимиле подписи или печати в одинаковом месте нескольких страниц. */
   | { type: 'facsimile'; pages: number[]; data: Uint8Array; rect: Box; opacity?: number }
   /** Компоновка страниц по несколько на листе или в буклет. */
@@ -145,6 +147,9 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'insertImage':
       insertImage(ctx.lib, doc, op.spec)
       break
+    case 'deskew':
+      deskewPages(ctx.lib, doc, op.items)
+      break
     case 'facsimile':
       for (const page of op.pages) insertImage(ctx.lib, doc, { page, data: op.data, rect: op.rect, opacity: op.opacity })
       break
@@ -225,6 +230,8 @@ export function describeOp(op: Op): string {
       return 'Stamp pages'
     case 'insertImage':
       return 'Insert image'
+    case 'deskew':
+      return 'Deskew'
     case 'facsimile':
       return 'Facsimile'
     case 'impose':
