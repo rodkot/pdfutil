@@ -3,6 +3,7 @@ import * as Comlink from 'comlink'
 import type * as M from 'mupdf'
 import type { CompareResult } from '../compare/diff'
 import { estimateSkew, type SkewEstimate } from './deskew'
+import { wordModel, type WordModel } from './wordModel'
 import { compareDocuments, type RunOptions } from '../compare/run'
 import { padTo, pixelDiff } from '../compare/visual'
 import { structSnapshot } from '../compare/snapshot'
@@ -592,6 +593,14 @@ const api = {
     const doc = entry(id).doc
     const out = spec.pages.map((i) => pageImage(mupdf, doc, i, spec))
     return Comlink.transfer(out, out.map((u) => u.buffer))
+  },
+
+  /** Абзацы, заголовки и изображения для сборки .docx в основном потоке. */
+  async wordModel(id: DocId, opts: { images: boolean; headings: boolean }): Promise<WordModel> {
+    await ready
+    const model = wordModel(entry(id).doc, opts)
+    const buffers = model.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === 'image' ? [i.png.buffer as ArrayBuffer] : [])))
+    return Comlink.transfer(model, buffers)
   },
 
   async text(id: DocId, format: TextFormat): Promise<string> {

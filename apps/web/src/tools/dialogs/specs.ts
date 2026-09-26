@@ -575,6 +575,20 @@ dialogs.push(
     },
   },
   {
+    id: 'toWord',
+    fields: [
+      { name: 'withImages', kind: 'checkbox', default: true },
+      { name: 'detectHeadings', kind: 'checkbox', default: true },
+      { name: 'pageBreaks', kind: 'checkbox', default: true },
+    ],
+    run: async (v, doc) => {
+      const model = await engine().wordModel(doc.id, { images: !!v.withImages, headings: !!v.detectHeadings })
+      const { buildDocx } = await import('../../convert/docx')
+      const bytes = await buildDocx(model, { title: doc.info.meta.title || baseName(doc), pageBreaks: !!v.pageBreaks })
+      saveBytes(`${baseName(doc)}.docx`, bytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    },
+  },
+  {
     id: 'toPowerPoint',
     fields: [
       { name: 'dpi', kind: 'select', default: '150', options: ['96', '150', '200', '300'] },

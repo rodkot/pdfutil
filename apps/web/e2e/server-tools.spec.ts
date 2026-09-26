@@ -38,7 +38,7 @@ test('browser-only mode blocks every server tool and request', async ({ page }) 
   await page.getByLabel(/Только в браузере/).check()
   await page.keyboard.press('Escape')
   // Серверные инструменты недоступны на главном экране, а локальное распознавание работает…
-  await expect(page.getByRole('button', { name: /PDF → Word/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Office → PDF/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: /Распознать текст \(OCR\)/ })).toBeEnabled()
   // …и в палитре команд.
   await openFixture(page, 'scan.pdf')

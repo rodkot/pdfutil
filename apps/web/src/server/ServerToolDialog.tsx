@@ -20,7 +20,7 @@ type Download = ResultFile & { url: string }
 type Phase = { kind: 'form' } | { kind: 'running'; progress: Progress } | { kind: 'done'; downloads: Download[] } | { kind: 'error'; message: string }
 
 /** Для инструментов с локальной версией здесь используем название серверного варианта. */
-const SERVER_NAME: Record<string, string> = { ocr: 'ocrServer', compress: 'compressServer' }
+const SERVER_NAME: Record<string, string> = { ocr: 'ocrServer', compress: 'compressServer', toWord: 'toWordServer' }
 
 export function ServerToolDialog() {
   const id = useServerTool((s) => s.id)

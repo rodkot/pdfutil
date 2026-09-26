@@ -17,7 +17,7 @@ const ru = {
     delete: 'Удалить страницы', extract: 'Извлечь страницы', duplicate: 'Дублировать страницы', insertBlank: 'Вставить пустую страницу',
     reverse: 'Обратный порядок', insertPages: 'Вставить страницы из файла', sendPages: 'Перенести страницы в другую вкладку', split: 'Разделить PDF', undo: 'Отменить', redo: 'Повторить', zoomIn: 'Увеличить', zoomOut: 'Уменьшить',
     search: 'Поиск по тексту', compare: 'Сравнить два PDF', annotate: 'Аннотировать', editText: 'Редактировать текст', fillForm: 'Заполнить форму',
-    ocr: 'Распознать текст (OCR)', ocrServer: 'Распознать текст на сервере (ocrmypdf)', deskew: 'Выровнять скан (deskew)', compress: 'Сжать PDF', repair: 'Восстановить PDF', toWord: 'PDF → Word', toImages: 'PDF → изображения',
+    ocr: 'Распознать текст (OCR)', ocrServer: 'Распознать текст на сервере (ocrmypdf)', deskew: 'Выровнять скан (deskew)', compress: 'Сжать PDF', repair: 'Восстановить PDF', toWord: 'PDF → Word', toWordServer: 'PDF → Word на сервере (LibreOffice)', toImages: 'PDF → изображения',
     fromOffice: 'Office → PDF', pdfa: 'Преобразовать в PDF/A', protect: 'Защитить паролем', unlock: 'Снять пароль', redact: 'Скрыть данные (редактура)',
     linearize: 'Оптимизировать для веба', toText: 'PDF → текст / HTML / Markdown', fromImages: 'Изображения → PDF', sanitize: 'Очистить от метаданных и скриптов',
     inspect: 'Структура PDF: шрифты, поля, объекты',
@@ -293,6 +293,7 @@ const ru = {
   },
   ctool: {
     local: 'в браузере', localHint: 'Выполняется на вашем устройстве, файл никуда не отправляется', apply: 'Применить',
+    withImages: 'Переносить изображения', detectHeadings: 'Распознавать заголовки по размеру шрифта', pageBreaks: 'Разрыв страницы между страницами PDF',
     languages_rus_eng: 'Русский + английский', languages_rus: 'Русский', languages_eng: 'Английский', skipText: 'Пропускать страницы, где уже есть текст', deskew: 'Сначала выровнять наклон', progress: 'Выполнение',
     done_ocr: 'Распознано страниц: {{count}} из {{total}}', ocr_page: 'Стр. {{page}}: слов {{words}}, уверенность {{confidence}}%', ocr_skipped: 'Стр. {{page}}: текст уже есть, пропущена', ocr_empty: 'Стр. {{page}}: текст не найден', ocr_deskewed: 'Выровнен наклон страниц: {{count}}', err_ocrLoad: 'Не удалось загрузить модуль распознавания. Проверьте соединение и попробуйте снова.',
     pdfs: 'Файлы PDF', sourcePages: 'Страницы из файла', sourcePages_hint: 'Например: 1-3, 5 (пусто — все страницы файла)', insertAt: 'Куда вставить', insertAt_after: 'После текущей (выделенных) страницы', insertAt_before: 'Перед текущей (выделенными) страницей', insertAt_start: 'В начало', insertAt_end: 'В конец',
