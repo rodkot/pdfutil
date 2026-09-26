@@ -26,7 +26,8 @@ test('a scanned page gets a searchable, selectable text layer without leaving th
   await dialog.getByRole('button', { name: 'Готово' }).click()
 
   // Все ресурсы загружены с этого сайта без CDN, страница не передавалась через API.
-  expect(requests.filter((u) => !u.startsWith('http://localhost:5173/'))).toEqual([])
+  const origin = new URL(page.url()).origin + '/'
+  expect(requests.filter((u) => !u.startsWith(origin))).toEqual([])
   expect(requests.some((u) => u.includes('/tessdata/rus.traineddata.gz'))).toBe(true)
   expect(requests.filter((u) => u.includes('/api/'))).toEqual([])
 
