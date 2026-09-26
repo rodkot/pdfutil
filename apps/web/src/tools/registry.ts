@@ -183,6 +183,7 @@ export const tools: ToolDefinition[] = [
   { id: 'sanitize', category: 'security', icon: Eraser, runsOn: 'client', needsDoc: true, run: dialog('sanitize') },
   { id: 'redact', category: 'security', icon: SquareDashedMousePointer, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('redact') },
   { id: 'sign', category: 'security', icon: Signature, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('sign') },
+  { id: 'facsimile', category: 'security', icon: Stamp, runsOn: 'client', featured: true, needsDoc: true, run: switchMode('facsimile') },
   { id: 'watermark', category: 'security', icon: Stamp, runsOn: 'client', featured: true, needsDoc: true, run: dialog('watermark') },
   { id: 'pageNumbers', category: 'pages', icon: Hash, runsOn: 'client', featured: true, needsDoc: true, run: dialog('pageNumbers') },
   { id: 'headerFooter', category: 'pages', icon: PanelTop, runsOn: 'client', needsDoc: true, run: dialog('headerFooter') },

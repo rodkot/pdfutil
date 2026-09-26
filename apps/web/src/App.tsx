@@ -26,6 +26,7 @@ const AnnotateView = lazy(() => import('./annotate/AnnotateView').then((m) => ({
 const FormsView = lazy(() => import('./forms/FormsView').then((m) => ({ default: m.FormsView })))
 const CompareView = lazy(() => import('./compare/CompareView').then((m) => ({ default: m.CompareView })))
 const EditView = lazy(() => import('./edit/EditView').then((m) => ({ default: m.EditView })))
+const FacsimileView = lazy(() => import('./facsimile/FacsimileView').then((m) => ({ default: m.FacsimileView })))
 const RedactView = lazy(() => import('./redact/RedactView').then((m) => ({ default: m.RedactView })))
 const SignView = lazy(() => import('./sign/SignView').then((m) => ({ default: m.SignView })))
 // Диалоги инструментов тоже загружаются по запросу.
@@ -135,6 +136,9 @@ export default function App() {
         )}
         {doc && !doc.info.needsPassword && mode === 'sign' && (
           <div className="min-w-0 flex-1"><SignView doc={doc} /></div>
+        )}
+        {doc && !doc.info.needsPassword && mode === 'facsimile' && (
+          <div className="min-w-0 flex-1"><FacsimileView doc={doc} /></div>
         )}
         {doc && !doc.info.needsPassword && mode === 'inspect' && (
           <div className="min-w-0 flex-1 bg-[var(--bg)]"><InspectView doc={doc} /></div>

@@ -203,6 +203,27 @@ def color() -> None:
     (OUT / "color-tmp.pdf").unlink()
 
 
+def facsimile() -> None:
+    """Имитация отсканированной подписи с синими штрихами на непрозрачном белом фоне и круглой печати.
+    """
+    import math
+
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGB", (600, 220), "white")
+    d = ImageDraw.Draw(im)
+    pts = [(40 + i, 120 + int(60 * math.sin(i / 25) * math.cos(i / 90))) for i in range(0, 520, 2)]
+    d.line(pts, fill=(26, 47, 128), width=6)
+    d.line([(80, 60), (200, 180)], fill=(26, 47, 128), width=5)
+    im.save(OUT / "signature.png")
+    im2 = Image.new("RGB", (400, 400), "white")
+    d2 = ImageDraw.Draw(im2)
+    d2.ellipse([10, 10, 390, 390], outline=(40, 70, 170), width=8)
+    d2.ellipse([60, 60, 340, 340], outline=(40, 70, 170), width=4)
+    d2.text((150, 185), "ООО", fill=(40, 70, 170))
+    im2.save(OUT / "seal.jpg", quality=92)
+
+
 if __name__ == "__main__":
     sample()
     compare_pair()
@@ -210,3 +231,4 @@ if __name__ == "__main__":
     structure()
     print("fixtures written to", OUT)
     color()
+    facsimile()

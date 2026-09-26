@@ -39,6 +39,8 @@ export type Op =
   /** Водяные знаки, номера страниц, нумерация Бейтса и колонтитулы. */
   | { type: 'stamp'; spec: StampSpec }
   | { type: 'insertImage'; spec: InsertImageSpec }
+  /** Факсимиле подписи или печати в одинаковом месте нескольких страниц. */
+  | { type: 'facsimile'; pages: number[]; data: Uint8Array; rect: Box; opacity?: number }
   /** Компоновка страниц по несколько на листе или в буклет. */
   | { type: 'impose'; spec: ImposeSpec }
   | { type: 'resize'; spec: ResizeSpec }
@@ -143,6 +145,9 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'insertImage':
       insertImage(ctx.lib, doc, op.spec)
       break
+    case 'facsimile':
+      for (const page of op.pages) insertImage(ctx.lib, doc, { page, data: op.data, rect: op.rect, opacity: op.opacity })
+      break
     case 'impose':
       impose(doc, op.spec)
       break
@@ -220,6 +225,8 @@ export function describeOp(op: Op): string {
       return 'Stamp pages'
     case 'insertImage':
       return 'Insert image'
+    case 'facsimile':
+      return 'Facsimile'
     case 'impose':
       return op.spec.booklet ? 'Booklet' : 'N-up'
     case 'resize':

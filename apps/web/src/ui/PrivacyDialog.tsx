@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import { useDocuments } from '../store/documents'
 import { usePrivacy } from '../store/privacy'
 import { wipeAll } from '../store/session'
+import { wipeFacsimiles } from '../facsimile/store'
 import { tools } from '../tools/registry'
 
 export const usePrivacyDialog = create<{ open: boolean; show(): void; hide(): void }>((set) => ({
@@ -18,6 +19,7 @@ export async function wipeEverything() {
   const s = useDocuments.getState()
   for (const d of [...s.docs]) s.close(d.id)
   await wipeAll()
+  await wipeFacsimiles()
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith('pdfutil.ctool.')) localStorage.removeItem(k)
   } catch {

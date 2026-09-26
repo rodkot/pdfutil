@@ -5,7 +5,7 @@ import type { OpenResult } from '../engine/types'
 import i18n from '../i18n'
 import * as session from './session'
 
-export type Mode = 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'redact' | 'sign'
+export type Mode = 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'redact' | 'sign' | 'facsimile'
 
 export interface OpenDoc {
   /** Идентификатор в воркере движка меняется при каждой загрузке страницы. */
