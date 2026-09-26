@@ -4,6 +4,8 @@
  * и запрещены в локальном режиме.
  */
 import { engine } from '../../engine/client'
+import type { Op } from '../../engine/ops'
+import type { OcrLanguages } from '../../ocr/ocr'
 import type { OpenResult } from '../../engine/types'
 import { runTool } from '../../server/api'
 import { usePrivacy } from '../../store/privacy'
@@ -37,7 +39,8 @@ export const STEP_DEFS: StepDef[] = [
   },
   { id: 'deskew', fields: dialogById('deskew')!.fields },
   { id: 'compress', fields: dialogById('compress')!.fields },
-  { id: 'ocr', server: true, fields: [{ name: 'languages', kind: 'text', default: 'rus, eng' }] },
+  { id: 'ocr', fields: dialogById('ocr')!.fields },
+  { id: 'ocrServer', server: true, fields: [{ name: 'languages', kind: 'text', default: 'rus, eng' }] },
   { id: 'pdfa', server: true, fields: [] },
   { id: 'protect', last: true, fields: dialogById('protect')!.fields },
 ]
@@ -113,12 +116,19 @@ export async function runPipeline(name: string, input: Uint8Array, steps: Step[]
           if (items.length) info = await engine().apply(doc.id, { type: 'deskew', items })
           break
         }
-        case 'ocr':
+        case 'ocr': {
+          const { runOcr } = await import('../../ocr/run')
+          const pages = parsePageRanges(String(v.pages ?? ''), info.pages.length)
+          const apply = async (op: Op) => (info = await engine().apply(doc.id, op)).pages
+          await runOcr(doc.id, pages, info.pages, { langs: v.languages as OcrLanguages, dpi: Number(v.dpi), skipText: !!v.skipText, deskew: !!v.deskew }, apply)
+          break
+        }
+        case 'ocrServer':
         case 'pdfa': {
           if (usePrivacy.getState().localOnly) throw new Error('localOnly')
           const bytes = await engine().save(doc.id)
-          const params = step.tool === 'ocr' ? { languages: String(v.languages ?? 'rus, eng').split(/[\s,]+/).filter(Boolean) } : {}
-          const [result] = await runTool(step.tool, [{ name, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }], params, () => {})
+          const params = step.tool === 'ocrServer' ? { languages: String(v.languages ?? 'rus, eng').split(/[\s,]+/).filter(Boolean) } : {}
+          const [result] = await runTool(step.tool === 'ocrServer' ? 'ocr' : step.tool, [{ name, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }], params, () => {})
           await reopen(result.data)
           break
         }

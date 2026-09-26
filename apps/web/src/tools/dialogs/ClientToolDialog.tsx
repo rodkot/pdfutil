@@ -67,12 +67,13 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | Report | null>(null)
+  const [progress, setProgress] = useState<[number, number] | null>(null)
 
   const run = async () => {
     setBusy(true)
     setError(null)
     try {
-      const message = await runDialog(spec, values, doc as OpenDoc)
+      const message = await runDialog(spec, values, doc as OpenDoc, (d, total) => setProgress([d, total]))
       remember(spec, values)
       if (message) setDone(message)
       else close()
@@ -85,6 +86,7 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
       )
     } finally {
       setBusy(false)
+      setProgress(null)
     }
   }
 
@@ -151,6 +153,12 @@ function Dialog({ spec, doc: current }: { spec: DialogSpec; doc: OpenDoc | null 
           </fieldset>
           <footer className="flex items-center justify-end gap-2 border-t border-[var(--border)] px-4 py-3">
             <button type="button" className="btn" onClick={close}>{t('server.cancel')}</button>
+            {busy && progress && progress[1] > 0 && (
+              <div className="mr-2 flex flex-1 items-center gap-2 text-xs text-[var(--muted)]" role="progressbar" aria-valuemin={0} aria-valuemax={progress[1]} aria-valuenow={progress[0]} aria-label={t('ctool.progress')}>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--hover)]"><div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${Math.round((progress[0] / progress[1]) * 100)}%` }} /></div>
+                <span>{progress[0]} / {progress[1]}</span>
+              </div>
+            )}
             <button type="submit" className="btn-primary disabled:opacity-40" disabled={busy}>
               {busy ? <Loader2 size={16} className="animate-spin" /> : t('ctool.apply')}
             </button>

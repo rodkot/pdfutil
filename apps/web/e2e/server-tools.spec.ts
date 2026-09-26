@@ -10,7 +10,7 @@ async function runTool(page: Page, query: string) {
 
 test('OCR on the server warns about the upload and opens a searchable copy', async ({ page }) => {
   await openFixture(page, 'scan.pdf')
-  await runTool(page, 'OCR')
+  await runTool(page, 'на сервере (ocrmypdf)')
   await expect(page.getByRole('dialog')).toContainText('файл будет передан по HTTPS')
   await expect(page.getByLabel('Языки распознавания')).toHaveValue('rus, eng')
   await page.getByRole('button', { name: 'Отправить и выполнить' }).click()
@@ -37,13 +37,14 @@ test('browser-only mode blocks every server tool and request', async ({ page }) 
   await page.getByRole('button', { name: /подробнее/ }).click()
   await page.getByLabel(/Только в браузере/).check()
   await page.keyboard.press('Escape')
-  // На начальном экране серверные инструменты недоступны…
-  await expect(page.getByRole('button', { name: /Распознать текст/ })).toBeDisabled()
+  // Серверные инструменты недоступны на главном экране, а локальное распознавание работает…
+  await expect(page.getByRole('button', { name: /PDF → Word/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Распознать текст \(OCR\)/ })).toBeEnabled()
   // …и в палитре команд.
   await openFixture(page, 'scan.pdf')
   await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Найти инструмент…').fill('OCR')
-  await expect(page.getByRole('option', { name: /OCR/ })).toHaveAttribute('aria-disabled', 'true')
+  await page.getByPlaceholder('Найти инструмент…').fill('ocrmypdf')
+  await expect(page.getByRole('option', { name: /ocrmypdf/ })).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Конфиденциальность' })).toContainText('Только в браузере')
   expect(requests).toBe(0)

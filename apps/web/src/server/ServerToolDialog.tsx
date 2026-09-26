@@ -19,6 +19,9 @@ type Download = ResultFile & { url: string }
 
 type Phase = { kind: 'form' } | { kind: 'running'; progress: Progress } | { kind: 'done'; downloads: Download[] } | { kind: 'error'; message: string }
 
+/** Для инструментов с локальной версией здесь используем название серверного варианта. */
+const SERVER_NAME: Record<string, string> = { ocr: 'ocrServer', compress: 'compressServer' }
+
 export function ServerToolDialog() {
   const id = useServerTool((s) => s.id)
   // Ключ по инструменту обеспечивает новую форму при каждом открытии.
@@ -107,7 +110,7 @@ function Dialog({ id }: { id: string }) {
         onKeyDown={(e) => e.key === 'Escape' && !running && dismiss()}
       >
         <header className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
-          <h2 id="server-tool-title" className="flex-1 font-medium">{t(`tool.${id}`)}</h2>
+          <h2 id="server-tool-title" className="flex-1 font-medium">{t(`tool.${SERVER_NAME[id] ?? id}`)}</h2>
           <span className="flex items-center gap-1 text-xs text-[var(--muted)]" title={t('server.badgeHint')}>
             <Server size={12} /> {t('server.badge')}
           </span>

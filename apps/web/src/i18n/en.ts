@@ -20,7 +20,7 @@ const en: Shape<typeof ru> = {
     delete: 'Delete pages', extract: 'Extract pages', duplicate: 'Duplicate pages', insertBlank: 'Insert blank page',
     reverse: 'Reverse order', split: 'Split PDF', undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     search: 'Search text', compare: 'Compare two PDFs', annotate: 'Annotate', editText: 'Edit text', fillForm: 'Fill form',
-    ocr: 'Recognize text (OCR)', deskew: 'Straighten scan (deskew)', compress: 'Compress PDF', repair: 'Repair PDF', toWord: 'PDF → Word', toImages: 'PDF → images',
+    ocr: 'Recognize text (OCR)', ocrServer: 'Recognize text on the server (ocrmypdf)', deskew: 'Straighten scan (deskew)', compress: 'Compress PDF', repair: 'Repair PDF', toWord: 'PDF → Word', toImages: 'PDF → images',
     fromOffice: 'Office → PDF', pdfa: 'Convert to PDF/A', protect: 'Protect with password', unlock: 'Remove password', redact: 'Redact',
     linearize: 'Optimize for web', toText: 'PDF → text / HTML / Markdown', fromImages: 'Images → PDF', sanitize: 'Remove metadata and scripts',
     inspect: 'PDF structure: fonts, fields, objects',
@@ -285,7 +285,7 @@ const en: Shape<typeof ru> = {
   clipboard: { empty: 'The clipboard holds no file, image or text', notBase64: 'The clipboard text does not look like base64 or a data: URL', unknownData: 'The clipboard data decoded, but it is neither a PDF nor an image', denied: 'The browser refused clipboard access. Press Ctrl+V on the page instead.' },
   privacy: {
     title: 'Privacy', more: 'details', badgeLocal: 'Browser only', badgeHybrid: 'Browser + server',
-    local: 'Viewing, annotations, forms, text editing, page tools, comparison, redaction, signing, password protection, compression, sanitising and conversion to images and text run on your device. The file is not sent anywhere.',
+    local: 'Viewing, annotations, forms, text editing, page tools, comparison, redaction, signing, text recognition (OCR), deskew, facsimile, password protection, compression, sanitising and conversion to images and text run on your device. The file is not sent anywhere.',
     storage: 'Open documents are kept in this tab, encrypted (AES-256 with a key that exists only in this tab), and deleted when you close it.',
     server: 'A file is sent to the server only when you run one of these tools: {{tools}}. The server processes it in memory, keeps nothing and logs no content.',
     signing: 'Your signing key never leaves the browser. For a timestamp only a hash of the signature is sent.',
@@ -296,6 +296,8 @@ const en: Shape<typeof ru> = {
   },
   ctool: {
     local: 'in browser', localHint: 'Runs on your device; the file is not sent anywhere', apply: 'Apply',
+    languages_rus_eng: 'Russian + English', languages_rus: 'Russian', languages_eng: 'English', skipText: 'Skip pages that already have text', deskew: 'Straighten first', progress: 'Progress',
+    done_ocr: 'Pages recognised: {{count}} of {{total}}', ocr_page: 'Page {{page}}: {{words}} words, confidence {{confidence}}%', ocr_skipped: 'Page {{page}}: already has text, skipped', ocr_empty: 'Page {{page}}: no text found', ocr_deskewed: 'Pages straightened: {{count}}', err_ocrLoad: 'The recognition module could not be loaded. Check the connection and try again.',
     maxAngle: 'Look for a skew up to, °', minAngle: 'Leave skews below, °',
     done_deskew: 'Pages straightened: {{count}} of {{total}}', deskew_fixed: 'Page {{page}}: skew {{angle}}°, straightened', deskew_kept: 'Page {{page}}: skew {{angle}}°, left as is', deskew_none: 'Page {{page}}: no text lines found',
     allPages: 'All pages', pages: 'Pages', pages_hint: 'For example: 1-3, 5, 8- ({{total}} in total)',

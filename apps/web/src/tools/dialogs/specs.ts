@@ -11,6 +11,7 @@ import { engine } from '../../engine/client'
 import type { Op } from '../../engine/ops'
 import type { DeskewItem, StampPosition, StampSpec } from '../../engine/pageops'
 import type { SkewEstimate } from '../../engine/deskew'
+import { OCR_LANGUAGES, type OcrLanguages } from '../../ocr/ocr'
 import type { BaseFont } from '../../engine/textedit'
 import type { Box } from '../../engine/types'
 import { useDocuments, type OpenDoc } from '../../store/documents'
@@ -60,8 +61,11 @@ export interface DialogSpec {
    * Выбрасывает RangeError с ключом ctool.err_* или ошибкой диапазона. Если возвращена строка или
    * отчёт, показываем результат и оставляем диалог открытым.
    */
-  run?: (v: Values, doc: OpenDoc) => Promise<void | string | Report>
+  run?: (v: Values, doc: OpenDoc, progress: Progress) => Promise<void | string | Report>
 }
+
+/** Долгие операции сообщают ход выполнения. */
+export type Progress = (done: number, total: number) => void
 
 const FONTS: BaseFont[] = ['Helvetica', 'Helvetica-Bold', 'Times-Roman', 'Times-Bold', 'Courier', 'Courier-Bold']
 const POSITIONS: StampPosition[] = ['center', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']
@@ -424,6 +428,43 @@ dialogs.push(
       }),
   },
   {
+    id: 'ocr',
+    fields: [
+      { name: 'languages', kind: 'select', default: 'rus_eng', options: [...OCR_LANGUAGES] },
+      { name: 'dpi', kind: 'number', default: 300, min: 150, max: 400, step: 50 },
+      { name: 'skipText', kind: 'checkbox', default: true },
+      { name: 'deskew', kind: 'checkbox', default: true },
+      pagesField(),
+    ],
+    run: async (v, doc, progress) => {
+      const pages = pagesOf(v, doc)
+      const { runOcr } = await import('../../ocr/run')
+      const apply = async (op: Op) => {
+        await store().apply(op)
+        return store().docs.find((d) => d.id === doc.id)!.info.pages
+      }
+      let result
+      try {
+        result = await runOcr(doc.id, pages, doc.info.pages, { langs: v.languages as OcrLanguages, dpi: Number(v.dpi), skipText: !!v.skipText, deskew: !!v.deskew }, apply, progress)
+      } catch (e) {
+        throw /fetch|network|load|wasm|Failed/i.test(String((e as Error).message)) ? new RangeError('ocrLoad') : e
+      }
+      const label = (p: number) => doc.info.pages[p]?.label ?? String(p + 1)
+      return {
+        summary: i18n.t('ctool.done_ocr', { count: result.done.filter((p) => p.words.length).length, total: pages.length }),
+        items: [
+          ...(result.deskewed ? [{ status: 'info' as const, text: i18n.t('ctool.ocr_deskewed', { count: result.deskewed }) }] : []),
+          ...pages.map((p) => {
+            const done = result.done.find((d) => d.page === p)
+            if (!done) return { status: 'info' as const, text: i18n.t('ctool.ocr_skipped', { page: label(p) }) }
+            if (!done.words.length) return { status: 'warn' as const, text: i18n.t('ctool.ocr_empty', { page: label(p) }) }
+            return { status: 'pass' as const, text: i18n.t('ctool.ocr_page', { page: label(p), words: done.words.length, confidence: done.confidence }) }
+          }),
+        ],
+      }
+    },
+  },
+  {
     id: 'deskew',
     fields: [
       { name: 'maxAngle', kind: 'number', default: 10, min: 1, max: 30, step: 1 },
@@ -535,7 +576,7 @@ const degrees = (skew: number) => `${skew < 0 ? '−' : ''}${Math.abs(skew).toFi
 export const dialogById = (id: string) => dialogs.find((d) => d.id === id)
 
 /** Запускает инструмент диалога для активного документа. */
-export function runDialog(spec: DialogSpec, v: Values, doc: OpenDoc): Promise<void | string | Report> {
-  if (spec.run) return spec.run(v, doc)
+export function runDialog(spec: DialogSpec, v: Values, doc: OpenDoc, progress: Progress = () => {}): Promise<void | string | Report> {
+  if (spec.run) return spec.run(v, doc, progress)
   return store().apply(spec.op!(v, doc))
 }

@@ -229,6 +229,21 @@ const api = {
     }
   },
 
+  /** По количеству извлекаемых символов отличаем сканы от страниц с текстовым слоем. */
+  async textLengths(id: DocId, pages: number[]): Promise<number[]> {
+    await ready
+    return pages.map((index) =>
+      withPage(id, index, (page) => {
+        const st = page.toStructuredText('')
+        try {
+          return st.asText().trim().length
+        } finally {
+          st.destroy()
+        }
+      }),
+    )
+  },
+
   /**
    * Оцениваем наклон по серому растру шириной около 1200 пикселей. Углы предназначены для
    * выравнивания.

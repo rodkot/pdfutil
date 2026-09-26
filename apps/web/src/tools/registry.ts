@@ -164,7 +164,8 @@ export const tools: ToolDefinition[] = [
   { id: 'inspect', category: 'inspect', icon: ScanSearch, runsOn: 'client', featured: true, needsDoc: true, shortcut: 'Mod+I', run: switchMode('inspect') },
 
   // Диалог серверного инструмента отправляет текущий документ или выбранные файлы на обработку.
-  { id: 'ocr', category: 'ocr', icon: ScanText, runsOn: 'server', featured: true, run: server('ocr') },
+  { id: 'ocr', category: 'ocr', icon: ScanText, runsOn: 'client', featured: true, needsDoc: true, run: dialog('ocr') },
+  { id: 'ocrServer', category: 'ocr', icon: ScanText, runsOn: 'server', run: server('ocr') },
   { id: 'deskew', category: 'optimize', icon: ScanLine, runsOn: 'client', featured: true, needsDoc: true, run: dialog('deskew') },
   { id: 'compress', category: 'optimize', icon: Minimize2, runsOn: 'client', featured: true, needsDoc: true, run: dialog('compress') },
   { id: 'compressServer', category: 'optimize', icon: Minimize2, runsOn: 'server', run: server('compress') },

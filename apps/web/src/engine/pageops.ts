@@ -115,6 +115,41 @@ export function insertImage(lib: typeof M, doc: M.PDFDocument, spec: InsertImage
   }
 }
 
+export interface LayerWord {
+  text: string
+  /** Экранные координаты. */
+  bbox: Box
+  baseline: number
+}
+
+/**
+ * Невидимый слой OCR. Для каждого слова подбираем масштаб по его рамке и рисуем прозрачным шрифтом с
+ * кириллицей и латиницей. Текст доступен для поиска, выделения и копирования.
+ */
+export function addTextLayer(lib: typeof M, doc: M.PDFDocument, pageIndex: number, words: LayerWord[]): void {
+  const font = new lib.Font('Times-Roman')
+  const advance = (s: string) => [...s].reduce((w, c) => w + font.advanceGlyph(Math.max(0, font.encodeCharacter(c.codePointAt(0)!)), 0), 0)
+  const page = doc.loadPage(pageIndex)
+  try {
+    const text = new lib.Text()
+    let any = false
+    for (const w of words) {
+      const s = w.text.trim()
+      const [x0, y0, x1, y1] = w.bbox
+      const size = y1 - y0
+      const natural = advance(s) * size
+      if (!s || size < 1 || natural <= 0) continue
+      const sx = (x1 - x0) / natural
+      // На экране y направлена вниз. Смена знака d сохраняет правильную ориентацию глифов на странице.
+      text.showString(font, [size * sx, 0, 0, -size, x0, w.baseline], s)
+      any = true
+    }
+    if (any) appendContent(lib, doc, pageIndex, page, (dev, toTemp) => dev.fillText(text, toTemp, lib.ColorSpace.DeviceGray, [0], 0))
+  } finally {
+    page.destroy()
+  }
+}
+
 export interface DeskewItem {
   page: number
   /** Угол выравнивания в градусах в экранных координатах по результату estimateSkew. */
