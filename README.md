@@ -38,7 +38,7 @@ There is no file storage, no job store and no queue on the server.
 | Viewer: virtualized scroll, zoom (Ctrl+wheel, fit width/page), thumbnails, outline, properties, selectable text layer | ✅ |
 | Search: case-insensitive/regex, highlights, results with context | ✅ |
 | Bookmarks (outline) editing in the sidebar: add for the current page, rename, nest/unnest, reorder, retarget, delete; written to the file as page destinations (external URIs kept); one undo step per edit | ✅ |
-| Links on pages are clickable (internal jump, external `http(s)` in a new tab); Back/Forward jump history per document (outline, links, search hits, thumbnails), Alt+←/→ | ✅ |
+| Links on pages work like in a reader: nothing is drawn over them, the cursor changes on hover, a click follows them (internal jump, external `http(s)` in a new tab), text under a link stays selectable, a focus frame appears only for keyboard navigation; Back/Forward jump history per document (outline, links, search hits, thumbnails), Alt+←/→ | ✅ |
 | Pages: rotate, delete, reorder (drag & drop), duplicate, extract to new document, insert blank, reverse, merge; insert chosen pages of another file before/after the current page or at either end (one undo step for several files); copy or move pages to another open tab | ✅ |
 | Undo/redo (operation log), multi-document tabs, download, password-protected files | ✅ |
 | Rename a document from its tab (double-click or F2); the name is used for downloads and derived files and survives a reload | ✅ |

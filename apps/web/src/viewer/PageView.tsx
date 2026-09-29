@@ -65,6 +65,23 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
     }
   }, [docId, version, index])
 
+  // При наведении на ссылку меняем курсор без рисования поверх текста. Щелчок выполняет переход.
+  // Проверка координат оставляет текст доступным для выделения. Учитываем только щелчки по текстовому
+  // слою и растру, пропуская инструменты поверх страницы.
+  const [overLink, setOverLink] = useState(false)
+  const linkAt = (e: React.MouseEvent): PageLink | undefined => {
+    const target = e.target as HTMLElement
+    if (!(target === e.currentTarget || target.tagName === 'CANVAS' || target.closest('.text-layer'))) return undefined
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = (e.clientX - r.left) / zoom + page.x
+    const y = (e.clientY - r.top) / zoom + page.y
+    return links.find((l) => (l.page !== undefined || l.uri) && x >= l.bbox[0] && x <= l.bbox[2] && y >= l.bbox[1] && y <= l.bbox[3])
+  }
+  const follow = (l: PageLink) => {
+    if (l.page !== undefined) gotoPage({ page: l.page })
+    else if (l.uri) window.open(l.uri, '_blank', 'noopener,noreferrer')
+  }
+
   const box = (b: Box) => ({
     left: (b[0] - page.x) * zoom,
     top: (b[1] - page.y) * zoom,
@@ -75,7 +92,14 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
   return (
     <div
       className="page relative shrink-0 bg-white shadow-md ring-1 ring-black/10"
-      style={{ width, height }}
+      style={{ width, height, cursor: overLink ? 'pointer' : undefined }}
+      onMouseMove={links.length ? (e) => setOverLink(!!linkAt(e)) : undefined}
+      onMouseLeave={() => setOverLink(false)}
+      onClick={links.length ? (e) => {
+        if (window.getSelection()?.toString()) return // Пользователь выделял текст.
+        const l = linkAt(e)
+        if (l) follow(l)
+      } : undefined}
       data-page={index}
       aria-label={`Page ${page.label}`}
     >
@@ -86,12 +110,13 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
         ))}
       </div>
       {links.length > 0 && (
+        // Только для клавиатуры и экранных дикторов. События мыши проходят насквозь, см. linkAt.
         <div className="link-layer pointer-events-none absolute inset-0">
           {links.map((l, i) =>
             l.page !== undefined ? (
-              <button key={i} type="button" className="page-link pointer-events-auto absolute" style={box(l.bbox)} title={`→ ${l.page + 1}`} aria-label={`Link to page ${l.page + 1}`} onClick={() => gotoPage({ page: l.page! })} />
+              <button key={i} type="button" className="page-link absolute" style={box(l.bbox)} aria-label={`Link to page ${l.page + 1}`} onClick={() => gotoPage({ page: l.page! })} />
             ) : l.uri ? (
-              <a key={i} className="page-link pointer-events-auto absolute" style={box(l.bbox)} href={l.uri} target="_blank" rel="noreferrer noopener" title={l.uri} aria-label={l.uri} />
+              <a key={i} className="page-link absolute" style={box(l.bbox)} href={l.uri} target="_blank" rel="noreferrer noopener" aria-label={l.uri} />
             ) : null,
           )}
         </div>

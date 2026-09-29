@@ -84,6 +84,22 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 const store = () => useDocuments.getState()
+
+/**
+ * Выполняем операцию через хранилище и передаём ошибку диалогу, если правка не применилась. Иначе
+ * хранилище только показало бы уведомление, а диалог закрылся бы как при успехе.
+ */
+async function applyOrThrow(docId: string, op: Op): Promise<void> {
+  const version = store().docs.find((d) => d.id === docId)?.version
+  store().setError(null)
+  await store().applyTo(docId, op)
+  const after = store().docs.find((d) => d.id === docId)?.version
+  const error = store().error
+  if (error || after === version) {
+    store().setError(null)
+    throw new Error(error ?? 'The operation was not applied')
+  }
+}
 const pagesOf = (v: Values, doc: DocLike, key = 'pages') => parsePageRanges(String(v[key] ?? ''), doc.info.pages.length)
 
 /** По умолчанию берём страницы, выделенные в сетке, или весь документ. */
@@ -455,7 +471,7 @@ dialogs.push(
         ops.push({ type: 'insertFrom', at, data, pages })
         at += pages.length
       }
-      await s.apply(ops.length === 1 ? ops[0] : { type: 'batch', label: 'Insert pages', ops })
+      await applyOrThrow(doc.id, ops.length === 1 ? ops[0] : { type: 'batch', label: 'Insert pages', ops })
       s.setMode('pages')
     },
   },
@@ -474,8 +490,8 @@ dialogs.push(
       const pages = pagesOf(v, doc)
       if (v.transfer === 'move' && pages.length >= doc.info.pages.length) throw new RangeError('moveAll')
       const data = await engine().save(doc.id)
-      await s.applyTo(target.id, { type: 'insertFrom', at: v.targetAt === 'start' ? 0 : target.info.pages.length, data, pages })
-      if (v.transfer === 'move') await s.apply({ type: 'delete', pages })
+      await applyOrThrow(target.id, { type: 'insertFrom', at: v.targetAt === 'start' ? 0 : target.info.pages.length, data, pages })
+      if (v.transfer === 'move') await applyOrThrow(doc.id, { type: 'delete', pages })
       return i18n.t(v.transfer === 'move' ? 'ctool.done_movePages' : 'ctool.done_copyPages', { count: pages.length, name: target.name })
     },
   },

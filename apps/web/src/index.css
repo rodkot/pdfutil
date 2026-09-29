@@ -160,6 +160,6 @@ input[type="checkbox"].field-input, input[type="radio"].field-input { accent-col
 [data-theme="dark"] .text-green-600 { color: var(--color-green-400); }
 [data-theme="dark"] .text-amber-600, [data-theme="dark"] .text-amber-700, [data-theme="dark"] .text-amber-800 { color: var(--color-amber-300); }
 
-/* Ссылки на странице видны при наведении указателя. */
-.page-link { cursor: pointer; border-radius: 2px; background: transparent; border: 0; padding: 0; }
-.page-link:hover, .page-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* При наведении на ссылку меняется курсор. Рамку показываем только при переходе с клавиатуры. */
+.page-link { border-radius: 2px; background: transparent; border: 0; padding: 0; }
+.page-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

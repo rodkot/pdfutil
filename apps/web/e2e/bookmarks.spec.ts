@@ -75,17 +75,48 @@ test('jumps are remembered: back and forward walk the history, Alt+arrows too', 
   await expect(forward).toBeDisabled()
 })
 
-test('links drawn on a page are clickable: internal ones jump (and Back returns), external ones open in a new tab', async ({ page }) => {
+test('links on a page behave like in a reader: no frame on hover, pointer cursor, click follows, text stays selectable', async ({ page, context }) => {
   await openFixture(page, 'structure.pdf')
   const current = page.getByLabel('Page number')
-  const internal = page.locator('.viewer .page[data-page="0"]').getByRole('button', { name: 'Link to page 2' })
-  await expect(internal).toBeVisible()
-  await internal.click()
+  const pageEl = page.locator('.viewer .page[data-page="0"]')
+  const internal = pageEl.getByRole('button', { name: 'Link to page 2' })
+  // В образце ссылки расположены внизу страницы.
+  await internal.scrollIntoViewIfNeeded()
+  const box = (await internal.boundingBox())!
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+
+  // При наведении меняется только курсор, текст остаётся видимым.
+  await page.mouse.move(cx, cy)
+  await expect(pageEl).toHaveCSS('cursor', 'pointer')
+  await expect(internal).toHaveCSS('outline-style', 'none')
+  await expect(internal).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await page.mouse.move(box.x - 40, box.y - 40)
+  await expect(pageEl).not.toHaveCSS('cursor', 'pointer')
+
+  // Щелчок открывает ссылку, «Назад» возвращает на прежнее место.
+  await page.mouse.click(cx, cy)
   await expect(current).toHaveValue('2')
   await page.getByRole('button', { name: /^Вернуться \(история/ }).click()
   await expect(current).toHaveValue('1')
-  const external = page.locator('.viewer .page[data-page="0"]').getByRole('link', { name: 'https://pdfutil.example' })
-  await expect(external).toHaveAttribute('href', 'https://pdfutil.example')
-  await expect(external).toHaveAttribute('target', '_blank')
+  await internal.scrollIntoViewIfNeeded()
+  expect((await internal.boundingBox())!.y).toBeCloseTo(box.y, -1)
+
+  // Протягивание по строке URL выделяет текст без перехода по ссылке.
+  const external = pageEl.getByRole('link', { name: 'https://pdfutil.example' })
+  const eb = (await external.boundingBox())!
+  const ey = eb.y + eb.height / 2
+  await page.mouse.move(eb.x + 1, ey)
+  await page.mouse.down()
+  await page.mouse.move(eb.x + eb.width * 0.6, ey, { steps: 5 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('pdfutil')
+  expect(context.pages()).toHaveLength(1)
+
+  // Обычный щелчок открывает внешнюю ссылку в новой вкладке без доступа к opener.
   await expect(external).toHaveAttribute('rel', /noopener/)
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await context.route('https://pdfutil.example/**', (r) => r.fulfill({ body: 'ok' }))
+  const popup = context.waitForEvent('page')
+  await page.mouse.click(eb.x + eb.width / 2, eb.y + eb.height / 2)
+  expect((await popup).url()).toContain('pdfutil.example')
 })
