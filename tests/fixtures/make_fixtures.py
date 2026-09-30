@@ -267,6 +267,20 @@ def blanks() -> None:
     pages[0].save(OUT / "blanks.pdf", save_all=True, append_images=pages[1:], resolution=150)
 
 
+def shaded() -> None:
+    """Текст на белых прямоугольниках, как при экспорте заливки полей Word. После отрисовки должен
+    выглядеть как обычный текст.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    for i, line in enumerate(["Направление подготовки: 09.04.01 Информатика", "Руководитель: Иванов И. И.", "Дата: «……» мая 2026 г."]):
+        y = 120 + i * 40
+        page.draw_rect(pymupdf.Rect(70, y - 14, 420, y + 5), color=None, fill=(1, 1, 1))
+        page.insert_text((72, y), line, fontname="dejavu", fontfile=FONT, fontsize=12)
+    doc.subset_fonts()
+    doc.save(OUT / "shaded.pdf", garbage=4, deflate=True)
+
+
 if __name__ == "__main__":
     sample()
     compare_pair()
@@ -277,3 +291,4 @@ if __name__ == "__main__":
     facsimile()
     skewed()
     blanks()
+    shaded()

@@ -14,6 +14,8 @@ export const RELEASES: Release[] = [
     title: { ru: 'OCR в браузере, факсимиле, выравнивание сканов', en: 'Browser OCR, facsimile, deskew' },
     items: {
       ru: [
+        'Исправлено: серые рамки вокруг текста в документах из Word (тень полей) при просмотре; страница теперь растеризуется без прозрачности.',
+        'Ссылки в документе больше не подсвечиваются рамкой при наведении: меняется только курсор, текст под ссылкой выделяется как обычно.',
         'Удаление пустых страниц в браузере: пыль, тень от сканера и поля не мешают, страницы с текстом или комментариями не удаляются никогда; есть и в пакетной обработке.',
         'PDF → Word теперь в браузере: абзацы, заголовки по размеру шрифта, списки, начертание и цвет, изображения, размер страницы и поля из PDF. Серверный вариант через LibreOffice остался отдельным инструментом.',
         'Работа без сети: приложение, движок PDF и данные OCR кэшируются service worker, PDFUtil можно установить как приложение; при выходе новой версии появляется предложение обновить. Документы не кэшируются.',
@@ -27,6 +29,8 @@ export const RELEASES: Release[] = [
         'Библиотека хранится только на этом устройстве в зашифрованном виде; «Стереть все данные» удаляет и её.',
       ],
       en: [
+        'Fixed: grey frames around text in documents exported from Word (field shading) in the viewer; pages are now rasterised without transparency.',
+        'Links in a document no longer get a frame on hover: only the cursor changes and the text under a link selects as usual.',
         'Remove blank pages in the browser: dust, scanner shadows and margins are ignored, pages with text or comments are never removed; also a batch step.',
         'PDF → Word now runs in the browser: paragraphs, headings from font sizes, lists, run styles and colours, images, page size and margins from the PDF. The LibreOffice server variant stays as a separate tool.',
         'Offline: the app, the PDF engine and the OCR data are cached by a service worker and PDFUtil can be installed as an app; a bar offers to update when a new version is out. Documents are never cached.',

@@ -208,9 +208,12 @@ const api = {
     await ready
     const pixmap = withPage(id, index, (page) => {
       const m = mupdf.Matrix.scale(scale, scale)
-      if (widgets) return page.toPixmap(m, mupdf.ColorSpace.DeviceRGB, true, true)
-      const px = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, mupdf.Rect.transform(page.getBounds(), m), true)
-      px.clear()
+      // Используем непрозрачный белый фон. В RGBA MuPDF цвета предумножены на альфа-канал, а холст
+      // ожидает обычные компоненты. Иначе сглаженные края белых заливок полей Word выглядят как серые
+      // рамки вокруг текста.
+      if (widgets) return page.toPixmap(m, mupdf.ColorSpace.DeviceRGB, false, true)
+      const px = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, mupdf.Rect.transform(page.getBounds(), m), false)
+      px.clear(255)
       const dev = new mupdf.DrawDevice(m, px)
       try {
         page.runPageContents(dev, m)
@@ -224,8 +227,16 @@ const api = {
     try {
       const w = pixmap.getWidth()
       const h = pixmap.getHeight()
-      const image = new ImageData(new Uint8ClampedArray(pixmap.getPixels()), w, h)
-      const bitmap = await createImageBitmap(image)
+      // Преобразуем непрозрачный RGB в RGBA для холста.
+      const rgb = pixmap.getPixels()
+      const rgba = new Uint8ClampedArray(w * h * 4)
+      for (let i = 0, j = 0; j < rgb.length; i += 4, j += 3) {
+        rgba[i] = rgb[j]
+        rgba[i + 1] = rgb[j + 1]
+        rgba[i + 2] = rgb[j + 2]
+        rgba[i + 3] = 255
+      }
+      const bitmap = await createImageBitmap(new ImageData(rgba, w, h))
       return Comlink.transfer(bitmap, [bitmap])
     } finally {
       pixmap.destroy()
