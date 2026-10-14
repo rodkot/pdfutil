@@ -4,7 +4,7 @@ import { openFixture } from './helpers'
 // Заглушка Fontutil поддерживает тот же протокол передачи.
 const FAKE = `<!doctype html><title>fontutil</title><body><p id="got">waiting</p><script>
 window.addEventListener('message', (e) => {
-  if (e.data && e.data.type === 'pdfutil:font') document.getElementById('got').textContent = e.data.name + ' ' + e.data.data.byteLength + ' ' + e.origin
+  if (e.data && e.data.type === 'pdfutil:font') document.getElementById('got').textContent = e.data.name + ' ' + e.data.data.byteLength + ' ' + e.origin + ' map:' + (e.data.glyphUnicode ? e.data.glyphUnicode.length : 'none')
 })
 window.opener.postMessage({ type: 'fontutil:ready' }, '*')
 </script></body>`
@@ -22,7 +22,8 @@ test('an embedded font opens in fontutil after confirmation', async ({ page, con
   const popup = context.waitForEvent('page')
   await button.click()
   const tab = await popup
-  await expect(tab.locator('#got')).toContainText(/DejaVu.*\.ttf \d{3,} https?:\/\/\S+/)
+  // У встроенного DejaVu есть CID и ToUnicode, поэтому передаём также пары глифов и кодов символов.
+  await expect(tab.locator('#got')).toContainText(/DejaVu.*\.ttf \d{3,} https?:\/\/\S+ map:\d{3,}/)
 })
 
 test('the button is disabled in browser-only mode', async ({ page }) => {

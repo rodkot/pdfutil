@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
-import { docInfo, fontProgram, inspectObject, listFields, listFonts, listImages, parseDA, streamBytes } from './inspect'
+import { docInfo, fontGlyphUnicode, fontProgram, inspectObject, listFields, listFonts, listImages, parseDA, parseToUnicode, streamBytes } from './inspect'
 
 const open = (name: string) =>
   mupdf.Document.openDocument(readFileSync(fileURLToPath(new URL(`../../../../tests/fixtures/${name}`, import.meta.url))), 'application/pdf').asPDF()!
@@ -17,6 +17,21 @@ describe('parseDA', () => {
   })
 })
 
+describe('parseToUnicode', () => {
+  it('reads bfchar, bfrange with an offset, bfrange with a list, and skips ligatures', () => {
+    const cmap = `1 begincodespacerange <0000> <FFFF> endcodespacerange
+      2 beginbfchar <0003> <0020> <0024> <D83DDE00> endbfchar
+      3 beginbfrange <0010> <0012> <0041> <0020> <0021> [<0410> <00660069>] <0100><0100><00410042> endbfrange`
+    const m = parseToUnicode(cmap)
+    expect([...m]).toEqual([[3, 0x20], [0x24, 0x1f600], [0x10, 0x41], [0x11, 0x42], [0x12, 0x43], [0x20, 0x410]])
+  })
+
+  it('accepts one-byte targets and ignores junk', () => {
+    expect([...parseToUnicode('1 beginbfchar <01> <41> endbfchar garbage')]).toEqual([[1, 0x41]])
+    expect(parseToUnicode('').size).toBe(0)
+  })
+})
+
 describe('listFonts', () => {
   const fonts = listFonts(doc)
   const byName = (n: string) => fonts.find((f) => f.baseName.startsWith(n))!
@@ -29,6 +44,17 @@ describe('listFonts', () => {
     expect(ext).toBe('ttf')
     expect(data.length).toBe(f.programSize === data.length ? data.length : data.length) // Размер после декодирования
     expect([...data.subarray(0, 4)]).toEqual([0, 1, 0, 0]) // Сигнатура TrueType
+  })
+
+  it('recovers glyph → code point pairs from ToUnicode', () => {
+    const pairs = fontGlyphUnicode(doc, byName('DejaVu').ref!)!
+    const map = new Map(pairs)
+    expect(map.get(3)).toBe(0x20) // В записи <0003> <0061> <0020> глиф 3 соответствует пробелу…
+    expect(map.get(0x61)).toBe(0x7e) // …а последний символ диапазона — тильде.
+    expect(pairs.length).toBeGreaterThan(200)
+    expect(map.has(0)).toBe(false)
+    const helvetica = byName('Helvetica')
+    if (helvetica.ref !== null) expect(fontGlyphUnicode(doc, helvetica.ref)).toBeNull()
   })
 
   it('recognizes a non-embedded standard font without warning', () => {

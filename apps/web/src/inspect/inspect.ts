@@ -329,6 +329,90 @@ export function fontProgram(doc: M.PDFDocument, programRef: number): { data: Uin
   return { data, ext }
 }
 
+/**
+ * Восстанавливаем пары глифов и кодов символов CID-шрифта по ToUnicode. Средства на основе iText и
+ * OpenPDF, включая JasperReports, встраивают подмножества TrueType без cmap, name, OS/2 и post. По
+ * этим парам можно восстановить cmap. Поддерживаем кодировки Identity (код равен CID) и поток
+ * CIDToGIDMap. Возвращаем null для шрифтов вне Type0, при отсутствии ToUnicode или одиночных
+ * соответствий.
+ */
+export function fontGlyphUnicode(doc: M.PDFDocument, fontRef: number): [number, number][] | null {
+  const font = doc.newIndirect(fontRef)
+  if (nameOf(obj(font.get('Subtype'))) !== 'Type0' || !/^Identity-[HV]$/.test(nameOf(obj(font.get('Encoding'))))) return null
+  const toUnicode = obj(font.get('ToUnicode'))
+  if (!toUnicode?.isStream()) return null
+  const codes = parseToUnicode(new TextDecoder('latin1').decode(streamBytesOf(toUnicode)))
+  if (!codes.size) return null
+  const descendant = obj(obj(font.get('DescendantFonts'))?.get(0) ?? null)
+  const cidToGid = obj(descendant?.get('CIDToGIDMap') ?? null)
+  let gidOf = (cid: number) => cid
+  if (cidToGid?.isStream()) {
+    const table = streamBytesOf(cidToGid)
+    gidOf = (cid) => (2 * cid + 1 < table.length ? (table[2 * cid] << 8) | table[2 * cid + 1] : 0)
+  }
+  const out = new Map<number, number>()
+  for (const [cid, cp] of codes) {
+    const gid = gidOf(cid)
+    if (gid > 0 && !out.has(gid)) out.set(gid, cp)
+  }
+  return out.size ? [...out].sort((a, b) => a[0] - b[0]) : null
+}
+
+/**
+ * Из bfchar и bfrange таблицы ToUnicode извлекаем соответствия кодов символам. Лигатуры из нескольких
+ * кодовых точек пропускаем, так как cmap хранит одиночные значения.
+ */
+export function parseToUnicode(text: string): Map<number, number> {
+  const out = new Map<number, number>()
+  const hexOf = (token: string) => token.slice(1, -1).replace(/\s+/g, '')
+  const codePoint = (hex: string): number | null => {
+    const units: number[] = []
+    if (hex.length === 2) units.push(parseInt(hex, 16))
+    else for (let i = 0; i + 4 <= hex.length; i += 4) units.push(parseInt(hex.slice(i, i + 4), 16))
+    const points = [...String.fromCharCode(...units)]
+    return points.length === 1 ? points[0].codePointAt(0)! : null
+  }
+  const tokens = text.match(/<[0-9A-Fa-f\s]*>|\[|\]|begin(?:bfchar|bfrange)|end(?:bfchar|bfrange)/g) ?? []
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === 'beginbfchar') {
+      while (tokens[i + 1]?.startsWith('<') && tokens[i + 2]?.startsWith('<')) {
+        const cp = codePoint(hexOf(tokens[i + 2]))
+        if (cp !== null) out.set(parseInt(hexOf(tokens[i + 1]), 16), cp)
+        i += 2
+      }
+    } else if (tokens[i] === 'beginbfrange') {
+      while (tokens[i + 1]?.startsWith('<') && tokens[i + 2]?.startsWith('<')) {
+        const lo = parseInt(hexOf(tokens[i + 1]), 16)
+        const hi = Math.min(parseInt(hexOf(tokens[i + 2]), 16), lo + 0xffff)
+        i += 2
+        if (tokens[i + 1] === '[') {
+          i++ // '['
+          for (let code = lo; i + 1 < tokens.length && tokens[i + 1] !== ']'; code++) {
+            i++
+            if (code <= hi) {
+              const cp = codePoint(hexOf(tokens[i]))
+              if (cp !== null) out.set(code, cp)
+            }
+          }
+          i++ // ']'
+        } else if (tokens[i + 1]?.startsWith('<')) {
+          const first = codePoint(hexOf(tokens[i + 1]))
+          i++
+          if (first !== null) for (let code = lo; code <= hi; code++) out.set(code, first + code - lo)
+        } else break
+      }
+    }
+  }
+  return out
+}
+
+function streamBytesOf(o: M.PDFObject): Uint8Array {
+  const b = o.readStream()
+  const data = b.asUint8Array().slice()
+  b.destroy()
+  return data
+}
+
 // ---------------------------------------------------------------------------------------
 // Поля формы.
 

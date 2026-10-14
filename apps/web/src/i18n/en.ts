@@ -129,7 +129,7 @@ const en: Shape<typeof ru> = {
   },
   inspect: {
     openFontutil: 'Open in {{host}}', fontutilUnsupported: 'fontutil opens only TrueType and OpenType; this font is {{format}}',
-    fontutilConfirm: 'The font “{{font}}” will be sent to {{host}}, a separate service that uploads it to its server. The document itself is not sent. Continue?',
+    fontutilConfirm: 'The font “{{font}}” will be sent to {{host}}, a separate service that uploads it to its server. Its ToUnicode map from the PDF (which glyph is which character) goes with it; the document itself is not sent. Continue?',
     fontutilPopup: 'The browser blocked the new tab. Allow pop-ups for this site.', fontutilTimeout: '{{host}} did not answer. It may be down or not accept fonts yet.',
     tabColour: 'Colour',
     tabPage: 'On the page', tabDoc: 'Document', tabFonts: 'Fonts', tabFields: 'Form fields', tabImages: 'Images', tabObjects: 'Objects',

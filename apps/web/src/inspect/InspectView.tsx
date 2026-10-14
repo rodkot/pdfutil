@@ -548,9 +548,12 @@ function FontutilButton({ doc, font }: { doc: OpenDoc; font: FontInfo }) {
       onClick={() => {
         if (!confirm(t('inspect.fontutilConfirm', { font: font.baseName, host }))) return
         const bytes = engine().fontProgram(doc.id, font.programRef!)
-        const pending = bytes.then(({ data, ext }) => {
+        // Благодаря ToUnicode сервис Fontutil восстанавливает cmap, которую iText и OpenPDF убирают из
+        // подмножеств CID-шрифтов.
+        const unicode = font.ref !== null ? engine().fontGlyphUnicode(doc.id, font.ref) : Promise.resolve(null)
+        const pending = Promise.all([bytes, unicode]).then(([{ data, ext }, glyphUnicode]) => {
           if (!fontutilCanOpen(ext)) throw new Error(t('inspect.fontutilUnsupported', { format: ext }))
-          return { data, name: `${font.baseName}.${ext}` }
+          return { data, name: `${font.baseName}.${ext}`, glyphUnicode }
         })
         openInFontutil(pending).catch((e: Error) => {
           const m = e.message

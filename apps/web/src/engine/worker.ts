@@ -708,6 +708,11 @@ const api = {
     return Comlink.transfer(r, [r.data.buffer])
   },
 
+  async fontGlyphUnicode(id: DocId, ref: number) {
+    await ready
+    return inspect.fontGlyphUnicode(entry(id).doc, ref)
+  },
+
   async streamBytes(id: DocId, ref: number, raw = false) {
     await ready
     const data = inspect.streamBytes(entry(id).doc, ref, raw)

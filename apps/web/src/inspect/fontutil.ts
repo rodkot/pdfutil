@@ -1,7 +1,8 @@
 /**
- * Команда «Открыть в Fontutil» передаёт встроенный шрифт сервису Fontutil в новой вкладке. Сервис
- * открывается с #from=pdfutil и сообщает о готовности. Через postMessage передаём только байты
- * шрифта, указывая точный адрес получателя. Документ остаётся в браузере.
+ * Открываем Fontutil в новой вкладке с фрагментом #from=pdfutil. После сообщения о готовности
+ * передаём через postMessage на точный адрес получателя только шрифт и, для CID, соответствия глифов
+ * кодам из ToUnicode. Они нужны для восстановления cmap в подмножествах iText и OpenPDF. Документ не
+ * передаём.
  */
 import { usePrivacy } from '../store/privacy'
 
@@ -17,7 +18,17 @@ export const fontutilCanOpen = (ext: string) => ext === 'ttf' || ext === 'otf'
  * Вызывайте прямо из обработчика щелчка. Вкладка открывается сразу, шрифт передаётся после
  * готовности.
  */
-export function openInFontutil(font: Promise<{ name: string; data: Uint8Array }>): Promise<void> {
+export interface FontHandoff {
+  name: string
+  data: Uint8Array
+  /**
+   * Соответствия из ToUnicode документа. При отсутствии таблицы или наличии собственной cmap значение
+   * равно null.
+   */
+  glyphUnicode?: [number, number][] | null
+}
+
+export function openInFontutil(font: Promise<FontHandoff>): Promise<void> {
   if (usePrivacy.getState().localOnly) return Promise.reject(new Error('localOnly'))
   const origin = new URL(FONTUTIL_URL).origin
   // Открываем вкладку синхронно при щелчке, чтобы браузер её не заблокировал.
@@ -32,9 +43,9 @@ export function openInFontutil(font: Promise<{ name: string; data: Uint8Array }>
       if (e.origin !== origin || e.source !== win || (e.data as { type?: string })?.type !== 'fontutil:ready') return
       clearTimeout(timer)
       window.removeEventListener('message', onMessage)
-      font.then(({ name, data }) => {
+      font.then(({ name, data, glyphUnicode }) => {
         const copy = data.slice()
-        win!.postMessage({ type: 'pdfutil:font', name, data: copy.buffer }, origin, [copy.buffer])
+        win!.postMessage({ type: 'pdfutil:font', name, data: copy.buffer, glyphUnicode: glyphUnicode ?? undefined }, origin, [copy.buffer])
         resolve()
       }, (err) => {
         win!.close()
