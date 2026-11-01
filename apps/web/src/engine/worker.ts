@@ -5,7 +5,7 @@ import type { CompareResult } from '../compare/diff'
 import { estimateSkew, type SkewEstimate } from './deskew'
 import { estimateBlank, type BlankEstimate } from './blank'
 import { wordModel, type WordModel } from './wordModel'
-import { compareDocuments, type RunOptions } from '../compare/run'
+import { compareDocumentsAsync, type RunOptions } from '../compare/run'
 import { padTo, pixelDiff } from '../compare/visual'
 import { structSnapshot } from '../compare/snapshot'
 import { diffStructure, type StructDiff } from '../compare/structure'
@@ -29,6 +29,7 @@ interface Entry {
   original: Uint8Array
   password?: string
   ops: Op[]
+  pages?: PageInfo[]
 }
 
 // mupdf.js загружает WASM через await на уровне модуля. Статический импорт задержал бы Comlink.expose,
@@ -45,6 +46,8 @@ const docs = new Map<DocId, Entry>()
  */
 const objectContexts = new Map<DocId, DocContext>()
 let nextId = 1
+const searches = new Map<DocId, number>()
+let comparison = 0
 
 function entry(id: DocId): Entry {
   const e = docs.get(id)
@@ -118,13 +121,14 @@ function locked(e: Entry): boolean {
 function describe(id: DocId, e: Entry): OpenResult {
   const doc = e.doc
   if (locked(e)) return { id, needsPassword: true, pages: [], meta: {}, outline: [] }
-  const pages: PageInfo[] = []
-  for (let i = 0, n = doc.countPages(); i < n; i++) {
+  const pages: PageInfo[] = e.pages ?? []
+  for (let i = 0, n = e.pages ? 0 : doc.countPages(); i < n; i++) {
     const page = doc.loadPage(i)
     const [x0, y0, x1, y1] = page.getBounds()
     pages.push({ width: x1 - x0, height: y1 - y0, x: x0, y: y0, label: page.getLabel() || String(i + 1) })
     page.destroy()
   }
+  e.pages = pages
   const m = (k: string) => doc.getMetaData(k) || undefined
   const meta: DocMeta = {
     title: m('info:Title'),
@@ -175,6 +179,11 @@ function withPage<T>(id: DocId, index: number, fn: (page: M.PDFPage) => T): T {
   }
 }
 
+function changesPageGeometry(op: Op): boolean {
+  if (op.type === 'batch') return op.ops.some(changesPageGeometry)
+  return ['rotate', 'delete', 'rearrange', 'insertBlank', 'insertFrom', 'crop', 'impose', 'resize'].includes(op.type)
+}
+
 const api = {
   async open(data: ArrayBuffer): Promise<OpenResult> {
     await ready
@@ -197,6 +206,8 @@ const api = {
     await ready
     docs.get(id)?.doc.destroy()
     docs.delete(id)
+    objectContexts.delete(id)
+    searches.delete(id)
   },
 
   /**
@@ -207,7 +218,12 @@ const api = {
   async renderPage(id: DocId, index: number, scale: number, widgets = true): Promise<ImageBitmap> {
     await ready
     const pixmap = withPage(id, index, (page) => {
-      const m = mupdf.Matrix.scale(scale, scale)
+      const [x0, y0, x1, y1] = page.getBounds()
+      // Ограничиваем пиковый расход памяти на растр, RGBA и холст даже при сильном увеличении больших
+      // страниц.
+      const area = (x1 - x0) * (y1 - y0)
+      const safeScale = Math.min(scale, Math.sqrt(16_000_000 / Math.max(1, area)), 16384 / Math.max(1, x1 - x0, y1 - y0))
+      const m = mupdf.Matrix.scale(safeScale, safeScale)
       // Используем непрозрачный белый фон. В RGBA MuPDF цвета предумножены на альфа-канал, а холст
       // ожидает обычные компоненты. Иначе сглаженные края белых заливок полей Word выглядят как серые
       // рамки вокруг текста.
@@ -418,8 +434,14 @@ const api = {
     if (!needle) return []
     const flags = [opts.caseSensitive ? '' : 'ignore-case', opts.regex ? 'regexp' : ''].filter(Boolean).join(',')
     const hits: SearchHit[] = []
-    const n = entry(id).doc.countPages()
+    const e = entry(id)
+    const doc = e.doc
+    const revision = e.ops.length
+    const request = (searches.get(id) ?? 0) + 1
+    searches.set(id, request)
+    const n = doc.countPages()
     for (let i = 0; i < n; i++) {
+      if (docs.get(id)?.doc !== doc || e.ops.length !== revision || searches.get(id) !== request) throw new Error('Search cancelled')
       withPage(id, i, (page) => {
         const matches = page.search(needle, flags)
         if (!matches.length) return
@@ -433,8 +455,13 @@ const api = {
           hits.push({ page: i, boxes, context: line?.spans[0].text.trim() ?? '' })
         }
       })
+      if (i % 8 === 7) await new Promise<void>((resolve) => setTimeout(resolve, 0))
     }
     return hits
+  },
+
+  async cancelSearch(id: DocId): Promise<void> {
+    searches.set(id, (searches.get(id) ?? 0) + 1)
   },
 
   /** Применяет правку и возвращает обновлённое описание документа. */
@@ -443,6 +470,7 @@ const api = {
     const e = entry(id)
     applyOp(e.doc, op, opContext())
     e.ops.push(op)
+    if (changesPageGeometry(op)) e.pages = undefined
     objectContexts.delete(id)
     return describe(id, e)
   },
@@ -452,7 +480,13 @@ const api = {
     await ready
     const e = entry(id)
     const doc = openPdf(e.original, e.password)
-    for (const op of ops) applyOp(doc, op, opContext())
+    try {
+      for (const op of ops) applyOp(doc, op, opContext())
+    } catch (error) {
+      doc.destroy()
+      throw error
+    }
+    e.pages = undefined
     e.doc.destroy()
     e.doc = doc
     e.ops = [...ops]
@@ -463,8 +497,16 @@ const api = {
   /** Сравнивает два открытых документа. В onProgress передаётся доля выполнения от 0 до 1. */
   async compare(idA: DocId, idB: DocId, opts: RunOptions, onProgress?: (f: number) => void): Promise<CompareResult> {
     await ready
-    return compareDocuments(mupdf, entry(idA).doc, entry(idB).doc, opts, (f) => void onProgress?.(f))
+    const request = ++comparison
+    const a = entry(idA), b = entry(idB)
+    const docA = a.doc, docB = b.doc
+    const revisionA = a.ops.length, revisionB = b.ops.length
+    return compareDocumentsAsync(mupdf, docA, docB, opts, (f) => void onProgress?.(f), () => {
+      if (request !== comparison || docs.get(idA)?.doc !== docA || docs.get(idB)?.doc !== docB || a.ops.length !== revisionA || b.ops.length !== revisionB) throw new Error('Comparison cancelled: documents changed')
+    })
   },
+
+  async cancelCompare(): Promise<void> { comparison++ },
 
   /** Обзор структуры — свойства документа, шрифты, поля и изображения. */
   /**

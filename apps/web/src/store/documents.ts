@@ -1,5 +1,6 @@
+import { transfer } from 'comlink'
 import { create } from 'zustand'
-import { engine } from '../engine/client'
+import { engine, invalidateRenders } from '../engine/client'
 import type { Op } from '../engine/ops'
 import type { OpenResult } from '../engine/types'
 import i18n from '../i18n'
@@ -64,12 +65,14 @@ export const ZOOM_MIN = 0.25
 export const ZOOM_MAX = 6
 
 export const useDocuments = create<DocumentsState>((set, get) => {
-  const active = () => get().docs.find((d) => d.id === get().activeId) ?? null
 
-  const update = (id: string, patch: Partial<OpenDoc>) =>
+  const update = (id: string, patch: Partial<OpenDoc>) => {
+    const doc = get().docs.find((d) => d.id === id)
+    if (doc) invalidateRenders(id, doc.version + 1)
     set((s) => ({
       docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch, version: d.version + 1 } : d)),
     }))
+  }
 
   /** Отбрасываем индексы выделенных страниц, которых после правки больше нет. */
   const clampSelection = (info: OpenResult) =>
@@ -92,7 +95,8 @@ export const useDocuments = create<DocumentsState>((set, get) => {
   /** Открывает байты в движке, регистрирует документ и сохраняет его в сеансе. */
   const openNew = async (name: string, bytes: Uint8Array) => {
     // Отдаём воркеру копию. Исходные байты нужны хранилищу сеанса.
-    const info = await engine().open(bytes.slice().buffer)
+    const copy = bytes.slice().buffer
+    const info = await engine().open(transfer(copy, [copy]))
     const doc: OpenDoc = { id: info.id, uid: crypto.randomUUID(), name, info, version: 0, history: [], future: [], savedAt: 0 }
     add(doc)
     persist(session.putDoc({ uid: doc.uid, name, original: bytes, history: [], future: [], savedAt: 0, order: Date.now() }))
@@ -106,6 +110,20 @@ export const useDocuments = create<DocumentsState>((set, get) => {
     }
   }
 
+  // Читаем состояние в начале операции после завершения предыдущих изменений.
+  const queues = new Map<string, Promise<void>>()
+  const enqueue = (id: string, fn: (doc: OpenDoc) => Promise<void>) => {
+    const next = (queues.get(id) ?? Promise.resolve()).then(() => guard(async () => {
+      const doc = get().docs.find((d) => d.id === id)
+      if (doc) await fn(doc)
+    }))
+    queues.set(id, next)
+    void next.finally(() => {
+      if (queues.get(id) === next) queues.delete(id)
+    })
+    return next
+  }
+
   return {
     docs: [],
     activeId: null,
@@ -117,8 +135,9 @@ export const useDocuments = create<DocumentsState>((set, get) => {
 
     restore: () =>
       guard(async () => {
-        for (const saved of await session.loadSession()) {
-          let info = await engine().open(saved.original.slice().buffer)
+        for await (const saved of session.iterateSession()) {
+          const buffer = saved.original.buffer as ArrayBuffer
+          let info = await engine().open(transfer(buffer, [buffer]))
           const locked = info.needsPassword
           if (!locked && saved.history.length) info = await engine().replay(info.id, saved.history)
           add({
@@ -146,17 +165,17 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       }),
 
     unlock: (id, password) =>
-      guard(async () => {
+      enqueue(id, async (doc) => {
         let info = await engine().unlock(id, password)
-        const doc = get().docs.find((d) => d.id === id)
         if (doc?.needsReplay) info = await engine().replay(id, doc.history)
-        update(id, { info, needsReplay: false })
+        if (get().docs.some((d) => d.id === id)) update(id, { info, needsReplay: false })
       }),
 
     close: (id) => {
+      invalidateRenders(id)
       const doc = get().docs.find((d) => d.id === id)
       if (doc) persist(session.deleteDoc(doc.uid))
-      void engine().close(id)
+      void (queues.get(id) ?? Promise.resolve()).then(() => engine().close(id)).catch((e) => set({ error: String(e) }))
       set((s) => {
         const docs = s.docs.filter((d) => d.id !== id)
         return { docs, activeId: s.activeId === id ? (docs.at(-1)?.id ?? null) : s.activeId }
@@ -185,10 +204,9 @@ export const useDocuments = create<DocumentsState>((set, get) => {
     apply: (op) => get().applyTo(get().activeId ?? '', op),
 
     applyTo: (id, op) =>
-      guard(async () => {
-        const doc = get().docs.find((d) => d.id === id)
-        if (!doc) return
+      enqueue(id, async (doc) => {
         const info = await engine().apply(doc.id, op)
+        if (!get().docs.some((d) => d.id === id)) return
         const history = [...doc.history, op]
         update(doc.id, { info, history, future: [] })
         persist(session.patchDoc(doc.uid, { history, future: [] }))
@@ -196,33 +214,31 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       }),
 
     undo: () =>
-      guard(async () => {
-        const doc = active()
-        if (!doc || doc.history.length === 0) return
+      enqueue(get().activeId ?? '', async (doc) => {
+        if (doc.history.length === 0) return
         const history = doc.history.slice(0, -1)
         const info = await engine().replay(doc.id, history)
+        if (!get().docs.some((d) => d.id === doc.id)) return
         const future = [doc.history.at(-1)!, ...doc.future]
         update(doc.id, { info, history, future })
         persist(session.patchDoc(doc.uid, { history, future }))
-        clampSelection(info)
+        if (doc.id === get().activeId) clampSelection(info)
       }),
 
     redo: () =>
-      guard(async () => {
-        const doc = active()
-        if (!doc || doc.future.length === 0) return
+      enqueue(get().activeId ?? '', async (doc) => {
+        if (doc.future.length === 0) return
         const [op, ...future] = doc.future
         const info = await engine().apply(doc.id, op)
+        if (!get().docs.some((d) => d.id === doc.id)) return
         const history = [...doc.history, op]
         update(doc.id, { info, history, future })
         persist(session.patchDoc(doc.uid, { history, future }))
-        clampSelection(info)
+        if (doc.id === get().activeId) clampSelection(info)
       }),
 
     download: () =>
-      guard(async () => {
-        const doc = active()
-        if (!doc) return
+      enqueue(get().activeId ?? '', async (doc) => {
         const bytes = await engine().save(doc.id)
         const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
         const a = Object.assign(document.createElement('a'), { href: url, download: doc.name })

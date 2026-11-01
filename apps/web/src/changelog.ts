@@ -10,6 +10,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: '2026-11-01',
+    title: { ru: '1.0.0 — первый стабильный выпуск', en: '1.0.0 — first stable release' },
+    items: {
+      ru: [
+        'Первый стабильный выпуск PDFUtil: просмотр, редактирование, сравнение и инструменты для PDF.',
+        'Исправлена потеря истории при быстрых правках; изменения, отмена и повтор выполняются последовательно.',
+        'Оптимизирована работа с большими PDF: виртуальная сетка страниц, ограничение памяти кэша и последовательное восстановление документов.',
+        'Поиск и сравнение уступают время отрисовке страниц; устаревшие вычисления отменяются.',
+        'Номер выпуска отображается внизу страницы.',
+      ],
+      en: [
+        'The first stable release of PDFUtil: viewing, editing, comparison and PDF tools.',
+        'Fixed lost history during rapid edits; changes, undo and redo run in order.',
+        'Improved large PDF handling: a virtual page grid, a memory budget for rendered pages and sequential document restoration.',
+        'Search and comparison yield to page rendering; stale computations are cancelled.',
+        'The release version is displayed at the bottom of the page.',
+      ],
+    },
+  },
+  {
     id: '2026-09-26',
     title: { ru: 'OCR в браузере, факсимиле, выравнивание сканов', en: 'Browser OCR, facsimile, deskew' },
     items: {

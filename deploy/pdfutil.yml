@@ -26,7 +26,7 @@
     # тот же для любых правок, а образ должен меняться вместе с кодом.
     - name: Определить версию исходников (git describe)
       ansible.builtin.command:
-        cmd: git describe --always --dirty --abbrev=7
+        cmd: git describe --tags --always --dirty --abbrev=7
         chdir: "{{ src_root }}"
       register: git_desc
       changed_when: false
@@ -41,7 +41,7 @@
 
     - name: Зафиксировать тег
       ansible.builtin.set_fact:
-        pdfutil_tag: "{{ git_desc.stdout | trim }}-{{ build_hash.stdout | trim }}"
+        pdfutil_tag: "{{ git_desc.stdout | trim }}{{ '-' ~ (build_hash.stdout | trim) if '-dirty' in git_desc.stdout else '' }}"
 
     # Токены Forgejo нельзя прочитать повторно, поэтому на каждый прогон
     # выпускаем заново: push (write:package) — локально, pull (read:package) —
@@ -92,6 +92,7 @@
       ansible.builtin.command:
         cmd: >-
           docker build -f {{ item.dockerfile }}
+          --build-arg PDFUTIL_VERSION={{ pdfutil_tag | regex_replace('^v', '') }}
           -t {{ registry }}/{{ registry_user }}/{{ item.name }}:{{ pdfutil_tag }} .
         chdir: "{{ src_root }}"
       loop: "{{ images }}"

@@ -149,6 +149,10 @@ export default function App() {
         </Suspense>
       </main>
 
+      <footer className="shrink-0 border-t border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-right text-xs text-[var(--muted)]">
+        {t('app.version')} <span data-testid="app-version" className="select-text font-mono">{import.meta.env.VITE_APP_VERSION || 'dev'}</span>
+      </footer>
+
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ServerToolDialog />
       <Suspense fallback={null}>

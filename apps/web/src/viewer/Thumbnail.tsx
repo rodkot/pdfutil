@@ -18,13 +18,13 @@ export const Thumbnail = memo(function Thumbnail({ docId, version, index, page, 
 
   useEffect(() => {
     let cancelled = false
-    renderPage(docId, version, index, scale * (window.devicePixelRatio || 1)).then((bmp) => {
+    renderPage(docId, version, index, scale * (window.devicePixelRatio || 1), true, (bmp) => {
       const c = ref.current
       if (cancelled || !c) return
       c.width = bmp.width
       c.height = bmp.height
       c.getContext('2d')!.drawImage(bmp, 0, 0)
-    }, () => {})
+    }).catch(() => {})
     return () => {
       cancelled = true
     }

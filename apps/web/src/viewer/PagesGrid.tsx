@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { tools } from '../tools/registry'
@@ -18,6 +19,31 @@ export function PagesGrid({ doc }: { doc: OpenDoc }) {
   const [dropAt, setDropAt] = useState<number | null>(null)
   const dragging = useRef<number[]>([])
   const pages = doc.info.pages
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(1)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setColumns(Math.max(1, Math.floor((el.clientWidth - 32 + 24) / (CARD_W + 16 + 24)))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const rowHeights = useMemo(() => {
+    const heights: number[] = []
+    pages.forEach((page, i) => {
+      const row = Math.floor(i / columns)
+      heights[row] = Math.max(heights[row] ?? 0, page.height * CARD_W / page.width + 48)
+    })
+    return heights
+  }, [pages, columns])
+  const virtualizer = useVirtualizer({
+    count: rowHeights.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (row) => rowHeights[row],
+    overscan: 2,
+  })
+  useEffect(() => { virtualizer.measure() }, [rowHeights, virtualizer])
+  const selectedPages = useMemo(() => new Set(selection), [selection])
   const actions = tools.filter((tool) => tool.category === 'pages' && !tool.soon && tool.id !== 'merge' && tool.id !== 'split')
 
   const onDrop = () => {
@@ -55,14 +81,18 @@ export function PagesGrid({ doc }: { doc: OpenDoc }) {
       </div>
       <p className="px-4 pt-3 text-xs text-[var(--muted)]">{t('pages.dragHint')}</p>
       <div
-        className="grid flex-1 content-start gap-6 overflow-auto p-4"
-        style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_W + 16}px, 1fr))` }}
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-auto p-4"
         onClick={(e) => e.target === e.currentTarget && setSelection([])}
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
       >
-        {pages.map((page, i) => {
-          const selected = selection.includes(i)
+        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+        {virtualizer.getVirtualItems().map((row) => (
+          <div key={row.index} className="absolute left-0 top-0 grid w-full gap-6" style={{ transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {pages.slice(row.index * columns, (row.index + 1) * columns).map((page, column) => {
+          const i = row.index * columns + column
+          const selected = selectedPages.has(i)
           return (
             <div
               key={i}
@@ -96,7 +126,10 @@ export function PagesGrid({ doc }: { doc: OpenDoc }) {
               <span className={`text-xs ${selected ? 'font-medium text-[var(--accent)]' : 'text-[var(--muted)]'}`}>{page.label}</span>
             </div>
           )
-        })}
+          })}
+          </div>
+        ))}
+        </div>
       </div>
     </div>
   )

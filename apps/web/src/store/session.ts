@@ -267,29 +267,32 @@ export function deleteDoc(uid: string): Promise<void> {
   )
 }
 
-export async function loadSession(): Promise<SessionDoc[]> {
-  if (!enabled) return []
+/**
+ * При восстановлении читаем и расшифровываем по одному документу, чтобы не держать все PDF в памяти.
+ */
+export async function* iterateSession(): AsyncGenerator<SessionDoc> {
+  if (!enabled) return
   const session = currentSession()
-  const [rows, blobs] = await Promise.all([
-    tx<DocRow[]>([DOCS], 'readonly', (t) => t.objectStore(DOCS).index('session').getAll(session)),
-    tx<BlobRow[]>([BLOBS], 'readonly', (t) => t.objectStore(BLOBS).index('session').getAll(session)),
-  ])
-  const data = new Map(blobs.map((b) => [b.key, b.data]))
-  const out: SessionDoc[] = []
+  const rows = await tx<DocRow[]>([DOCS], 'readonly', (t) => t.objectStore(DOCS).index('session').getAll(session))
   for (const row of rows.sort((a, b) => a.order - b.order)) {
-    const sealed = data.get(row.key)
-    if (!sealed) continue
+    const blob = await tx<BlobRow | undefined>([BLOBS], 'readonly', (t) => t.objectStore(BLOBS).get(row.key))
+    if (!blob) continue
     try {
       const state = unpack<State>(await decrypt(row.state))
-      const original = await decrypt(sealed)
+      const original = await decrypt(blob.data)
       const uid = row.key.slice(session.length + 1)
       states.set(uid, state)
-      out.push({ uid, original, ...state })
+      yield { uid, original, ...state }
     } catch {
       // Ключ записи утрачен этой вкладкой. Прочитать данные больше нельзя.
     }
   }
-  return out
+}
+
+export async function loadSession(): Promise<SessionDoc[]> {
+  const docs: SessionDoc[] = []
+  for await (const doc of iterateSession()) docs.push(doc)
+  return docs
 }
 
 export function heartbeat(now = Date.now()): Promise<void> {

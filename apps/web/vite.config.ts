@@ -1,8 +1,11 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+const appVersion = process.env.VITE_APP_VERSION?.trim() || JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
 export default defineConfig({
   plugins: [
@@ -51,7 +54,7 @@ export default defineConfig({
   // сборки. Для gost-crypto определяем глобальную переменную Node.js global при сборке исходников и
   // подготовке зависимостей в режиме разработки.
   optimizeDeps: { exclude: ['mupdf'], esbuildOptions: { define: { global: 'globalThis' } } },
-  define: { global: 'globalThis' },
+  define: { global: 'globalThis', 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) },
   worker: { format: 'es' },
   // Загружаем модуль подписания (pkijs и node-forge, около 160 КБ после gzip) только при открытии
   // этого режима. Начальный пакет укладывается в лимит с запасом.

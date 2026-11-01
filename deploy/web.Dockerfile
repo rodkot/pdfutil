@@ -6,7 +6,8 @@ COPY patches ./patches
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter web
 COPY apps/web apps/web
-RUN pnpm --filter web build
+ARG PDFUTIL_VERSION
+RUN VITE_APP_VERSION="$PDFUTIL_VERSION" pnpm --filter web build
 
 FROM nginx:1.27-alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

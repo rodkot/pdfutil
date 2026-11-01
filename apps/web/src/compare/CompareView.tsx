@@ -398,7 +398,7 @@ const Canvas = memo(function Canvas({ doc, page, zoom, className, style, opaque 
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let cancelled = false
-    renderPage(doc.id, doc.version, page, zoom * (window.devicePixelRatio || 1)).then((bmp) => {
+    renderPage(doc.id, doc.version, page, zoom * (window.devicePixelRatio || 1), true, (bmp) => {
       const el = ref.current
       if (cancelled || !el) return
       el.width = bmp.width
@@ -409,7 +409,7 @@ const Canvas = memo(function Canvas({ doc, page, zoom, className, style, opaque 
         ctx.fillRect(0, 0, el.width, el.height)
       }
       ctx.drawImage(bmp, 0, 0)
-    }, () => {})
+    }).catch(() => {})
     return () => {
       cancelled = true
     }

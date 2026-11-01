@@ -33,13 +33,13 @@ export const PageView = memo(function PageView({ docId, version, index, page, zo
   useEffect(() => {
     let cancelled = false
     const dpr = window.devicePixelRatio || 1
-    renderPage(docId, version, index, zoom * dpr, widgets).then((bmp) => {
+    renderPage(docId, version, index, zoom * dpr, widgets, (bmp) => {
       const canvas = canvasRef.current
       if (cancelled || !canvas) return
       canvas.width = bmp.width
       canvas.height = bmp.height
       canvas.getContext('2d')!.drawImage(bmp, 0, 0)
-    }, () => {})
+    }).catch(() => {})
     return () => {
       cancelled = true
     }

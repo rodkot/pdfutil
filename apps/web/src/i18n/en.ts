@@ -3,7 +3,7 @@ import type ru from './ru'
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> }
 
 const en: Shape<typeof ru> = {
-  app: { name: 'PDFUtil', tagline: 'View, edit and compare PDFs right in your browser', local: 'Documents are processed in your browser and kept only in this tab' },
+  app: { name: 'PDFUtil', version: 'Version', tagline: 'View, edit and compare PDFs right in your browser', local: 'Documents are processed in your browser and kept only in this tab' },
   home: { drop: 'Drop PDFs here', or: 'or', choose: 'Choose files', paste: 'or paste from the clipboard (Ctrl+V): a PDF, an image or base64', search: 'Find a tool…', soon: 'soon' },
   mode: { view: 'View', pages: 'Pages', annotate: 'Annotate', edit: 'Edit', forms: 'Forms', compare: 'Compare', inspect: 'Structure', redact: 'Redact', sign: 'Sign', facsimile: 'Facsimile' },
   cat: { view: 'View', pages: 'Pages', annotate: 'Annotate', edit: 'Edit', forms: 'Forms', compare: 'Compare', convert: 'Convert', ocr: 'OCR', optimize: 'Optimize', security: 'Security', file: 'File', inspect: 'Structure' },

@@ -222,6 +222,13 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
   const { t } = useTranslation()
   const s = useSearch()
   const inputRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLUListElement>(null)
+  const results = useVirtualizer({
+    count: s.hits.length,
+    getScrollElement: () => resultsRef.current,
+    estimateSize: () => 80,
+    overscan: 4,
+  })
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -240,8 +247,11 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
   // Прокручиваем к активному совпадению.
   useEffect(() => {
     const hit = s.hits[s.active]
-    if (hit) gotoPage({ page: hit.page, y: hit.boxes[0][1] })
-  }, [s.hits, s.active])
+    if (hit) {
+      gotoPage({ page: hit.page, y: hit.boxes[0][1] })
+      results.scrollToIndex(s.active, { align: 'auto' })
+    }
+  }, [s.hits, s.active, results])
 
   return (
     <div className="flex h-full flex-col">
@@ -271,9 +281,12 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
           </span>
         </div>
       </div>
-      <ul className="flex-1 overflow-auto text-sm">
-        {s.hits.map((h, i) => (
-          <li key={i}>
+      <ul ref={resultsRef} className="min-h-0 flex-1 overflow-auto text-sm">
+        <li aria-hidden="true" style={{ height: results.getVirtualItems()[0]?.start ?? 0 }} />
+        {results.getVirtualItems().map((item) => {
+          const i = item.index
+          const h = s.hits[i]
+          return <li key={i} data-index={i} ref={results.measureElement}>
             <button
               onClick={() => useSearch.setState({ active: i })}
               className={`w-full px-3 py-1.5 text-left hover:bg-[var(--hover)] ${i === s.active ? 'bg-[var(--hover)] font-medium' : ''}`}
@@ -284,7 +297,8 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
               <Snippet text={h.context} query={s.query} regex={s.regex} caseSensitive={s.caseSensitive} />
             </button>
           </li>
-        ))}
+        })}
+        <li aria-hidden="true" style={{ height: results.getTotalSize() - (results.getVirtualItems().at(-1)?.end ?? 0) }} />
       </ul>
     </div>
   )

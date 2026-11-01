@@ -49,6 +49,8 @@ interface CompareState {
   step(delta: number): void
 }
 
+let request = 0
+
 export const useCompare = create<CompareState>((set, get) => ({
   aId: null,
   bId: null,
@@ -72,7 +74,11 @@ export const useCompare = create<CompareState>((set, get) => ({
 
   set: (patch) => set(patch),
   swap: () => set((s) => ({ aId: s.bId, bId: s.aId })),
-  reset: () => set({ status: 'idle', result: null, versions: null, active: null, error: null }),
+  reset: () => {
+    request++
+    void engine().cancelCompare().catch(() => {})
+    set({ status: 'idle', result: null, versions: null, active: null, error: null })
+  },
 
   run: async () => {
     const { aId, bId, ignoreCase, formatting, visual, pixel } = get()
@@ -80,16 +86,19 @@ export const useCompare = create<CompareState>((set, get) => ({
     const a = docs.find((d) => d.id === aId)
     const b = docs.find((d) => d.id === bId)
     if (!a || !b || a.id === b.id) return
+    const mine = ++request
     set({ status: 'running', progress: 0, error: null, active: null })
     try {
       const result = await engine().compare(
         a.id,
         b.id,
         { ignoreCase, formatting, visual, pixel },
-        Comlink.proxy((progress: number) => set({ progress })),
+        Comlink.proxy((progress: number) => { if (mine === request) set({ progress }) }),
       )
+      if (mine !== request) return
       set({ status: 'done', result, versions: { a: a.version, b: b.version }, active: result.changes[0]?.id ?? null })
     } catch (e) {
+      if (mine !== request) return
       set({ status: 'error', error: e instanceof Error ? e.message : String(e) })
     }
   },

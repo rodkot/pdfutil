@@ -15,11 +15,41 @@ export type RunOptions = CompareOptions & {
  * Сравниваем слова и оформление, затем графику каждой пары страниц по пикселям. Принимаем модуль
  * mupdf как параметр для работы в воркере и тестах Node.js.
  */
+/** Синхронный запуск для тестов и вызовов без интерфейса. */
 export function compareDocuments(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opts: RunOptions = {}, onProgress?: (f: number) => void): CompareResult {
+  const steps = comparisonSteps(lib, a, b, opts)
+  let step = steps.next()
+  while (!step.done) {
+    onProgress?.(step.value)
+    step = steps.next()
+  }
+  return step.value
+}
+
+/**
+ * После каждой страницы передаём управление воркеру для отрисовки видимых страниц и отмены устаревших
+ * задач.
+ */
+export async function compareDocumentsAsync(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opts: RunOptions = {}, onProgress?: (f: number) => void, check = () => {}): Promise<CompareResult> {
+  const steps = comparisonSteps(lib, a, b, opts)
+  try {
+    while (true) {
+      check()
+      const step = steps.next()
+      if (step.done) return step.value
+      onProgress?.(step.value)
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    }
+  } finally {
+    steps.return({ pairs: [], changes: [] })
+  }
+}
+
+function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opts: RunOptions): Generator<number, CompareResult> {
   const [na, nb] = [a.countPages(), b.countPages()]
   const total = na + nb
   let done = 0
-  const extract = (doc: M.PDFDocument, n: number) => {
+  function* extract(doc: M.PDFDocument, n: number): Generator<number, Word[][]> {
     const perPage: Word[][] = []
     for (let i = 0; i < n; i++) {
       const page = doc.loadPage(i)
@@ -28,23 +58,23 @@ export function compareDocuments(lib: typeof M, a: M.PDFDocument, b: M.PDFDocume
       } finally {
         page.destroy()
       }
-      onProgress?.((++done / total) * 0.5)
+      yield (++done / total) * 0.5
     }
     return perPage
   }
-  const wa = extract(a, na)
-  const wb = extract(b, nb)
+  const wa = yield* extract(a, na)
+  const wb = yield* extract(b, nb)
   const result = compareWords(wa.flat(), wb.flat(), na, nb, opts)
-
+  yield 0.5
   if (opts.visual !== false || opts.pixel) {
     const both = result.pairs.filter((p) => p.a !== null && p.b !== null) as { a: number; b: number }[]
-    both.forEach((pair, k) => {
+    for (const [k, pair] of both.entries()) {
       const ignoreText = !opts.pixel
       for (const box of visualPair(lib, a, b, pair.a, pair.b, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [])) {
         result.changes.push({ id: 0, kind: 'visual', a: [{ page: pair.a, boxes: [box] }], b: [{ page: pair.b, boxes: [box] }], aText: '', bText: '' })
       }
-      onProgress?.(0.5 + ((k + 1) / both.length) * 0.5)
-    })
+      yield 0.5 + ((k + 1) / both.length) * 0.5
+    }
   }
   result.changes = orderChanges(result)
   return result

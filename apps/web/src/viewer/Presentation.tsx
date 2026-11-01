@@ -80,13 +80,13 @@ function Slides() {
 
   useEffect(() => {
     let cancelled = false
-    renderPage(doc.id, doc.version, index, scale * (window.devicePixelRatio || 1), true).then((bmp) => {
+    renderPage(doc.id, doc.version, index, scale * (window.devicePixelRatio || 1), true, (bmp) => {
       const c = canvas.current
       if (cancelled || !c) return
       c.width = bmp.width
       c.height = bmp.height
       c.getContext('2d')!.drawImage(bmp, 0, 0)
-    }, () => {})
+    }).catch(() => {})
     return () => {
       cancelled = true
     }

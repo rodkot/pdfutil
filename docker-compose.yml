@@ -2,7 +2,11 @@
 # браузера. Сервер держит загруженные файлы в tmpfs на время запроса и удаляет после ответа.
 services:
   web:
-    build: { context: ., dockerfile: deploy/web.Dockerfile }
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        PDFUTIL_VERSION: "${PDFUTIL_VERSION:-}"
     ports: ["${PDFUTIL_PORT:-8080}:80"]
     depends_on: [api]
 

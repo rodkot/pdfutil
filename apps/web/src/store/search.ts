@@ -16,6 +16,7 @@ interface SearchState {
 }
 
 let token = 0
+let runningDoc: string | null = null
 
 export const useSearch = create<SearchState>((set, get) => ({
   query: '',
@@ -24,10 +25,16 @@ export const useSearch = create<SearchState>((set, get) => ({
   hits: [],
   active: 0,
   busy: false,
-  set: (patch) => set(patch),
+  set: (patch) => {
+    token++
+    if (runningDoc) void engine().cancelSearch(runningDoc).catch(() => {})
+    set({ ...patch, busy: false })
+  },
   run: async (docId) => {
     const { query, caseSensitive, regex } = get()
     const mine = ++token
+    if (runningDoc) void engine().cancelSearch(runningDoc).catch(() => {})
+    runningDoc = docId
     set({ busy: true })
     try {
       const hits = await engine().search(docId, query, { caseSensitive, regex })
@@ -43,5 +50,10 @@ export const useSearch = create<SearchState>((set, get) => ({
     const { hits, active } = get()
     if (hits.length) set({ active: (active + delta + hits.length) % hits.length })
   },
-  clear: () => set({ query: '', hits: [], active: 0 }),
+  clear: () => {
+    token++
+    if (runningDoc) void engine().cancelSearch(runningDoc).catch(() => {})
+    runningDoc = null
+    set({ query: '', hits: [], active: 0, busy: false })
+  },
 }))
