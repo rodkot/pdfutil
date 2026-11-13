@@ -7,12 +7,13 @@ import { saveBytes } from '../ui/files'
 import { toolFilter } from '../ui/filter'
 import { gotoPage } from '../viewer/navigation'
 import type { DocInfo, FieldInfo, FontInfo, ImageInfo, ObjNode } from './inspect'
+import { PdfaTab } from './PdfaTab'
 import { PageObjectsTab } from './PageObjectsTab'
 import type { ColourInventory, IccProfile } from '../engine/icc'
 import { fontutilCanOpen, FONTUTIL_URL, openInFontutil } from './fontutil'
 import { usePrivacy } from '../store/privacy'
 
-type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'colour' | 'objects'
+type Tab = 'page' | 'doc' | 'fonts' | 'fields' | 'images' | 'colour' | 'objects' | 'pdfa'
 
 interface Overview {
   info: DocInfo
@@ -49,16 +50,17 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
     setTab('objects')
   }
 
-  if (!data || data.key !== key) return <div className="flex h-full items-center justify-center"><Loader2 className="animate-spin text-[var(--muted)]" /></div>
-  if ('error' in data) return <p role="alert" className="m-6 rounded-md bg-red-500/10 p-3 text-sm text-red-600">{data.error}</p>
-  const o = data.value
-  const fontWarnings = o.fonts.filter((f) => f.warnings.length).length
+  if (tab !== 'pdfa' && (!data || data.key !== key)) return <div className="flex h-full items-center justify-center"><Loader2 className="animate-spin text-[var(--muted)]" /></div>
+  if (tab !== 'pdfa' && data && 'error' in data) return <p role="alert" className="m-6 rounded-md bg-red-500/10 p-3 text-sm text-red-600">{data.error}</p>
+  const o = data && 'value' in data ? data.value : null
+  const fontWarnings = o?.fonts.filter((f) => f.warnings.length).length ?? 0
   const tabs: { id: Tab; label: string; count?: number; warn?: number }[] = [
     { id: 'page', label: t('inspect.tabPage') },
+    { id: 'pdfa', label: 'PDF/A' },
     { id: 'doc', label: t('inspect.tabDoc') },
-    { id: 'fonts', label: t('inspect.tabFonts'), count: o.fonts.length, warn: fontWarnings },
-    { id: 'fields', label: t('inspect.tabFields'), count: o.fields.length, warn: o.fields.filter((f) => f.fontMissing).length },
-    { id: 'images', label: t('inspect.tabImages'), count: o.images.length },
+    { id: 'fonts', label: t('inspect.tabFonts'), count: o?.fonts.length, warn: fontWarnings },
+    { id: 'fields', label: t('inspect.tabFields'), count: o?.fields.length, warn: o?.fields.filter((f) => f.fontMissing).length },
+    { id: 'images', label: t('inspect.tabImages'), count: o?.images.length },
     { id: 'colour', label: t('inspect.tabColour') },
     { id: 'objects', label: t('inspect.tabObjects') },
   ]
@@ -82,10 +84,11 @@ export function InspectView({ doc }: { doc: OpenDoc }) {
       </div>
       {tab === 'page' && <div className="min-h-0 flex-1"><PageObjectsTab doc={doc} onObject={openObject} /></div>}
       <div className={`min-h-0 flex-1 overflow-auto ${tab === 'page' ? 'hidden' : ''}`}>
-        {tab === 'doc' && <DocTab doc={doc} info={o.info} />}
-        {tab === 'fonts' && <FontsTab doc={doc} fonts={o.fonts} onObject={openObject} />}
-        {tab === 'fields' && <FieldsTab doc={doc} fields={o.fields} onObject={openObject} />}
-        {tab === 'images' && <ImagesTab doc={doc} images={o.images} onObject={openObject} />}
+        {tab === 'pdfa' && <PdfaTab key={doc.id} doc={doc} />}
+        {tab === 'doc' && o && <DocTab doc={doc} info={o.info} />}
+        {tab === 'fonts' && o && <FontsTab doc={doc} fonts={o.fonts} onObject={openObject} />}
+        {tab === 'fields' && o && <FieldsTab doc={doc} fields={o.fields} onObject={openObject} />}
+        {tab === 'images' && o && <ImagesTab doc={doc} images={o.images} onObject={openObject} />}
         {tab === 'colour' && <ColourTab doc={doc} onObject={openObject} />}
         {tab === 'objects' && <ObjectsTab doc={doc} target={target} onNavigate={setTarget} />}
       </div>

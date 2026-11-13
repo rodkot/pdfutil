@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # TimeStampReq, сервер пересылает запрос без сохранения.
     tsa_url: str = "http://timestamp.digicert.com"
     tsa_timeout: float = 20
+    verapdf_path: str = "verapdf"
+    validation_timeout: float = 300
 
 
 @lru_cache

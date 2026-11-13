@@ -178,3 +178,26 @@ current release. The notes can be reopened from the home page or the command pal
 - A password-protected document asks for its password again after a reload: passwords are never stored.
 - The MuPDF WebAssembly module is about 10 MB (4.8 MB gzipped). It is loaded once and cached.
 - AGPL-3.0: if you run a modified version as a network service, you must offer its source to users.
+
+### PDF/A validation
+
+Open **Structure → PDF/A**, choose one of the eleven PDF/A profiles (default: 2b),
+then run validation. The current saved representation is sent to this application's
+server; untouched documents retain their original bytes. The UI groups failures by
+standard rule, with translated categories and original veraPDF messages/context.
+Results become stale after edits or a profile change. Reports are not persisted or
+exported. Local-only mode disables this operation. Passing means passing automated
+profile checks, not a manual assessment of semantic tagging quality.
+
+The server image includes veraPDF 1.28.2 (pinned download and SHA-256) and Java.
+For a native server install veraPDF and set `PDFUTIL_VERAPDF_PATH` if it is not on
+PATH. `PDFUTIL_VALIDATION_TIMEOUT` defaults to 300 seconds; JVM heap is limited to
+512 MiB per validation process. Existing upload and concurrency limits also apply.
+The API tool `validatePdfa` accepts one PDF and `{ "profile": "2b" }`, returning a
+versioned JSON report. Technical failures return `status: "incomplete"`, never a
+compliance verdict. The UI shows at most 100 instances per failed rule, while totals
+cover the complete validation. Temporary uploads and reports are deleted after the
+response. No automatic PDF repair or PDF/UA validation is performed.
+
+Run integration tests with an installed validator:
+`PDFUTIL_VERAPDF_PATH=/path/to/verapdf pytest services/tests/test_validate.py`.

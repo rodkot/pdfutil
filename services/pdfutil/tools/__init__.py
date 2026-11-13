@@ -77,6 +77,6 @@ def tool(id: str, category: str, params: type[BaseModel] = NoParams, **kw: Any):
 
 def load_all() -> dict[str, Tool]:
     # Импорт модулей регистрирует их инструменты.
-    from . import convert, ocr, optimize, security  # noqa: F401
+    from . import convert, ocr, optimize, security, validate  # noqa: F401
 
     return REGISTRY

@@ -3,6 +3,47 @@ import type ru from './ru'
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> }
 
 const en: Shape<typeof ru> = {
+  pdfa: {
+  "title": "PDF/A validation",
+  "notice": "The current document is sent to this application’s server and deleted after validation.",
+  "profile": "Profile",
+  "run": "Validate",
+  "upload": "Uploading",
+  "process": "Validating",
+  "download": "Receiving results",
+  "localOnly": "Validation is unavailable in local-only mode.",
+  "compliant": "Compliant",
+  "noncompliant": "Not compliant",
+  "incomplete": "Validation incomplete",
+  "stale": "The document or selected profile changed. Run validation again.",
+  "changed": "The document changed while preparing the upload. Run validation again.",
+  "counts": "Rules passed: {{passedRules}}; failed: {{failedRules}}. Checks passed: {{passedChecks}}; failed: {{failedChecks}}.",
+  "automatic": "The result covers automated checks for this profile, not a manual assessment of semantic structure.",
+  "truncated": "Showing up to 100 examples per rule. The totals include all failed checks.",
+  "reasons": {
+    "metadataMissing": "The required XMP metadata stream is missing or its dictionary has an invalid type",
+    "grayProfile": "DeviceGray requires an independent DefaultGray colour space or a PDF/A output intent",
+    "cidMap": "The CIDFontType2 font has a missing or invalid CIDToGIDMap",
+    "embeddedFont": "Used fonts must be embedded in the document",
+
+    "font": "Font requirements are not met",
+    "unicode": "Unicode mapping requirements are not met",
+    "metadata": "Metadata requirements are not met",
+    "colour": "Colour space or output profile requirements are not met",
+    "structure": "Document structure requirements are not met"
+  },
+  "errors": {
+    "invalidReport": "The validator returned an incomplete or invalid report.",
+    "encrypted": "The encrypted document could not be validated.",
+    "unreadable": "The document could not be read.",
+    "memory": "The validator ran out of memory.",
+    "validatorError": "The validator failed.",
+    "timeout": "Validation exceeded the time limit.",
+    "unavailable": "veraPDF is not installed on the server.",
+    "offline": "The server is unavailable.",
+    "localOnly": "Network operations are disabled."
+  }
+},
   app: { name: 'PDFUtil', version: 'Version', tagline: 'View, edit and compare PDFs right in your browser', local: 'Documents are processed in your browser and kept only in this tab' },
   home: { drop: 'Drop PDFs here', or: 'or', choose: 'Choose files', paste: 'or paste from the clipboard (Ctrl+V): a PDF, an image or base64', search: 'Find a tool…', soon: 'soon' },
   mode: { view: 'View', pages: 'Pages', annotate: 'Annotate', edit: 'Edit', forms: 'Forms', compare: 'Compare', inspect: 'Structure', redact: 'Redact', sign: 'Sign', facsimile: 'Facsimile' },
