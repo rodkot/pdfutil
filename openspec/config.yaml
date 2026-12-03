@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  PDFUtil is local first. Browser tools use MuPDF in a Web Worker. Server tools use
+  a stateless FastAPI request with transient scratch space. Preserve the boundary
+  between local processing and an explicitly chosen upload.
+  Describe observable behavior in English, the language of the project README and tests.
+  The baseline describes committed behavior. openspec/traceability.md connects each
+  canonical requirement to implementation, verification and earlier Git history.
+
+rules:
+  proposal:
+    - Name the affected capability IDs and whether the change affects browser processing, the API or storage.
+  specs:
+    - Use stable requirement names and concrete WHEN/THEN scenarios, including failure or privacy behavior where relevant.
+  tasks:
+    - Identify the implementation paths and the tests or reproducible checks for the affected requirements.
+    - Update the matching entries in openspec/traceability.md when synchronizing canonical specs or moving evidence.
+operations:
+  archive:
+    guidance:
+      - Run the affected tests and pnpm spec:check. Synchronize the evidence rows with the resulting canonical requirements.
+      - Reference this change ID in the OpenSpec Git trailer, including the archive commit.

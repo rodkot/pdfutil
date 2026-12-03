@@ -1,0 +1,49 @@
+# Spec Delta
+
+## Purpose
+
+Let readers see, search and navigate PDF pages, outlines, attachments and layers in their browser.
+
+## ADDED Requirements
+
+### Requirement: Page rendering and layouts
+
+The viewer SHALL render pages at their PDF aspect ratio, provide zoom and fit controls, and offer single-page, spread, book, night and presentation modes.
+
+#### Scenario: Rotate on a narrow display
+
+- **WHEN** a reader rotates a page and fits the page to the available width
+- **THEN** the raster fits the new geometry and the text layer follows the page.
+
+#### Scenario: Leave a presentation
+
+- **WHEN** a presenter navigates to another slide and exits presentation mode
+- **THEN** the viewer returns to that page.
+
+### Requirement: Text search and navigation
+
+The viewer SHALL support case and regular-expression search, highlight hits, follow internal destinations and HTTP(S) links, and provide back and forward navigation for jumps.
+
+#### Scenario: Visit a search hit
+
+- **WHEN** a reader searches for text with case sensitivity disabled and selects a result
+- **THEN** the viewer shows the matching page and highlights the hit.
+
+#### Scenario: Follow an internal link
+
+- **WHEN** a reader follows a page link and then selects Back
+- **THEN** the viewer returns to the previous position in the same document.
+
+### Requirement: Outline attachments and layers
+
+The viewer SHALL allow readers to edit bookmark titles, hierarchy and destinations, manage attachments and save layer visibility in the PDF.
+
+#### Scenario: Retarget a bookmark
+
+- **WHEN** a reader changes a bookmark destination and downloads the PDF
+- **THEN** the saved outline points to the selected page.
+
+#### Scenario: Update the document panels
+
+- **WHEN** a reader adds an attachment and hides a layer, then saves
+- **THEN** the PDF contains the attachment and records the chosen default visibility.

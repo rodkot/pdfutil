@@ -14,5 +14,8 @@
     "patchedDependencies": {
       "gost-crypto@1.1.4": "patches/gost-crypto@1.1.4.patch"
     }
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.2.0"
   }
 }
