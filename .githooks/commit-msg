@@ -1,0 +1,6 @@
+#!/bin/sh
+# При слиянии объединяются коммиты, которые CI уже проверил.
+if git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+exec node scripts/openspec/commits.mjs message "$1"

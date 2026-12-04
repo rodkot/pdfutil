@@ -31,7 +31,7 @@ Each canonical requirement SHALL have an entry linking its exact heading to repo
 
 ### Requirement: Commit references
 
-New non-merge commits SHALL carry an OpenSpec Git trailer identifying a change or an existing capability. References SHALL resolve in the staged tree locally and in each commit's own tree in CI.
+New non-merge commits SHALL carry an OpenSpec Git trailer identifying a change or an existing capability. The check SHALL use the staged tree locally and each commit's own tree in CI, recognizing the deleted proposal when a change is withdrawn. A maintenance commit citing capabilities directly SHALL cite a mapped capability for each evidence file it edits.
 
 #### Scenario: Commit a proposal and then archive it
 
@@ -47,3 +47,8 @@ New non-merge commits SHALL carry an OpenSpec Git trailer identifying a change o
 
 - **WHEN** a non-merge commit omits a trailer or cites an unknown target
 - **THEN** the commit check fails and identifies the offending commit or message.
+
+#### Scenario: Reject an unrelated maintenance reference
+
+- **WHEN** a maintenance commit changes a mapped signing test and cites only an unrelated viewer capability
+- **THEN** the check identifies the file and the capability to which it is mapped.
