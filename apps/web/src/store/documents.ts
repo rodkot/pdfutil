@@ -19,6 +19,7 @@ export interface OpenDoc {
   version: number
   history: Op[]
   future: Op[]
+  /** Длина истории при скачивании. Значение −1 означает, что сохранённая ветвь отброшена. */
   savedAt: number
   /** Документ восстановлен, но заблокирован. Воспроизведём историю после разблокировки. */
   needsReplay?: boolean
@@ -178,7 +179,11 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       void (queues.get(id) ?? Promise.resolve()).then(() => engine().close(id)).catch((e) => set({ error: String(e) }))
       set((s) => {
         const docs = s.docs.filter((d) => d.id !== id)
-        return { docs, activeId: s.activeId === id ? (docs.at(-1)?.id ?? null) : s.activeId }
+        return {
+          docs,
+          ...(s.activeId === id ? { activeId: docs.at(-1)?.id ?? null, currentPage: 0, selection: [] } : {}),
+          ...(s.renamingId === id ? { renamingId: null } : {}),
+        }
       })
     },
 
@@ -188,7 +193,7 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       const next = /\.pdf$/i.test(clean) ? clean : `${clean}.pdf`
       const doc = get().docs.find((d) => d.id === id)
       if (!doc || doc.name === next) return
-      update(id, { name: next })
+      set((s) => ({ docs: s.docs.map((d) => d.id === id ? { ...d, name: next } : d) }))
       persist(session.patchDoc(doc.uid, { name: next }))
     },
     renamingId: null,
@@ -208,8 +213,10 @@ export const useDocuments = create<DocumentsState>((set, get) => {
         const info = await engine().apply(doc.id, op)
         if (!get().docs.some((d) => d.id === id)) return
         const history = [...doc.history, op]
-        update(doc.id, { info, history, future: [] })
-        persist(session.patchDoc(doc.uid, { history, future: [] }))
+        // Новая правка после отмены отбрасывает ветвь повтора вместе с отметкой сохранения.
+        const checkpoint = doc.history.length < doc.savedAt ? { savedAt: -1 } : {}
+        update(doc.id, { info, history, future: [], ...checkpoint })
+        persist(session.patchDoc(doc.uid, { history, future: [], ...checkpoint }))
         if (id === get().activeId) clampSelection(info)
       }),
 

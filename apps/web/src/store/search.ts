@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { engine } from '../engine/client'
+import { useDocuments } from './documents'
 import type { SearchHit } from '../engine/types'
 
 interface SearchState {
@@ -28,14 +29,15 @@ export const useSearch = create<SearchState>((set, get) => ({
   set: (patch) => {
     token++
     if (runningDoc) void engine().cancelSearch(runningDoc).catch(() => {})
-    set({ ...patch, busy: false })
+    runningDoc = null
+    set({ ...patch, hits: [], active: 0, busy: false })
   },
   run: async (docId) => {
     const { query, caseSensitive, regex } = get()
     const mine = ++token
     if (runningDoc) void engine().cancelSearch(runningDoc).catch(() => {})
     runningDoc = docId
-    set({ busy: true })
+    set({ busy: true, hits: [], active: 0 })
     try {
       const hits = await engine().search(docId, query, { caseSensitive, regex })
       if (mine === token) set({ hits, active: 0 })
@@ -57,3 +59,15 @@ export const useSearch = create<SearchState>((set, get) => ({
     set({ query: '', hits: [], active: 0, busy: false })
   },
 }))
+
+// Результаты относятся к одной редакции документа даже при скрытой панели поиска.
+const unsubscribeDocuments = useDocuments.subscribe((state, previous) => {
+  if (!runningDoc) return
+  const before = previous.docs.find((d) => d.id === runningDoc)
+  const after = state.docs.find((d) => d.id === runningDoc)
+  if (state.activeId !== previous.activeId || !after || before?.version !== after.version) {
+    useSearch.getState().set({}) // Сохраняем запрос, сбрасываем подсветку и игнорируем ответы на прежние запросы.
+  }
+})
+
+if (import.meta.hot) import.meta.hot.dispose(unsubscribeDocuments)

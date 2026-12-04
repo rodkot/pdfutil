@@ -149,3 +149,37 @@ test('object inspection in side-by-side view pairs objects across the two docume
   await page.getByLabel('Объекты', { exact: true }).uncheck()
   await expect(page.getByRole('complementary', { name: 'Изменения' })).toBeVisible()
 })
+
+
+for (const closed of ['compare_a.pdf', 'compare_b.pdf']) {
+  test(`closing ${closed} clears comparison before a replacement is selected`, async ({ page }) => {
+    await startCompare(page)
+    // У третьего файла тоже нулевая версия. Совпадения номеров недостаточно для принятия устаревшего
+    // результата.
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Открыть', exact: true }).click()
+    await (await chooser).setFiles(fixture('sample.pdf'))
+    const tabs = page.getByRole('navigation', { name: 'Documents' })
+    await expect(tabs.getByRole('button', { name: 'sample.pdf', exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Просмотр', exact: true }).click()
+    await tabs.locator('div').filter({ has: page.getByRole('button', { name: closed, exact: true }) })
+      .getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await page.getByRole('tab', { name: 'Сравнение', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Сравнение PDF' })).toBeVisible()
+    await expect(panel(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Отчёт', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Сравнить', exact: true })).toBeEnabled()
+    await page.getByRole('button', { name: 'Сравнить', exact: true }).click()
+    await expect(panel(page)).toBeVisible()
+  })
+}
+
+test('renaming a compared file preserves the comparison result', async ({ page }) => {
+  await startCompare(page)
+  await page.getByRole('navigation', { name: 'Documents' }).getByRole('button', { name: 'compare_b.pdf', exact: true }).dblclick()
+  await page.getByLabel('Имя документа').fill('revised')
+  await page.getByLabel('Имя документа').press('Enter')
+  await expect(page.getByRole('button', { name: 'revised.pdf', exact: true })).toBeVisible()
+  await expect(panel(page)).toBeVisible()
+  await expect(page.getByText('Документы изменились после сравнения.')).toHaveCount(0)
+})

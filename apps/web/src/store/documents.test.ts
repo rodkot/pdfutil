@@ -62,3 +62,42 @@ it('does not persist a completed edit after the document has been closed', async
   expect(mocks.patchDoc).not.toHaveBeenCalled()
   expect(useDocuments.getState().docs).toEqual([])
 })
+
+it('clears page selection and position when closing the active document', () => {
+  const a = useDocuments.getState().docs[0]
+  useDocuments.setState({ docs: [a, { ...a, id: 'b', uid: 'b' }], activeId: 'a', selection: [2, 8], currentPage: 8 })
+  useDocuments.getState().close('a')
+  expect(useDocuments.getState()).toMatchObject({ activeId: 'b', selection: [], currentPage: 0 })
+})
+
+it('preserves page selection when closing an unrelated document', () => {
+  const a = useDocuments.getState().docs[0]
+  useDocuments.setState({ docs: [a, { ...a, id: 'b', uid: 'b' }], activeId: 'a', selection: [2], currentPage: 2 })
+  useDocuments.getState().close('b')
+  expect(useDocuments.getState()).toMatchObject({ activeId: 'a', selection: [2], currentPage: 2 })
+})
+
+it('does not invalidate document contents when renaming the file', () => {
+  useDocuments.getState().rename('a', 'renamed.pdf')
+  expect(useDocuments.getState().docs[0]).toMatchObject({ name: 'renamed.pdf', version: 0 })
+})
+
+it('keeps the document dirty when a saved history branch is replaced', async () => {
+  await useDocuments.getState().apply(first)
+  useDocuments.setState((s) => ({ docs: s.docs.map((d) => ({ ...d, savedAt: 1 })) }))
+  await useDocuments.getState().undo()
+  await useDocuments.getState().apply(second)
+  const doc = useDocuments.getState().docs[0]
+  expect(doc.history).toEqual([second])
+  expect(doc.savedAt).not.toBe(doc.history.length)
+  expect(mocks.patchDoc).toHaveBeenLastCalledWith('u', expect.objectContaining({ savedAt: -1 }))
+})
+
+it('preserves the saved checkpoint across undo and redo without branching', async () => {
+  await useDocuments.getState().apply(first)
+  useDocuments.setState((s) => ({ docs: s.docs.map((d) => ({ ...d, savedAt: 1 })) }))
+  await useDocuments.getState().undo()
+  await useDocuments.getState().redo()
+  const doc = useDocuments.getState().docs[0]
+  expect(doc.savedAt).toBe(doc.history.length)
+})

@@ -77,7 +77,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   reset: () => {
     request++
     void engine().cancelCompare().catch(() => {})
-    set({ status: 'idle', result: null, versions: null, active: null, error: null })
+    set({ status: 'idle', progress: 0, result: null, versions: null, active: null, error: null })
   },
 
   run: async () => {
@@ -120,3 +120,18 @@ export const useCompare = create<CompareState>((set, get) => ({
     set({ active: visible[next].id })
   },
 }))
+
+// Отслеживаем закрытие документа независимо от того, смонтирован ли CompareView.
+const unsubscribeDocuments = useDocuments.subscribe((state, previous) => {
+  if (state.docs === previous.docs) return
+  const comparison = useCompare.getState()
+  const removed = (id: string | null) => id !== null
+    && previous.docs.some((d) => d.id === id) && !state.docs.some((d) => d.id === id)
+  const closedA = removed(comparison.aId)
+  const closedB = removed(comparison.bId)
+  if (!closedA && !closedB) return
+  comparison.reset() // Останавливает воркер и отбрасывает запоздалые результаты, обновления прогресса и ошибки.
+  comparison.set({ aId: closedA ? null : comparison.aId, bId: closedB ? null : comparison.bId })
+})
+
+if (import.meta.hot) import.meta.hot.dispose(unsubscribeDocuments)
