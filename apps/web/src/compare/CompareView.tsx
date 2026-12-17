@@ -9,6 +9,7 @@ import { pickFiles } from '../ui/files'
 import type { Change, ChangeKind } from './diff'
 import { buildReport } from './report'
 import { ALL_KINDS, useCompare } from './store'
+import { Exclusions } from './Exclusions'
 import { StructureView } from './StructureView'
 import { createPageInspect, detailRows, ObjectDetails, ObjectsLayer, type Picked } from '../inspect/PageObjectsTab'
 import type { PageObject } from '../inspect/pageObjects'
@@ -48,8 +49,14 @@ function counterpart(o: PageObject, candidates: PageObject[]): PageObject | null
   return best
 }
 
+function useInputs() {
+  const tabs = useDocuments((s) => s.docs)
+  const original = useCompare((s) => s.original)
+  return useMemo(() => original ? [original.doc, ...tabs] : tabs, [tabs, original])
+}
+
 export function CompareView() {
-  const docs = useDocuments((s) => s.docs)
+  const docs = useInputs()
   const { status, result, aId, bId, versions } = useCompare()
   const a = docs.find((d) => d.id === aId) ?? null
   const b = docs.find((d) => d.id === bId) ?? null
@@ -89,7 +96,7 @@ function Stale() {
 
 function Setup() {
   const { t } = useTranslation()
-  const docs = useDocuments((s) => s.docs)
+  const docs = useInputs()
   const openFiles = useDocuments((s) => s.openFiles)
   const c = useCompare()
   const locked = (id: string | null) => !!docs.find((d) => d.id === id)?.info.needsPassword
@@ -122,6 +129,7 @@ function Setup() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.pixel} onChange={(e) => c.set({ pixel: e.target.checked })} /> {t('compare.optPixel')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.ignoreCase} onChange={(e) => c.set({ ignoreCase: e.target.checked })} /> {t('compare.optIgnoreCase')}</label>
         </fieldset>
+        {ready && <Exclusions key={c.aId} doc={docs.find((d) => d.id === c.aId)!} />}
         {c.aId && c.aId === c.bId && <p className="mt-4 text-sm text-[var(--accent)]">{t('compare.sameDoc')}</p>}
         {c.status === 'error' && <p role="alert" className="mt-4 rounded-md bg-red-500/10 p-3 text-sm text-red-600">{c.error}</p>}
         <div className="mt-6 flex items-center gap-3">
@@ -242,7 +250,7 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
   const exportReport = () => {
     const kind = Object.fromEntries(ALL_KINDS.map((k) => [k, t(`compare.kind.${k}`)])) as Record<ChangeKind, string>
     const html = buildReport(result, { a: a.name, b: b.name }, {
-      title: t('compare.reportTitle'), base: t('compare.base'), revised: t('compare.revised'), generated: t('compare.generated'),
+      title: t('compare.reportTitle') + (c.regions.length ? ' · ' + t('workspace.excluded', { count: c.regions.length }) : ''), base: t('compare.base'), revised: t('compare.revised'), generated: t('compare.generated'),
       total: t('compare.total'), page: t('compare.pages'), noChanges: t('compare.noChanges'), was: t('compare.was'), now: t('compare.now'), kind,
     }, (side, p) => (side === 'a' ? pagesA : pagesB)[p]?.label ?? String(p + 1), { lang: document.documentElement.lang })
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
@@ -301,6 +309,7 @@ function Results({ a, b }: { a: OpenDoc; b: OpenDoc }) {
           <button className="icon-btn" onClick={() => c.set({ zoom: c.zoom * 1.25 })} aria-label={t('toolbar.zoomIn')}><ZoomIn size={18} /></button>
           <div className="ml-auto flex items-center gap-1">
             <button className="btn" onClick={exportReport}><FileDown size={16} /> {t('compare.export')}</button>
+            {c.regions.length > 0 && <span className="text-xs">{t('workspace.excluded', { count: c.regions.length })}</span>}
             <button className="btn" onClick={c.reset}>{t('compare.change')}</button>
           </div>
         </div>
@@ -493,6 +502,7 @@ function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
 }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLCanvasElement>(null)
+  const regions = useCompare((s) => s.regions)
   const [stats, setStats] = useState<{ ratio: number; mismatch: boolean } | null>(null)
   const pageA = pa !== null ? a.info.pages[pa] : null
   const pageB = pb !== null ? b.info.pages[pb] : null
@@ -506,7 +516,7 @@ function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
     const scale = Math.min(zoom * (window.devicePixelRatio || 1), 2)
     const id = setTimeout(() => {
       engine()
-        .pixelCompare(a.id, pa, b.id, pb, scale, threshold)
+        .pixelCompare(a.id, pa, b.id, pb, scale, threshold, regions)
         .then((r) => {
           const el = ref.current
           if (cancelled || !el) return r.bitmap.close()
@@ -521,7 +531,7 @@ function PixelCell({ a, b, pa, pb, zoom, threshold, marks, active }: {
       cancelled = true
       clearTimeout(id)
     }
-  }, [a.id, a.version, b.id, b.version, pa, pb, zoom, threshold])
+  }, [a.id, a.version, b.id, b.version, pa, pb, zoom, threshold, regions])
 
   if (pa === null || pb === null) {
     return (

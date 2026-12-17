@@ -6,7 +6,7 @@ import { estimateSkew, type SkewEstimate } from './deskew'
 import { estimateBlank, type BlankEstimate } from './blank'
 import { wordModel, type WordModel } from './wordModel'
 import { compareDocumentsAsync, type RunOptions } from '../compare/run'
-import { padTo, pixelDiff } from '../compare/visual'
+import { maskRegions, padTo, pixelDiff } from '../compare/visual'
 import { structSnapshot } from '../compare/snapshot'
 import { diffStructure, type StructDiff } from '../compare/structure'
 import type { RawSignature } from '../sign/cms'
@@ -16,6 +16,7 @@ import { docContext, pageObjects, type DocContext, type PageObject } from '../in
 import { findTextMatches, formValuesOf, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
 import { compressImages, documentText, htmlToPdf, imagesToPdf, pageImage, protectOptions, type HtmlToPdfSpec, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
 import { applyOp, type Op } from './ops'
+import { fileSizes, findDuplicates, fitSize } from './analysis'
 import { copyPages } from './pageTransfer'
 import { exportXfdf } from './xfdf'
 import { checkAccessibility, type A11yCheck } from './a11y'
@@ -212,6 +213,22 @@ const api = {
     const e: Entry = { doc: openPdf(original), original, ops: [] }
     docs.set(id, e)
     return describe(id, e)
+  },
+
+  async openOriginal(source: DocId): Promise<OpenResult> {
+    await ready
+    const e = entry(source)
+    if (locked(e)) throw new Error('Locked PDF')
+    const id = String(nextId++)
+    const original: Entry = { original: e.original, password: e.password, doc: openPdf(e.original, e.password), ops: [] }
+    try {
+      const info = describe(id, original)
+      docs.set(id, original)
+      return info
+    } catch (error) {
+      original.doc.destroy()
+      throw error
+    }
   },
 
   async unlock(id: DocId, password: string): Promise<OpenResult> {
@@ -549,7 +566,7 @@ const api = {
     return diffStructure(snap(idA), snap(idB))
   },
 
-  async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number) {
+  async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number, regions: Box[] = []) {
     await ready
     const render = (id: DocId, index: number) =>
       withPage(id, index, (page) => {
@@ -564,7 +581,10 @@ const api = {
     const b = render(idB, pageB)
     const W = Math.max(a.w, b.w)
     const H = Math.max(a.h, b.h)
-    const { image, changed } = pixelDiff(padTo(a.data, a.w, a.h, W, H), padTo(b.data, b.w, b.h, W, H), W, H, threshold)
+    const left = padTo(a.data, a.w, a.h, W, H)
+    const right = padTo(b.data, b.w, b.h, W, H)
+    maskRegions(left, right, W, H, regions)
+    const { image, changed } = pixelDiff(left, right, W, H, threshold)
     const bitmap = await createImageBitmap(new ImageData(new Uint8ClampedArray(image.buffer as ArrayBuffer), W, H))
     return Comlink.transfer({ bitmap, width: W, height: H, changedRatio: changed / (W * H), sizeMismatch: a.w !== b.w || a.h !== b.h }, [bitmap])
   },
@@ -690,6 +710,26 @@ const api = {
     } finally {
       copy.destroy()
     }
+  },
+
+  async duplicates(id: DocId, minimum: number) {
+    await ready
+    return findDuplicates(mupdf, entry(id).doc, minimum)
+  },
+
+  async sizeBreakdown(id: DocId) {
+    const bytes = await api.save(id)
+    const copy = openPdf(bytes, entry(id).password)
+    try {
+      return { total: bytes.length, sizes: fileSizes(copy, bytes.length) }
+    } finally { copy.destroy() }
+  },
+
+  async compressTo(id: DocId, target: number) {
+    const bytes = await api.save(id)
+    const e = entry(id)
+    const result = fitSize(mupdf, bytes, (data) => openPdf(data, e.password), target)
+    return Comlink.transfer(result, [result.bytes.buffer])
   },
 
   async compress(id: DocId, spec: CompressSpec): Promise<{ bytes: Uint8Array; stats: CompressStats; before: number }> {
@@ -819,7 +859,7 @@ const api = {
     // При правке текста встраиваются полные шрифты. Сокращаем их до подмножеств на копии документа.
     const edited = (ops: Op[]): boolean => ops.some((o) => o.type === 'editText' || (o.type === 'batch' && edited(o.ops)))
     if (options !== 'incremental' && edited(e.ops)) {
-      const copy = openPdf(bytes)
+      const copy = openPdf(bytes, e.password)
       try {
         copy.subsetFonts()
         const small = copy.saveToBuffer(options)

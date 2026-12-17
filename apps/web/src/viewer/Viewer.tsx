@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Box, PageInfo } from '../engine/types'
-import { useDocuments, type OpenDoc } from '../store/documents'
+import { scrollPositions, useDocuments, type OpenDoc } from '../store/documents'
 import { useSearch } from '../store/search'
 import { takePendingGoto, type GotoDetail } from './navigation'
 import { PageView } from './PageView'
@@ -17,7 +17,11 @@ export interface ViewerProps {
   overlay?: (index: number, page: PageInfo, zoom: number) => React.ReactNode
 }
 
-export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
+export function Viewer(props: ViewerProps) {
+  return <DocumentViewer key={props.doc.id} {...props} />
+}
+
+function DocumentViewer({ doc, widgets = true, overlay }: ViewerProps) {
   const zoom = useDocuments((s) => s.zoom)
   const setZoom = useDocuments((s) => s.setZoom)
   const setCurrentPage = useDocuments((s) => s.setCurrentPage)
@@ -35,7 +39,14 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
     return m
   }, [rows])
 
+  const minWidth = useMemo(() => rows.reduce((widest, row) => Math.max(widest,
+    row.reduce((sum, p) => sum + pages[p].width * zoom, 0) + 2 * PAD + (row.length - 1) * GAP / 2), 0), [rows, pages, zoom])
+  const [initial] = useState(() => {
+    const offset = scrollPositions.get(doc.id)
+    return offset?.layout === layout && offset.zoom === zoom ? offset : null
+  })
   const virtualizer = useVirtualizer({
+    initialOffset: initial?.top ?? 0,
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: (i) => Math.max(...rows[i].map((p) => pages[p].height)) * zoom + GAP,
@@ -46,25 +57,39 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
 
   // При смене масштаба, повороте, вставке или удалении сохраняем текущую страницу в поле зрения.
   // Правки содержимого, включая аннотации и значения полей, не должны сдвигать область просмотра.
-  const anchor = useRef(0)
-  const geometry = pages.map((p) => `${p.width}x${p.height}`).join(',')
+  const anchor = useRef(useDocuments.getState().currentPage)
+  const geometry = useMemo(() => pages.map((p) => p.width + 'x' + p.height).join(','), [pages])
+  const restoring = useRef(initial ? { geometry } : null)
   useEffect(() => {
+    if (restoring.current?.geometry === geometry && initial && zoom === initial.zoom && layout === initial.layout) {
+      if (scrollRef.current) scrollRef.current.scrollLeft = initial.left
+      return
+    }
+    restoring.current = null
     virtualizer.measure()
     virtualizer.scrollToIndex(rowOf[anchor.current] ?? 0, { align: 'start' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, geometry, layout])
 
+  // При ручном масштабировании смещение может остаться нулевым без события прокрутки.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && useDocuments.getState().activeId === doc.id) {
+      scrollPositions.set(doc.id, { top: el.scrollTop, left: el.scrollLeft, layout, zoom })
+    }
+  }, [doc.id, layout, zoom])
+
   const items = virtualizer.getVirtualItems()
   useEffect(() => {
     const el = scrollRef.current
-    if (!el || !items.length) return
+    if (!el || !items.length || useDocuments.getState().activeId !== doc.id) return
     // Текущей считаем страницу на уровне верхней трети видимой области.
     const probe = el.scrollTop + el.clientHeight / 3
     const current = items.find((it) => it.start <= probe && it.end >= probe) ?? items[0]
     const page = rows[current.index]?.[0] ?? 0
     anchor.current = page
     setCurrentPage(page)
-  }, [items, rows, setCurrentPage])
+  }, [items, rows, setCurrentPage, doc.id])
 
   const [flash, setFlash] = useState<{ page: number; box: Box } | null>(null)
   useEffect(() => {
@@ -100,6 +125,7 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    if (initial) return
     const widest = Math.max(...pages.map((p) => p.width)) * (layout === 'single' ? 1 : 2)
     if (widest * useDocuments.getState().zoom > el.clientWidth - PAD * 2) setZoom(fitZoom(doc, 'width'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,8 +155,11 @@ export function Viewer({ doc, widgets = true, overlay }: ViewerProps) {
   }, [hits, activeHit])
 
   return (
-    <div ref={scrollRef} className={`viewer h-full overflow-auto ${night ? 'night' : ''}`} tabIndex={0} aria-label="Document" data-layout={layout}>
-      <div style={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth: '100%' }}>
+    <div ref={scrollRef} onScroll={(e) => {
+      const { scrollTop: top, scrollLeft: left } = e.currentTarget
+      if (useDocuments.getState().activeId === doc.id) scrollPositions.set(doc.id, { top, left, layout, zoom })
+    }} className={`viewer h-full overflow-auto ${night ? 'night' : ''}`} tabIndex={0} aria-label="Document" data-layout={layout}>
+      <div style={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth }}>
         {items.map((item) => (
           <div
             key={item.key}

@@ -168,6 +168,7 @@ export function sanitize(doc: M.PDFDocument, spec: SanitizeSpec): void {
 // Повторное сжатие изображений.
 
 export interface CompressSpec {
+  recompressJpeg?: boolean
   /**
    * Разрешение длинной стороны изображения ограничено указанным числом точек на дюйм длинной стороны
    * страницы.
@@ -228,7 +229,7 @@ export function compressImages(lib: typeof M, doc: M.PDFDocument, spec: Compress
       const isJpeg = filterNames.includes('DCTDecode')
       const scale = Math.min(1, limit / Math.max(w, h))
       // Небольшие JPEG без уменьшения разрешения и смены цвета уже оптимальны.
-      if (scale === 1 && isJpeg && !spec.grayscale) continue
+      if (scale === 1 && isJpeg && !spec.grayscale && !spec.recompressJpeg) continue
       if (w * h < 64 * 64) continue
       const [tw, th] = [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))]
       pix = new lib.Pixmap(gray ? lib.ColorSpace.DeviceGray : lib.ColorSpace.DeviceRGB, [0, 0, tw, th], false)
@@ -238,7 +239,9 @@ export function compressImages(lib: typeof M, doc: M.PDFDocument, spec: Compress
       dev.close()
       dev.destroy()
       const jpeg = pix.asJPEG(spec.quality, false)
-      const before = ref.readRawStream().getLength()
+      const raw = ref.readRawStream()
+      const before = raw.getLength()
+      raw.destroy()
       if (jpeg.length >= before) continue
       ref.writeRawStream(jpeg)
       o.put('Filter', doc.newName('DCTDecode'))

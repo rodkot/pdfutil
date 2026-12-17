@@ -118,3 +118,34 @@ it('preserves the saved checkpoint across undo and redo without branching', asyn
   const doc = useDocuments.getState().docs[0]
   expect(doc.savedAt).toBe(doc.history.length)
 })
+
+it('jumps in a single replay, keeps redo and invalidates a discarded checkpoint', async () => {
+  const store = useDocuments.getState()
+  await store.apply(first)
+  await store.apply(second)
+  useDocuments.setState({ docs: [{ ...useDocuments.getState().docs[0], savedAt: 2 }] })
+  await store.jumpTo(0)
+  expect(mocks.replay).toHaveBeenCalledTimes(1)
+  expect(useDocuments.getState().docs[0]).toMatchObject({ history: [], future: [first, second], savedAt: 2 })
+  await store.jumpTo(1)
+  expect(mocks.replay).toHaveBeenLastCalledWith('a', [first])
+  await store.apply(first)
+  expect(useDocuments.getState().docs[0]).toMatchObject({ history: [first, first], future: [], savedAt: -1 })
+  await store.jumpTo(-1)
+  expect(mocks.replay).toHaveBeenCalledTimes(2)
+})
+
+it('keeps zoom and page per document and clears selection on tab switch', () => {
+  const a = useDocuments.getState().docs[0]
+  const pages = Array.from({ length: 3 }, () => ({ width: 595, height: 842, x: 0, y: 0, label: '' }))
+  const doc = { ...a, info: { ...a.info, pages } }
+  useDocuments.setState({ docs: [doc, { ...doc, id: 'other' }], activeId: 'a', currentPage: 2, zoom: 2, selection: [2] })
+  const s = useDocuments.getState()
+  s.activate('other')
+  s.setCurrentPage(1)
+  s.setZoom(0.5)
+  s.activate('a')
+  expect(useDocuments.getState()).toMatchObject({ currentPage: 2, zoom: 2, selection: [] })
+  s.activate('other')
+  expect(useDocuments.getState()).toMatchObject({ currentPage: 1, zoom: 0.5, selection: [] })
+})

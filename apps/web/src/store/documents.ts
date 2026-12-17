@@ -56,6 +56,7 @@ interface DocumentsState {
    * Выполняет операцию в другом открытом документе, например при передаче страниц из этой вкладки.
    */
   applyTo(id: string, op: Op): Promise<void>
+  jumpTo(step: number): Promise<void>
   undo(): Promise<void>
   redo(): Promise<void>
   download(): Promise<void>
@@ -64,6 +65,9 @@ interface DocumentsState {
 
 export const ZOOM_MIN = 0.25
 export const ZOOM_MAX = 6
+
+// Прокрутка — временное состояние интерфейса. Избегаем перерисовки всего приложения на каждом событии.
+export const scrollPositions = new Map<string, { top: number; left: number; layout: string; zoom: number }>()
 
 export const useDocuments = create<DocumentsState>((set, get) => {
 
@@ -92,10 +96,18 @@ export const useDocuments = create<DocumentsState>((set, get) => {
     })
 
   // Явный выбор вкладки, даже уже открытой, важнее незавершённой загрузки.
+  const positions = new Map<string, { currentPage: number; zoom: number }>()
+  const switchTo = (s: DocumentsState, id: string) => {
+    if (s.activeId === id) return {}
+    if (s.activeId) positions.set(s.activeId, { currentPage: s.currentPage, zoom: s.zoom })
+    const position = positions.get(id)
+    const last = (s.docs.find((d) => d.id === id)?.info.pages.length ?? 1) - 1
+    return { activeId: id, currentPage: Math.max(0, Math.min(position?.currentPage ?? 0, last)), zoom: position?.zoom ?? 1, selection: [] }
+  }
   let activation = 0
   const add = (doc: OpenDoc, request: number) => set((s) => ({
     docs: [...s.docs, doc],
-    ...(activation === request || !s.activeId ? { activeId: doc.id, currentPage: 0, selection: [] } : {}),
+    ...(activation === request || !s.activeId ? switchTo(s, doc.id) : {}),
   }))
 
   /** Открывает байты в движке, регистрирует документ и сохраняет его в сеансе. */
@@ -181,15 +193,22 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       }),
 
     close: (id) => {
+      positions.delete(id)
+      scrollPositions.delete(id)
       invalidateRenders(id)
       const doc = get().docs.find((d) => d.id === id)
       if (doc) persist(session.deleteDoc(doc.uid))
       void (queues.get(id) ?? Promise.resolve()).then(() => engine().close(id)).catch((e) => set({ error: String(e) }))
       set((s) => {
         const docs = s.docs.filter((d) => d.id !== id)
+        const next = docs.at(-1)
+        if (s.activeId === id && next) {
+          positions.delete(next.id)
+          scrollPositions.delete(next.id)
+        }
         return {
           docs,
-          ...(s.activeId === id ? { activeId: docs.at(-1)?.id ?? null, currentPage: 0, selection: [] } : {}),
+          ...(s.activeId === id ? { activeId: next?.id ?? null, currentPage: 0, zoom: 1, selection: [] } : {}),
           ...(s.renamingId === id ? { renamingId: null } : {}),
         }
       })
@@ -209,7 +228,7 @@ export const useDocuments = create<DocumentsState>((set, get) => {
 
     activate: (id) => {
       activation++
-      set({ activeId: id, currentPage: 0, selection: [] })
+      set((s) => switchTo(s, id))
     },
     setMode: (mode) => set({ mode }),
     setZoom: (zoom) => set({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) }),
@@ -229,6 +248,22 @@ export const useDocuments = create<DocumentsState>((set, get) => {
         update(doc.id, { info, history, future: [], ...checkpoint })
         persist(session.patchDoc(doc.uid, { history, future: [], ...checkpoint }))
         if (id === get().activeId) clampSelection(info)
+      }),
+
+    jumpTo: (step) =>
+      enqueue(get().activeId ?? '', async (doc) => {
+        const steps = [...doc.history, ...doc.future]
+        if (!Number.isInteger(step) || step < 0 || step > steps.length || step === doc.history.length) return
+        const history = steps.slice(0, step)
+        const future = steps.slice(step)
+        const info = await engine().replay(doc.id, history)
+        if (!get().docs.some((d) => d.id === doc.id)) return
+        update(doc.id, { info, history, future })
+        persist(session.patchDoc(doc.uid, { history, future }))
+        if (doc.id === get().activeId) {
+          set({ selection: [] })
+          clampSelection(info)
+        }
       }),
 
     undo: () =>

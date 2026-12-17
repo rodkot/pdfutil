@@ -18,8 +18,12 @@ import { Tour } from './ui/Tour'
 import { Toolbar } from './ui/Toolbar'
 import { PagesGrid } from './viewer/PagesGrid'
 import { Sidebar } from './viewer/Sidebar'
-import { Viewer } from './viewer/Viewer'
+import { ReadingView } from './viewer/PageTools'
+import { WorkspaceBar } from './ui/WorkspaceBar'
+import { useWorkspace } from './store/workspace'
 import { Presentation } from './viewer/Presentation'
+
+const WorkspaceDialog = lazy(() => import('./ui/WorkspaceDialog'))
 
 // Тяжёлые режимы загружаются при первом обращении, чтобы уменьшить начальную загрузку.
 const AnnotateView = lazy(() => import('./annotate/AnnotateView').then((m) => ({ default: m.AnnotateView })))
@@ -47,6 +51,7 @@ export default function App() {
   const openFiles = useDocuments((s) => s.openFiles)
   const [palette, setPalette] = useState(false)
   const toolOpen = useClientTool((s) => s.id !== null)
+  const panel = useWorkspace((s) => s.panel)
   const batchOpen = useBatch((s) => s.open)
   const [dragOver, setDragOver] = useState(false)
   const togglePalette = useCallback(() => setPalette((p) => !p), [])
@@ -109,6 +114,7 @@ export default function App() {
   return (
     <div className="flex h-dvh flex-col">
       <Toolbar onPalette={togglePalette} />
+      <WorkspaceBar onPalette={togglePalette} />
       <main className="flex min-h-0 flex-1">
         <Suspense fallback={<div className="flex-1" />}>
         {!doc && <div className="flex-1"><Home /></div>}
@@ -116,7 +122,7 @@ export default function App() {
         {doc && !doc.info.needsPassword && mode === 'view' && (
           <>
             <div className="hidden md:block"><Sidebar doc={doc} /></div>
-            <div className="min-w-0 flex-1 bg-[var(--canvas)]"><Viewer doc={doc} /></div>
+            <div className="min-w-0 flex-1 bg-[var(--canvas)]"><ReadingView doc={doc} /></div>
           </>
         )}
         {doc && mode === 'compare' && (
@@ -156,6 +162,7 @@ export default function App() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ServerToolDialog />
       <Suspense fallback={null}>
+        {panel && doc && !doc.info.needsPassword && <WorkspaceDialog key={doc.id + ':' + doc.version + ':' + panel} doc={doc} panel={panel} />}
         {toolOpen && <ClientToolDialog />}
         {batchOpen && <BatchDialog />}
       </Suspense>

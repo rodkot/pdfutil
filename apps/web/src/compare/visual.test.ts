@@ -1,4 +1,4 @@
-import { mergeNearby, padTo, PIXEL_ADDED, PIXEL_REMOVED, pixelDiff, visualDiff } from './visual'
+import { maskRegions, mergeNearby, padTo, PIXEL_ADDED, PIXEL_REMOVED, pixelDiff, visualDiff } from './visual'
 
 function canvas(w: number, h: number, fill = 255) {
   return new Uint8ClampedArray(w * h * 4).fill(fill)
@@ -82,4 +82,12 @@ describe('pixelDiff', () => {
     expect([...out.subarray(0, 4)]).toEqual([0, 0, 0, 0])
     expect([...out.subarray((2 * 3 + 2) * 4, (2 * 3 + 2) * 4 + 4)]).toEqual([255, 255, 255, 255])
   })
+})
+
+it('excludes only changed pixels inside the selected fractions from the heat map', () => {
+  const a = canvas(100, 80)
+  const b = canvas(100, 80)
+  rect(b, 100, [10, 20, 25, 40])
+  maskRegions(a, b, 100, 80, [[0.1, 0.25, 0.2, 0.5]])
+  expect(pixelDiff(a, b, 100, 80).changed).toBe(100)
 })

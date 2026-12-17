@@ -4,6 +4,17 @@
  */
 import type { Box } from '../engine/types'
 
+/** Исключаем области с относительными координатами на временных растрах RGBA. */
+export function maskRegions(a: Uint8ClampedArray, b: Uint8ClampedArray, width: number, height: number, regions: Box[]) {
+  for (const [left, top, right, bottom] of regions) {
+    const x0 = Math.floor(left * width), x1 = Math.ceil(right * width)
+    for (let y = Math.floor(top * height); y < Math.ceil(bottom * height); y++) {
+      const start = (y * width + x0) * 4
+      b.set(a.subarray(start, (y * width + x1) * 4), start)
+    }
+  }
+}
+
 export interface VisualDiffInput {
   a: Uint8ClampedArray
   b: Uint8ClampedArray

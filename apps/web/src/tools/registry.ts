@@ -1,11 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowDownUp, Combine, Copy, Download, FileDiff, FileInput, FileLock2, FileOutput, FileSearch, FileText,
+  Camera, Ruler, History, ChartPie, Files, FileDown, ArrowDownUp, Combine, Copy, Download, FileDiff, FileInput, FileLock2, FileOutput, FileSearch, FileText,
   FileType, FilePlus2, Hash, Highlighter, ImageDown, KeyRound, Minimize2, PenLine, Redo2, RotateCcw, RotateCw,
   ScanText, Scissors, Signature, SquareDashedMousePointer, Stamp, Trash2, Undo2, Wrench, ZoomIn,
   ZoomOut, ClipboardList, FileBadge, Gauge, FileCode2, Images, Eraser, ScanSearch, Crop, Scaling, LayoutPanelLeft,
   BookOpen, PanelTop, Barcode, ImageUp, ClipboardPaste, Presentation, MoonStar, Columns2, Accessibility, Workflow, FileSpreadsheet, Sparkles, GraduationCap, ScanLine, FileX2, ArrowRightLeft, CornerUpLeft, CornerUpRight,
 } from 'lucide-react'
+import { useWorkspace } from '../store/workspace'
+import { useCompare } from '../compare/store'
 import { engine } from '../engine/client'
 import { useDocuments, type Mode } from '../store/documents'
 import { useServerTool } from '../server/store'
@@ -197,6 +199,13 @@ export const tools: ToolDefinition[] = [
   { id: 'pageNumbers', category: 'pages', icon: Hash, runsOn: 'client', featured: true, needsDoc: true, run: dialog('pageNumbers') },
   { id: 'headerFooter', category: 'pages', icon: PanelTop, runsOn: 'client', needsDoc: true, run: dialog('headerFooter') },
   { id: 'bates', category: 'security', icon: Barcode, runsOn: 'client', needsDoc: true, run: dialog('bates') },
+  { id: 'snapshot', category: 'view', icon: Camera, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().start('snapshot') },
+  { id: 'measure', category: 'view', icon: Ruler, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().start('measure') },
+  { id: 'revisions', category: 'file', icon: History, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().open('revisions') },
+  { id: 'compareOriginal', category: 'compare', icon: FileDiff, runsOn: 'client', needsDoc: true, run: () => useCompare.getState().compareOriginal() },
+  { id: 'duplicates', category: 'pages', icon: Files, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().open('duplicates') },
+  { id: 'sizeReport', category: 'inspect', icon: ChartPie, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().open('sizeReport') },
+  { id: 'targetSize', category: 'optimize', icon: FileDown, runsOn: 'client', needsDoc: true, run: () => useWorkspace.getState().open('targetSize') },
 ]
 
 export const toolById = (id: string) => tools.find((t) => t.id === id)

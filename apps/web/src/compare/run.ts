@@ -2,13 +2,16 @@ import type * as M from 'mupdf'
 import type { Box } from '../engine/types'
 import { compareWords, type Change, type CompareOptions, type CompareResult, type Word } from './diff'
 import { pageWords } from './extract'
-import { visualDiff } from './visual'
+import { maskRegions, visualDiff } from './visual'
 
 export type RunOptions = CompareOptions & {
   /** Попиксельное сравнение изображений, рисунков и сканов на сопоставленных страницах. */
   visual?: boolean
   /** Сравниваем все пиксели, включая текст. Каждое видимое отличие попадает в список. */
   pixel?: boolean
+  regions?: Box[]
+  /** При сравнении с исходником также показываем изменения пустых страниц и повороты. */
+  reviewEdits?: boolean
 }
 
 /**
@@ -49,12 +52,22 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
   const [na, nb] = [a.countPages(), b.countPages()]
   const total = na + nb
   let done = 0
-  function* extract(doc: M.PDFDocument, n: number): Generator<number, Word[][]> {
+  const layoutA: { bounds: Box; rotation: number }[] = []
+  const layoutB: typeof layoutA = []
+  function* extract(doc: M.PDFDocument, n: number, layout: typeof layoutA): Generator<number, Word[][]> {
     const perPage: Word[][] = []
     for (let i = 0; i < n; i++) {
       const page = doc.loadPage(i)
       try {
-        perPage.push(pageWords(page, i))
+        const words = pageWords(page, i)
+        const bounds = page.getBounds()
+        if (opts.reviewEdits) layout.push({ bounds, rotation: doc.findPage(i).getInheritable('Rotate').asNumber() })
+        const [x, y, right, bottom] = bounds
+        perPage.push(!opts.regions?.length ? words : words.filter(({ box }) => {
+          const cx = ((box[0] + box[2]) / 2 - x) / (right - x)
+          const cy = ((box[1] + box[3]) / 2 - y) / (bottom - y)
+          return !opts.regions!.some(([l, t, r, b]) => cx >= l && cx <= r && cy >= t && cy <= b)
+        }))
       } finally {
         page.destroy()
       }
@@ -62,15 +75,32 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
     }
     return perPage
   }
-  const wa = yield* extract(a, na)
-  const wb = yield* extract(b, nb)
+  const wa = yield* extract(a, na, layoutA)
+  const wb = yield* extract(b, nb, layoutB)
   const result = compareWords(wa.flat(), wb.flat(), na, nb, opts)
   yield 0.5
   if (opts.visual !== false || opts.pixel) {
-    const both = result.pairs.filter((p) => p.a !== null && p.b !== null) as { a: number; b: number }[]
+    // У пустой страницы нет слов. Поворот может сохранить все слова, но изменить размеры и помешать
+    // попиксельному сравнению пары.
+    const geometry = new Set<number>()
+    if (opts.reviewEdits) {
+      for (const { a: pa, b: pb } of result.pairs) {
+        if (pa !== null && pb !== null) {
+          const left = layoutA[pa], right = layoutB[pb]
+          if (left.rotation === right.rotation && left.bounds.every((v, i) => Math.abs(v - right.bounds[i]) <= 1)) continue
+          geometry.add(pa)
+        } else if (result.changes.some((c) => (pa === null ? c.b : c.a).some((part) => part.page === (pa ?? pb)))) continue
+        result.changes.push({
+          id: 0, kind: 'visual', aText: '', bText: '',
+          a: pa === null ? [] : [{ page: pa, boxes: [layoutA[pa].bounds] }],
+          b: pb === null ? [] : [{ page: pb, boxes: [layoutB[pb].bounds] }],
+        })
+      }
+    }
+    const both = result.pairs.filter((p) => p.a !== null && p.b !== null && !geometry.has(p.a)) as { a: number; b: number }[]
     for (const [k, pair] of both.entries()) {
       const ignoreText = !opts.pixel
-      for (const box of visualPair(lib, a, b, pair.a, pair.b, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [])) {
+      for (const box of visualPair(lib, a, b, pair.a, pair.b, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [], opts.regions ?? [], !!opts.reviewEdits)) {
         result.changes.push({ id: 0, kind: 'visual', a: [{ page: pair.a, boxes: [box] }], b: [{ page: pair.b, boxes: [box] }], aText: '', bText: '' })
       }
       yield 0.5 + ((k + 1) / both.length) * 0.5
@@ -83,7 +113,7 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
 /** Выбранная ширина даёт достаточно деталей для штампов и картинок без лишних вычислений. */
 const VISUAL_WIDTH = 700
 
-function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: number, pb: number, wordsA: Word[], wordsB: Word[]): Box[] {
+function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: number, pb: number, wordsA: Word[], wordsB: Word[], regions: Box[], annotations: boolean): Box[] {
   const pageA = a.loadPage(pa)
   const pageB = b.loadPage(pb)
   try {
@@ -94,7 +124,7 @@ function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: numbe
     if (Math.abs(w - (rb[2] - rb[0])) > 1 || Math.abs(h - (rb[3] - rb[1])) > 1) return []
     const scale = VISUAL_WIDTH / w
     const render = (page: M.PDFPage, r: M.Rect) =>
-      page.toPixmap(lib.Matrix.concat(lib.Matrix.translate(-r[0], -r[1]), lib.Matrix.scale(scale, scale)), lib.ColorSpace.DeviceRGB, true, false)
+      page.toPixmap(lib.Matrix.concat(lib.Matrix.translate(-r[0], -r[1]), lib.Matrix.scale(scale, scale)), lib.ColorSpace.DeviceRGB, true, annotations)
     const pxA = render(pageA, ra)
     const pxB = render(pageB, rb)
     try {
@@ -105,6 +135,7 @@ function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: numbe
       const pad = 2
       const toPx = (bx: Box, r: M.Rect): Box => [(bx[0] - r[0]) * scale - pad, (bx[1] - r[1]) * scale - pad, (bx[2] - r[0]) * scale + pad, (bx[3] - r[1]) * scale + pad]
       const ignore = [...wordsA.map((wd) => toPx(wd.box, ra)), ...wordsB.map((wd) => toPx(wd.box, rb))]
+      maskRegions(pxA.getPixels(), pxB.getPixels(), width, height, regions)
       return visualDiff({ a: pxA.getPixels(), b: pxB.getPixels(), width, height, ignore }).map(
         (px): Box => [px[0] / scale + ra[0], px[1] / scale + ra[1], px[2] / scale + ra[0], px[3] / scale + ra[1]],
       )

@@ -19,3 +19,10 @@ export function nextSelection(prev: number[], index: number, e: { shiftKey: bool
   if (e.ctrlKey || e.metaKey) return prev.includes(index) ? prev.filter((p) => p !== index) : [...prev, index]
   return [index]
 }
+
+/** Координаты относительно отображаемой страницы, включая перетаскивание за её пределы. */
+export function fraction(e: React.PointerEvent<HTMLElement>): [number, number] {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const clamp = (v: number) => Math.max(0, Math.min(1, v))
+  return [clamp((e.clientX - rect.left) / rect.width), clamp((e.clientY - rect.top) / rect.height)]
+}

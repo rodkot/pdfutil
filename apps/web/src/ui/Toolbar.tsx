@@ -204,7 +204,7 @@ function PageInput({ current, total }: { current: number; total: number }) {
         }}
         aria-label="Page number"
       />
-      <span className="text-[var(--muted)]">/ {total}</span>
+      <span className="whitespace-nowrap text-[var(--muted)]">/ {total}</span>
     </span>
   )
 }

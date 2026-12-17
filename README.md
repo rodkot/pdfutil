@@ -76,6 +76,15 @@ There is no file storage, no job store and no queue on the server.
 | Facsimile: a per-device library of signature and seal images (from a scan, the signature pad or the clipboard; paper knocked out to transparency, trimmed), placed on a page with a click, moved and resized by hand, stamped as page content on one page, all pages or a list in one undo step; stored encrypted (non-extractable AES-GCM key in IndexedDB), never sent anywhere, erased with everything else | ✅ |
 | Batch processing: several files through a chain of steps (stamps, crop, resize, N-up, sanitise, rotate, compress, OCR, PDF/A, protect), presets, ZIP or tabs | ✅ |
 
+## Workspace tools
+
+- Switch document tabs to return to the same zoom and scroll position. Open **Edit history** to restore an earlier step or move forward again. A new edit replaces the later steps.
+- In the command palette (Ctrl+K), select a star to pin or unpin a tool. Only tool identifiers are saved in browser preferences.
+- In **Snapshot**, drag a rectangle in either direction to copy a PNG or download it. In **Ruler**, drag to measure from the top-left origin in mm, cm, pt or CSS px (96 per inch). Click to place temporary horizontal or vertical guides. Press Escape to exit.
+- **Compare with original** opens the current revision beside its original without a second document tab. In comparison setup, open **Exclude regions** and draw on the preview to ignore recurring areas on both sides. Relative rectangles apply to all pages, filtering word centers and pixel changes. Structural inspection still covers the entire file. Exclusions do not redact the documents.
+- **Find duplicates** proposes visually similar pages from small renders. Check the copies before selecting them in the page grid. A full visual match can still have different hidden fields or metadata.
+- **Size breakdown** counts encoded image, font, attachment and page content streams once each. Other bytes include dictionaries, cross-reference data and previous revisions. **Compress to size** tries progressively smaller profiles locally, preserving the source. The tool reports an unmet limit and offers the smallest copy if it saves bytes. Rewriting a signed file invalidates existing signatures.
+
 ## Layout
 
 ```

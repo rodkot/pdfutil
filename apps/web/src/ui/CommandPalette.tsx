@@ -1,3 +1,5 @@
+import { Star } from 'lucide-react'
+import { useWorkspace } from '../store/workspace'
 import { Command } from 'cmdk'
 import { useTranslation } from 'react-i18next'
 import { useDocuments } from '../store/documents'
@@ -10,7 +12,8 @@ const ORDER: Category[] = ['file', 'view', 'pages', 'annotate', 'edit', 'forms',
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
-  const hasDoc = useDocuments((s) => !!s.activeId)
+  const hasDoc = useDocuments((s) => s.docs.some((d) => d.id === s.activeId && !d.info.needsPassword))
+  const { favorites, toggleFavorite } = useWorkspace()
   const localOnly = usePrivacy((s) => s.localOnly)
   if (!open) return null
   return (
@@ -32,6 +35,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               <Command.Group key={cat} heading={t(`cat.${cat}`)}>
                 {items.map((tool) => {
                   const disabled = tool.soon || (tool.needsDoc && !hasDoc) || (localOnly && tool.runsOn === 'server')
+                  const pinned = favorites.includes(tool.id)
+                  const label = t(pinned ? 'workspace.unpin' : 'workspace.pin') + ' · ' + t(`tool.${tool.id}`)
                   return (
                     <Command.Item
                       key={tool.id}
@@ -48,6 +53,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                       <span className="flex-1">{t(`tool.${tool.id}`)}</span>
                       {tool.soon && <span className="text-xs text-[var(--muted)]">{t('home.soon')}</span>}
                       {tool.shortcut && <kbd className="text-xs text-[var(--muted)]">{formatShortcut(tool.shortcut)}</kbd>}
+                      {!tool.soon && <button type="button" className="rounded p-1 hover:text-[var(--accent)]"
+                        aria-label={label} title={label} aria-pressed={pinned}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation() }}
+                        onClick={(e) => { e.stopPropagation(); toggleFavorite(tool.id) }}>
+                        <Star size={15} fill={pinned ? 'currentColor' : 'none'} />
+                      </button>}
                     </Command.Item>
                   )
                 })}

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { OpenDoc } from '../store/documents'
 import type { CompareResult } from './diff'
 
-const worker = vi.hoisted(() => ({ compare: vi.fn(), cancelCompare: vi.fn(async () => {}), close: vi.fn(async () => {}) }))
+const worker = vi.hoisted(() => ({ openOriginal: vi.fn(), compare: vi.fn(), cancelCompare: vi.fn(async () => {}), close: vi.fn(async () => {}) }))
 vi.mock('../engine/client', () => ({ engine: () => worker, invalidateRenders: vi.fn() }))
 vi.mock('../store/session', () => ({ deleteDoc: vi.fn(async () => {}) }))
 vi.mock('../i18n', () => ({ default: { t: (key: string) => key } }))
@@ -49,4 +49,14 @@ it.each(['resolve', 'reject'])('ignores late progress and %s after a compared do
   else reject(new Error('document closed'))
   await running
   expect(useCompare.getState()).toMatchObject({ status: 'idle', progress: 0, result: null, error: null, versions: null, bId: null })
+})
+
+it('releases the temporary original on close and resets exclusions for a new pair', async () => {
+  worker.openOriginal.mockResolvedValue(document('initial').info)
+  await useCompare.getState().compareOriginal()
+  expect(useCompare.getState()).toMatchObject({ aId: 'initial', bId: 'b', result })
+  useCompare.getState().set({ regions: [[0, 0, 1, 0.2]] })
+  useDocuments.getState().close('b')
+  expect(worker.close).toHaveBeenCalledWith('initial')
+  expect(useCompare.getState()).toMatchObject({ original: null, result: null, regions: [] })
 })
