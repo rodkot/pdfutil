@@ -32,6 +32,9 @@ test('images show pixel size and resolution, and open in the object browser', as
   const [x, y] = await pagePoint(page, 0, 450, 640)
   await page.mouse.click(x, y)
   await expect(details(page)).toContainText('40 × 32')
+  // Размеры изображения и объём в байтах имеют одинаковую русскую подпись, но расположены в разных
+  // строках.
+  await expect(details(page).locator('dt').filter({ hasText: /^Размер$/ })).toHaveCount(2)
   await expect(details(page)).toContainText('29')
   await details(page).getByRole('button', { name: /Открыть объект/ }).click()
   await expect(page.getByRole('tab', { name: 'Объекты' })).toHaveAttribute('aria-selected', 'true')

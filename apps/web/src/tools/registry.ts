@@ -19,8 +19,8 @@ import { useView } from '../viewer/viewSettings'
 import { goBack, goForward } from '../viewer/navigation'
 import { downloadXfdf, importXfdfFile } from '../annotate/xfdfFiles'
 import { useBatch } from './batch/store'
-import { useWhatsNew } from '../ui/WhatsNew'
-import { useTour } from '../ui/Tour'
+import { useWhatsNew } from '../store/whatsNew'
+import { useTour } from '../store/tour'
 
 export type Category =
   | 'file' | 'view' | 'pages' | 'annotate' | 'edit' | 'forms' | 'compare' | 'inspect' | 'convert' | 'ocr' | 'optimize' | 'security'

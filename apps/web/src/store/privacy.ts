@@ -69,3 +69,9 @@ export class LocalOnlyError extends Error {
 export function assertNetworkAllowed() {
   if (usePrivacy.getState().localOnly) throw new LocalOnlyError()
 }
+
+export const usePrivacyDialog = create<{ open: boolean; show(): void; hide(): void }>((set) => ({
+  open: false,
+  show: () => set({ open: true }),
+  hide: () => set({ open: false }),
+}))

@@ -11,7 +11,9 @@ import { buildReport } from './report'
 import { ALL_KINDS, useCompare } from './store'
 import { Exclusions } from './Exclusions'
 import { StructureView } from './StructureView'
-import { createPageInspect, detailRows, ObjectDetails, ObjectsLayer, type Picked } from '../inspect/PageObjectsTab'
+import { detailRows } from '../inspect/detailRows'
+import { createPageInspect, type Picked } from '../inspect/pageInspectStore'
+import { ObjectDetails, ObjectsLayer } from '../inspect/PageObjectsTab'
 import type { PageObject } from '../inspect/pageObjects'
 
 const GAP = 16
@@ -366,9 +368,9 @@ function InspectPanel({ a, b }: { a: OpenDoc; b: OpenDoc }) {
   // Различающиеся строки свойств для двух объектов одного типа.
   const differs = useMemo(() => {
     if (!shownA || !shownB || shownA.object.kind !== shownB.object.kind) return undefined
-    const ra = new Map(detailRows(shownA.object, shownA.page, a, t).map(([k, , plain]) => [k, plain]))
-    const rb = new Map(detailRows(shownB.object, shownB.page, b, t).map(([k, , plain]) => [k, plain]))
-    return new Set([...ra.keys()].filter((k) => k !== t('objects.page') && ra.get(k) !== rb.get(k)))
+    const ra = new Map(detailRows(shownA.object, shownA.page, a, t).map(({ key, plain }) => [key, plain]))
+    const rb = new Map(detailRows(shownB.object, shownB.page, b, t).map(({ key, plain }) => [key, plain]))
+    return new Set([...ra.keys()].filter((k) => k !== 'objects.page' && ra.get(k) !== rb.get(k)))
   }, [shownA, shownB, a, b, t])
 
   useEffect(() => () => {

@@ -1,21 +1,14 @@
 import { Laptop, Lock, Server, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { create } from 'zustand'
 import { useDocuments } from '../store/documents'
-import { usePrivacy } from '../store/privacy'
+import { usePrivacy, usePrivacyDialog } from '../store/privacy'
 import { wipeAll } from '../store/session'
 import { wipeFacsimiles } from '../facsimile/store'
 import { tools } from '../tools/registry'
 
-export const usePrivacyDialog = create<{ open: boolean; show(): void; hide(): void }>((set) => ({
-  open: false,
-  show: () => set({ open: true }),
-  hide: () => set({ open: false }),
-}))
-
 /** Удаляет с устройства документы и запомненные настройки инструментов. */
-export async function wipeEverything() {
+async function wipeEverything() {
   const s = useDocuments.getState()
   for (const d of [...s.docs]) s.close(d.id)
   await wipeAll()

@@ -5,10 +5,9 @@ import { tools, type ToolDefinition } from '../tools/registry'
 import { useDocuments } from '../store/documents'
 import { pickFiles } from './files'
 import { toolFilter } from './filter'
-import { usePrivacy } from '../store/privacy'
-import { usePrivacyDialog } from './PrivacyDialog'
-import { useWhatsNew } from './WhatsNew'
-import { useTour } from './Tour'
+import { usePrivacy, usePrivacyDialog } from '../store/privacy'
+import { useWhatsNew } from '../store/whatsNew'
+import { useTour } from '../store/tour'
 
 /** Начальный экран с областью загрузки и поиском по всем инструментам. */
 export function Home() {

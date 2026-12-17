@@ -1,4 +1,3 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, ArrowUp, BookmarkPlus, ChevronDown, ChevronRight, Crosshair, IndentDecrease, IndentIncrease, Info, Layers, List, Paperclip, Pencil, Plus, Search, LayoutGrid, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +8,7 @@ import { gotoPage } from './navigation'
 import { indentAt, insertAt, moveAt, nodeAt, outdentAt, removeAt, updateAt, type Path } from './outlineEdit'
 import { nextSelection } from './selection'
 import { Thumbnail } from './Thumbnail'
+import { useVirtualRows } from './useVirtualRows'
 import { AttachmentsPanel, LayersPanel } from './DocPanels'
 
 type Tab = 'thumbs' | 'outline' | 'search' | 'files' | 'layers' | 'info'
@@ -68,7 +68,7 @@ function ThumbStrip({ doc }: { doc: OpenDoc }) {
   const setSelection = useDocuments((s) => s.setSelection)
   const ref = useRef<HTMLDivElement>(null)
   const pages = doc.info.pages
-  const v = useVirtualizer({
+  const { items, totalSize, scrollToIndex } = useVirtualRows({
     count: pages.length,
     getScrollElement: () => ref.current,
     estimateSize: (i) => (pages[i].height * THUMB_W) / pages[i].width + 40,
@@ -77,13 +77,13 @@ function ThumbStrip({ doc }: { doc: OpenDoc }) {
 
   // При прокрутке основного окна сохраняем текущую страницу в видимой области.
   useEffect(() => {
-    v.scrollToIndex(currentPage, { align: 'auto' })
-  }, [currentPage, v])
+    scrollToIndex(currentPage, { align: 'auto' })
+  }, [currentPage, scrollToIndex])
 
   return (
     <div ref={ref} className="h-full overflow-auto">
-      <div style={{ height: v.getTotalSize(), position: 'relative' }}>
-        {v.getVirtualItems().map((it) => {
+      <div style={{ height: totalSize, position: 'relative' }}>
+        {items.map((it) => {
           const i = it.index
           const selected = selection.includes(i)
           return (
@@ -154,13 +154,11 @@ interface ItemProps {
 function OutlineItem({ node, depth, path, tree, editing, currentPage, labels, onChange, newNode }: ItemProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(depth === 0)
-  const [title, setTitle] = useState(node.title)
-  useEffect(() => setTitle(node.title), [node.title])
   const hasChildren = node.children.length > 0
-  const commitTitle = () => {
-    const clean = title.trim()
+  const commitTitle = (input: HTMLInputElement) => {
+    const clean = input.value.trim()
+    input.value = clean || node.title
     if (clean && clean !== node.title) onChange(updateAt(tree, path, { title: clean }))
-    else setTitle(node.title)
   }
   const where = node.page !== null ? t('outline.page', { page: labels[node.page]?.label ?? node.page + 1 }) : node.uri ? t('outline.external') : '—'
   const act = (label: string, icon: React.ReactNode, run: () => void, disabled = false) => (
@@ -175,13 +173,13 @@ function OutlineItem({ node, depth, path, tree, editing, currentPage, labels, on
         {editing ? (
           <input
             className="input min-w-0 flex-1 px-1 py-0.5 text-sm"
-            value={title}
+            key={node.title}
+            defaultValue={node.title}
             aria-label={t('outline.rename')}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={commitTitle}
+            onBlur={(e) => commitTitle(e.currentTarget)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-              if (e.key === 'Escape') setTitle(node.title)
+              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Escape') e.currentTarget.value = node.title
             }}
           />
         ) : (
@@ -223,7 +221,7 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
   const s = useSearch()
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsRef = useRef<HTMLUListElement>(null)
-  const results = useVirtualizer({
+  const { items, totalSize, scrollToIndex, measureElement } = useVirtualRows({
     count: s.hits.length,
     getScrollElement: () => resultsRef.current,
     estimateSize: () => 80,
@@ -249,9 +247,9 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
     const hit = s.hits[s.active]
     if (hit) {
       gotoPage({ page: hit.page, y: hit.boxes[0][1] })
-      results.scrollToIndex(s.active, { align: 'auto' })
+      scrollToIndex(s.active, { align: 'auto' })
     }
-  }, [s.hits, s.active, results])
+  }, [s.hits, s.active, scrollToIndex])
 
   return (
     <div className="flex h-full flex-col">
@@ -282,11 +280,11 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
         </div>
       </div>
       <ul ref={resultsRef} className="min-h-0 flex-1 overflow-auto text-sm">
-        <li aria-hidden="true" style={{ height: results.getVirtualItems()[0]?.start ?? 0 }} />
-        {results.getVirtualItems().map((item) => {
+        <li aria-hidden="true" style={{ height: items[0]?.start ?? 0 }} />
+        {items.map((item) => {
           const i = item.index
           const h = s.hits[i]
-          return <li key={i} data-index={i} ref={results.measureElement}>
+          return <li key={i} data-index={i} ref={measureElement}>
             <button
               onClick={() => useSearch.setState({ active: i })}
               className={`w-full px-3 py-1.5 text-left hover:bg-[var(--hover)] ${i === s.active ? 'bg-[var(--hover)] font-medium' : ''}`}
@@ -298,7 +296,7 @@ function SearchPanel({ doc }: { doc: OpenDoc }) {
             </button>
           </li>
         })}
-        <li aria-hidden="true" style={{ height: results.getTotalSize() - (results.getVirtualItems().at(-1)?.end ?? 0) }} />
+        <li aria-hidden="true" style={{ height: totalSize - (items.at(-1)?.end ?? 0) }} />
       </ul>
     </div>
   )

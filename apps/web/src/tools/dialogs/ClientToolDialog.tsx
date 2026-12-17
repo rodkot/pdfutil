@@ -32,7 +32,7 @@ function remember(spec: DialogSpec, v: Values) {
 }
 
 /** Строка «1-3, 5» из индексов с отсчётом от нуля. */
-export function formatRanges(pages: number[]): string {
+function formatRanges(pages: number[]): string {
   const s = [...pages].sort((a, b) => a - b)
   const out: string[] = []
   for (let i = 0; i < s.length; ) {

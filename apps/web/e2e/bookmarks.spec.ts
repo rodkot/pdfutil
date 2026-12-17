@@ -21,7 +21,13 @@ test('bookmarks are added, renamed, nested, retargeted and deleted; the file kee
   await page.getByRole('button', { name: 'Изменить' }).click()
   // Переименуем новую закладку.
   const input = outline.locator('[data-outline-title="Страница 3"] input')
-  await input.fill('Реквизиты')
+  await input.fill('Черновик')
+  await input.press('Escape')
+  await expect(input).toHaveValue('Страница 3')
+  await input.fill('   ')
+  await input.blur()
+  await expect(input).toHaveValue('Страница 3')
+  await input.fill('  Реквизиты  ')
   await input.press('Enter')
   await expect(outline.locator('[data-outline-title="Реквизиты"]')).toBeVisible()
   // Вложим закладку в предыдущий узел «Глава 3. Подписи», затем перенесём «Срок» на верхний уровень.

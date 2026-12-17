@@ -54,19 +54,17 @@ export function FacsimileView({ doc }: { doc: OpenDoc }) {
   )
 }
 
-/**
- * Создаём и освобождаем объектный URL сохранённого PNG внутри эффекта. При повторном запуске в
- * StrictMode получаем новый адрес.
- */
-function useImageUrl(png: Uint8Array | undefined): string | undefined {
-  const [url, setUrl] = useState<string>()
+/** Сохраняем URL объекта, пока изображение смонтировано. */
+function FacsimileImage({ png, className, opacity }: { png: Uint8Array; className: string; opacity?: number }) {
+  const ref = useRef<HTMLImageElement>(null)
   useEffect(() => {
-    if (!png) return setUrl(undefined)
-    const u = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))
-    setUrl(u)
-    return () => URL.revokeObjectURL(u)
+    const image = ref.current
+    if (!image) return
+    const url = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))
+    image.src = url
+    return () => URL.revokeObjectURL(url)
   }, [png])
-  return url
+  return <img ref={ref} alt="" draggable={false} className={className} style={{ opacity }} />
 }
 
 /** Встраивает изображение из предпросмотра в содержимое выбранных страниц. */
@@ -92,7 +90,6 @@ function FacsimileLayer({ index, page, zoom }: { index: number; page: PageInfo; 
   const selectedId = useFacsimiles((s) => s.selectedId)
   const item = items.find((i) => i.id === selectedId) ?? null
   const { page: placedPage, rect, opacity, set } = usePlacement()
-  const url = useImageUrl(item?.png)
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ kind: 'move' | 'resize'; start: [number, number]; rect: Box } | null>(null)
   const shown = placedPage === index && rect && item ? rect : null
@@ -150,7 +147,7 @@ function FacsimileLayer({ index, page, zoom }: { index: number; page: PageInfo; 
       data-testid={`facsimile-layer-${index}`}
       onPointerDown={put}
     >
-      {shown && url && (
+      {shown && item && (
         <div
           className="absolute cursor-move rounded border border-dashed border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
           style={px(shown)}
@@ -160,7 +157,7 @@ function FacsimileLayer({ index, page, zoom }: { index: number; page: PageInfo; 
           onPointerMove={onHandleMove}
           onPointerUp={onHandleUp}
         >
-          <img src={url} alt="" draggable={false} className="pointer-events-none h-full w-full select-none" style={{ opacity }} />
+          <FacsimileImage png={item.png} className="pointer-events-none h-full w-full select-none" opacity={opacity} />
           <div
             className="absolute -right-1.5 -bottom-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-[var(--accent)]"
             data-testid="facsimile-resize"
@@ -299,12 +296,11 @@ function Card({ item, selected, onSelect, onRemove, onChange }: {
   onChange(patch: Partial<Pick<Facsimile, 'name' | 'kind' | 'widthMm'>>): void
 }) {
   const { t } = useTranslation()
-  const url = useImageUrl(item.png)
   return (
     <li className={`rounded-lg border p-2 ${selected ? 'border-[var(--accent)] bg-[var(--accent)]/10' : 'border-[var(--border)]'}`} data-testid="facsimile-card" data-selected={selected || undefined}>
       <button className="flex w-full items-center gap-3 text-left" onClick={onSelect} aria-pressed={selected} aria-label={item.name}>
         <span className="flex h-14 w-24 shrink-0 items-center justify-center rounded bg-white p-1">
-          {url && <img src={url} alt="" className="max-h-full max-w-full object-contain" />}
+          <FacsimileImage png={item.png} className="max-h-full max-w-full object-contain" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{item.name}</span>

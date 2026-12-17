@@ -89,12 +89,10 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
   const { tool, style, selected, stamp, setTool, setStyle, setStamp } = useAnnotate()
   const apply = useDocuments((s) => s.apply)
   const [stampMenu, setStampMenu] = useState(false)
-  const [pad, setPad] = useState(false)
+  const [editingSignature, setEditingSignature] = useState(false)
   // Перед установкой подписи нужен рисунок, в том числе при вызове с клавиатуры.
   const hasHandwriting = useHandwriting((s) => !!s.value)
-  useEffect(() => {
-    if (tool === 'signature' && !hasHandwriting) setPad(true)
-  }, [tool, hasHandwriting])
+  const showPad = editingSignature || (tool === 'signature' && !hasHandwriting)
 
   // Каждое изменение стиля применяется и к выделенной аннотации и отменяется отдельно.
   const restyle = (patch: Partial<{ color: Rgb; fill: Rgb | null; opacity: number; width: number; fontSize: number }>) => {
@@ -115,7 +113,7 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
             aria-pressed={tool === id}
             title={`${t(`annot.tool.${id}`)} (${key})`}
             aria-label={t(`annot.tool.${id}`)}
-            onClick={() => (id === 'stamp' ? setStampMenu((v) => !v) : id === 'signature' ? setPad(true) : setTool(id))}
+            onClick={() => (id === 'stamp' ? setStampMenu((v) => !v) : id === 'signature' ? setEditingSignature(true) : setTool(id))}
           >
             <Icon size={18} />
           </button>
@@ -130,7 +128,12 @@ function AnnotateBar({ doc }: { doc: OpenDoc }) {
           )}
         </div>
       ))}
-      {pad && <SignaturePad onCancel={() => { setPad(false); if (!useHandwriting.getState().value) setTool('select') }} onDone={() => { setPad(false); setTool('signature') }} />}
+      {showPad && (
+        <SignaturePad
+          onCancel={() => { setEditingSignature(false); if (!hasHandwriting) setTool('select') }}
+          onDone={() => { setEditingSignature(false); setTool('signature') }}
+        />
+      )}
       <span className="sep" />
       <div className="flex items-center gap-1" role="radiogroup" aria-label={t('annot.color')}>
         {PALETTE.map((c) => (

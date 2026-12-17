@@ -15,19 +15,20 @@ const STATUS_CLASS: Record<ItemStatus, string> = {
 /** Различия свойств, шрифтов, полей, аннотаций, закладок, вложений, слоёв и страниц. */
 export function StructureView({ a, b }: { a: OpenDoc; b: OpenDoc }) {
   const { t } = useTranslation()
-  const [diff, setDiff] = useState<StructDiff | null>(null)
+  const revision = JSON.stringify([a.id, a.version, b.id, b.version])
+  const [result, setResult] = useState<{ revision: string; diff: StructDiff }>()
   const [all, setAll] = useState(false)
 
   useEffect(() => {
     let live = true
-    setDiff(null)
-    engine().compareStructure(a.id, b.id).then((d) => live && setDiff(d), () => {})
+    engine().compareStructure(a.id, b.id).then((diff) => live && setResult({ revision, diff }), () => {})
     return () => {
       live = false
     }
-  }, [a.id, a.version, b.id, b.version])
+  }, [a.id, b.id, revision])
 
-  if (!diff) return <div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin text-[var(--muted)]" /></div>
+  if (result?.revision !== revision) return <div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin text-[var(--muted)]" /></div>
+  const { diff } = result
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-[var(--bg)] p-4" data-testid="structure-diff">

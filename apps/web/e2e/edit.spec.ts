@@ -31,6 +31,8 @@ test('warns about a substituted font, changes style, and undo restores the origi
   await expect(page.getByText(/нет символов .*Щ.* будет использован Helvetica/)).toBeVisible()
   await page.getByRole('combobox', { name: 'Шрифт' }).selectOption('Times-Bold')
   await page.getByLabel('Кегль').fill('16')
+  await expect(editor(page)).toHaveCSS('font-weight', '700')
+  await expect(editor(page)).toHaveCSS('font-family', /Times New Roman/)
   await page.getByRole('button', { name: 'Применить' }).click()
   await expect(block(page, 'Щука — первая!')).toHaveCount(1)
   await page.keyboard.press('Control+z')

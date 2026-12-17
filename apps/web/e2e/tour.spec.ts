@@ -41,6 +41,7 @@ test('the tour can be replayed to the end from the home page', async ({ page }) 
   for (const step of ['drop', 'tools', 'palette', 'privacy', 'modes', 'done']) {
     await page.keyboard.press('ArrowRight')
     await expect(tour).toHaveAttribute('data-step', step)
+    if (step === 'modes' || step === 'done') await expect(tour.getByTestId('tour-spotlight')).toHaveCount(0)
   }
   await page.getByRole('button', { name: 'Начать работу' }).click()
   await expect(tour).toHaveCount(0)

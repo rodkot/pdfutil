@@ -71,7 +71,7 @@ export const useEdit = create<EditState>((set) => ({
 }))
 
 /** Набор шрифтов CSS для отображения в редакторе текста, близкого к шрифту PDF. */
-export function cssFont(name: string): string {
+export function cssFont(name: string): React.CSSProperties {
   const n = name.replace(/^[A-Z]{6}\+/, '')
   const weight = /bold|black|heavy|semibold/i.test(n) ? 'bold' : 'normal'
   const style = /italic|oblique/i.test(n) ? 'italic' : 'normal'
@@ -82,5 +82,5 @@ export function cssFont(name: string): string {
       : /dejavu/i.test(n)
         ? '"DejaVu Sans", Verdana, sans-serif'
         : 'Helvetica, Arial, sans-serif'
-  return `${style} ${weight} 1em ${family}`
+  return { fontStyle: style, fontWeight: weight, fontFamily: family }
 }

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { buildCms } from '../src/sign/cms'
 import { GOST_OID } from '../src/sign/gost'
 import { loadPkcs12 } from '../src/sign/pkcs12'

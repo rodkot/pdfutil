@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import * as mupdf from 'mupdf'
 import { fileURLToPath } from 'node:url'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../../tests/fixtures/${name}`, import.meta.url))
@@ -43,6 +44,35 @@ test('searches text case-insensitively and highlights hits', async ({ page }) =>
   await expect(page.getByText('2 совпадений')).toBeVisible()
   await expect(page.locator('.hl-active')).toHaveCount(1)
   await expect(page.getByLabel('Page number')).toHaveValue('2')
+})
+
+test('thumbnail and grid rows follow scrolling through a long PDF', async ({ page }) => {
+  const pdf = new mupdf.PDFDocument()
+  for (let i = 0; i < 72; i++) pdf.insertPage(-1, pdf.addPage([0, 0, 595, 842], 0, {}, ''))
+  const buffer = Buffer.from(pdf.saveToBuffer('').asUint8Array())
+  pdf.destroy()
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Перетащите PDF/ }).click()
+  await (await chooser).setFiles({ name: 'long.pdf', mimeType: 'application/pdf', buffer })
+
+  const sidebar = page.locator('.sidebar')
+  await expect(sidebar.getByRole('button', { name: '1', exact: true })).toBeVisible()
+  const last = sidebar.getByRole('button', { name: '72', exact: true })
+  await expect(last).toHaveCount(0)
+  await sidebar.locator('.overflow-auto').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await last.click()
+  await expect(page.getByLabel('Page number')).toHaveValue('72')
+
+  await page.getByRole('tab', { name: 'Страницы', exact: true }).click()
+  const cards = page.locator('[draggable=true]')
+  await expect(cards.first()).toHaveText('1')
+  await cards.first().evaluate((el) => {
+    const grid = el.closest('.overflow-auto')!
+    grid.scrollTo(0, grid.scrollHeight)
+  })
+  await expect(cards.last()).toHaveText('72')
+  await expect(cards.first()).not.toHaveText('1')
 })
 
 test('page operations with undo/redo and download', async ({ page }) => {

@@ -1,7 +1,6 @@
 import { Copy, ExternalLink, ImageUp, MousePointerClick, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { engine } from '../engine/client'
 import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
@@ -9,47 +8,13 @@ import { pickFiles } from '../ui/files'
 import { imageBytes } from '../ui/images'
 import { Viewer } from '../viewer/Viewer'
 import { gotoPage } from '../viewer/navigation'
+import { detailRows } from './detailRows'
+import { createPageInspect, KINDS, type PageInspectStore, type Picked } from './pageInspectStore'
 import { hitTest, type PageObject, type PageObjectKind } from './pageObjects'
 
-const KINDS: PageObjectKind[] = ['text', 'image', 'vector', 'annotation', 'widget', 'link']
-
 /** Для каждого типа объекта контур, метка и заголовок карточки имеют общий цвет. */
-export const KIND_COLOR: Record<PageObjectKind, string> = {
+const KIND_COLOR: Record<PageObjectKind, string> = {
   text: '59 110 230', image: '142 78 198', vector: '230 140 0', annotation: '229 72 77', widget: '0 150 110', link: '0 140 200',
-}
-
-export interface Picked {
-  page: number
-  object: PageObject
-}
-
-export interface PageInspectState {
-  kinds: PageObjectKind[]
-  showAll: boolean
-  hovered: Picked | null
-  selected: Picked | null
-  /** Объекты по страницам для отображения количества в панели. */
-  counts: Record<number, Partial<Record<PageObjectKind, number>>>
-  /** Загруженные объекты страниц для поиска соответствий при сравнении. */
-  objects: Record<number, PageObject[]>
-  set(p: Partial<Omit<PageInspectState, 'set'>>): void
-}
-
-export type PageInspectStore = UseBoundStore<StoreApi<PageInspectState>>
-
-/**
- * У каждого просмотрщика своё хранилище. В структуре оно одно, при сравнении — по одному на сторону.
- */
-export function createPageInspect(): PageInspectStore {
-  return create<PageInspectState>((set) => ({
-    kinds: KINDS,
-    showAll: false,
-    hovered: null,
-    selected: null,
-    counts: {},
-    objects: {},
-    set: (p) => set(p),
-  }))
 }
 
 const usePageInspect = createPageInspect()
@@ -169,67 +134,6 @@ function ObjectPanel({ doc, onObject }: { doc: OpenDoc; onObject: (ref: number) 
   )
 }
 
-export type DetailRow = [label: string, node: React.ReactNode, plain: string]
-
-/** Строки метаданных объекта. Значение plain используется при сравнении двух сторон. */
-export function detailRows(o: PageObject, pageIndex: number, doc: OpenDoc, t: (k: string, o?: Record<string, unknown>) => string): DetailRow[] {
-  const [x0, y0, x1, y1] = o.bbox
-  const swatch = (c: string | null) => (c ? <span className="inline-flex items-center gap-1.5"><i className="swatch" style={{ background: c }} />{c}</span> : '—')
-  const rows: DetailRow[] = []
-  const add = (label: string, node: React.ReactNode, plain?: string | number | null) =>
-    rows.push([label, node, plain === undefined ? (typeof node === 'string' || typeof node === 'number' ? String(node) : '') : String(plain ?? '')])
-  add(t('objects.page'), doc.info.pages[pageIndex]?.label ?? pageIndex + 1)
-  add(t('objects.position'), `${x0}, ${y0}`)
-  add(t('objects.size'), `${Math.round((x1 - x0) * 100) / 100} × ${Math.round((y1 - y0) * 100) / 100} pt`)
-  switch (o.kind) {
-    case 'text':
-      add(t('objects.font'), o.font)
-      add(t('objects.fontSize'), `${o.size} pt`)
-      add(t('objects.color'), swatch(o.color), o.color)
-      add(t('objects.baseline'), `${o.origin[0]}, ${o.origin[1]}`)
-      add(t('objects.chars'), [...o.text].length)
-      if (o.fontInfo) {
-        add(t('inspect.type'), o.fontInfo.type)
-        add(t('inspect.embedding'), o.fontInfo.embedded ? `${t('inspect.yes')} · ${o.fontInfo.program}${o.fontInfo.subset ? ` · ${t('inspect.subset')}` : ''}` : o.fontInfo.standard14 ? t('inspect.standard14') : t('inspect.notEmbedded'))
-        add(t('inspect.encoding'), o.fontInfo.encoding)
-        add('ToUnicode', o.fontInfo.toUnicode ? '✓' : '—')
-      }
-      break
-    case 'image':
-      add(t('inspect.pixels'), `${o.width} × ${o.height}`)
-      add(t('objects.dpi'), o.dpi[0] === o.dpi[1] ? `${o.dpi[0]}` : `${o.dpi[0]} × ${o.dpi[1]}`)
-      add(t('inspect.colorSpace'), o.colorSpace)
-      add(t('inspect.bits'), o.bitsPerComponent)
-      add(t('inspect.compression'), o.filters?.join(', ') || '—')
-      add(t('inspect.bytes'), o.bytes ? `${(o.bytes / 1024).toFixed(1)} KB` : '—')
-      add(t('inspect.masks'), o.mask ? t('inspect.yes') : t('inspect.no'))
-      break
-    case 'vector':
-      add(t('objects.paint'), o.stroked ? t('objects.stroke') : t('objects.fill'))
-      add(t('objects.color'), swatch(o.color), o.color)
-      add(t('objects.shape'), o.rectangle ? t('objects.rectangle') : t('objects.path'))
-      break
-    case 'annotation':
-      add(t('inspect.type'), o.type)
-      add(t('objects.contents'), o.contents || '—')
-      add(t('annot.author'), o.author || '—')
-      add('NM', o.annotId)
-      break
-    case 'widget':
-      add(t('inspect.fieldName'), o.name)
-      add(t('inspect.type'), o.fieldType)
-      add(t('inspect.value'), o.value || '—')
-      add(t('inspect.flags'), o.field?.flags.join(', ') || '—')
-      if (o.field?.font) add(t('inspect.textStyle'), `/${o.field.font.resource} ${o.field.font.size || t('inspect.autoSize')}${o.field.font.size ? ' pt' : ''}`)
-      if (o.field?.maxLen !== undefined) add('MaxLen', o.field.maxLen)
-      break
-    case 'link':
-      add(t('objects.target'), o.targetPage !== undefined ? t('objects.toPage', { page: doc.info.pages[o.targetPage]?.label ?? o.targetPage + 1 }) : o.uri)
-      break
-  }
-  return rows
-}
-
 /**
  * Свойства одного объекта. При сравнении differs отмечает отличия, compact скрывает кнопки правки.
  */
@@ -252,10 +156,10 @@ export function ObjectDetails({ doc, picked, pinned, onObject, differs, compact 
         </div>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents" data-differs={differs?.has(k) || undefined}>
-            <dt className={differs?.has(k) ? 'rounded-l bg-amber-500/15 px-1 text-amber-800 dark:text-amber-300' : 'text-[var(--muted)]'}>{k}</dt>
-            <dd className={`min-w-0 break-words ${differs?.has(k) ? 'rounded-r bg-amber-500/15 px-1 font-medium' : ''}`}>{v}</dd>
+        {rows.map(({ key, label, node }) => (
+          <div key={key} className="contents" data-differs={differs?.has(key) || undefined}>
+            <dt className={differs?.has(key) ? 'rounded-l bg-amber-500/15 px-1 text-amber-800 dark:text-amber-300' : 'text-[var(--muted)]'}>{label}</dt>
+            <dd className={`min-w-0 break-words ${differs?.has(key) ? 'rounded-r bg-amber-500/15 px-1 font-medium' : ''}`}>{node}</dd>
           </div>
         ))}
       </dl>

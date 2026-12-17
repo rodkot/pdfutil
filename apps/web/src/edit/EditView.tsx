@@ -401,7 +401,7 @@ function TextEditor({ editing, page, zoom }: { editing: Editing; page: PageInfo;
       wrap={width ? 'soft' : 'off'}
       style={{
         left, top, width: width ? width * zoom + 2 : undefined,
-        font: cssFont(style.font), fontSize: size, lineHeight: `${lineHeight * zoom}px`,
+        ...cssFont(style.font), fontSize: size, lineHeight: `${lineHeight * zoom}px`,
         color: toCss(style.color), textAlign: align, pointerEvents: 'auto',
       }}
       value={editing.text}

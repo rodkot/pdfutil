@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { tools } from '../tools/registry'
 import { formatShortcut } from '../tools/shortcuts'
 import { moveOrder, nextSelection } from './selection'
 import { Thumbnail } from './Thumbnail'
+import { useVirtualRows } from './useVirtualRows'
 
 const CARD_W = 160
 
@@ -36,13 +36,13 @@ export function PagesGrid({ doc }: { doc: OpenDoc }) {
     })
     return heights
   }, [pages, columns])
-  const virtualizer = useVirtualizer({
+  const { items, totalSize, measure } = useVirtualRows({
     count: rowHeights.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: (row) => rowHeights[row],
     overscan: 2,
   })
-  useEffect(() => { virtualizer.measure() }, [rowHeights, virtualizer])
+  useEffect(() => { measure() }, [rowHeights, measure])
   const selectedPages = useMemo(() => new Set(selection), [selection])
   const actions = tools.filter((tool) => tool.category === 'pages' && !tool.soon && tool.id !== 'merge' && tool.id !== 'split')
 
@@ -87,8 +87,8 @@ export function PagesGrid({ doc }: { doc: OpenDoc }) {
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
       >
-        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-        {virtualizer.getVirtualItems().map((row) => (
+        <div style={{ height: totalSize, position: 'relative' }}>
+        {items.map((row) => (
           <div key={row.index} className="absolute left-0 top-0 grid w-full gap-6" style={{ transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {pages.slice(row.index * columns, (row.index + 1) * columns).map((page, column) => {
           const i = row.index * columns + column

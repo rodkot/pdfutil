@@ -1,66 +1,25 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { create } from 'zustand'
-
-const KEY = 'pdfutil.tourDone'
-
-export const tourDone = (): boolean => {
-  try {
-    return localStorage.getItem(KEY) === '1'
-  } catch {
-    return true
-  }
-}
-const markDone = () => {
-  try {
-    localStorage.setItem(KEY, '1')
-  } catch {
-    /* Состояние не сохраняется. */
-  }
-}
-
-/**
- * Шаги обзора. Поле target указывает на элемент с data-tour на главном экране или панели
- * инструментов.
- */
-const STEPS: { id: string; target?: string }[] = [
-  { id: 'welcome' },
-  { id: 'drop', target: 'drop' },
-  { id: 'tools', target: 'tools' },
-  { id: 'palette', target: 'palette' },
-  { id: 'privacy', target: 'privacy' },
-  { id: 'modes' },
-  { id: 'done' },
-]
-
-export const useTour = create<{ step: number | null; start(): void; next(): void; back(): void; skip(): void }>((set, get) => ({
-  step: null,
-  start: () => set({ step: 0 }),
-  next: () => {
-    const s = get().step
-    if (s === null) return
-    if (s >= STEPS.length - 1) get().skip()
-    else set({ step: s + 1 })
-  },
-  back: () => set((st) => ({ step: st.step && st.step > 0 ? st.step - 1 : st.step })),
-  skip: () => {
-    markDone()
-    set({ step: null })
-  },
-}))
+import { STEPS, useTour } from '../store/tour'
 
 const PAD = 8
 const CARD_W = 360
 
 /** Вводный обзор подсвечивает и объясняет элементы интерфейса. Пропустить можно на любом шаге. */
 export function Tour() {
+  const step = useTour((s) => s.step)
+  // На новом шаге ждём измерения целевого элемента и только затем включаем подсветку.
+  return step === null ? null : <TourStep key={step} step={step} />
+}
+
+function TourStep({ step }: { step: number }) {
   const { t, i18n } = useTranslation()
-  const { step, next, back, skip } = useTour()
+  const { next, back, skip } = useTour()
   const [rect, setRect] = useState<DOMRect | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardH, setCardH] = useState(240)
-  const current = step === null ? null : STEPS[step]
+  const current = STEPS[step]
 
   // По фактической высоте карточки определяем, поместится ли она под подсветкой или над ней.
   useLayoutEffect(() => {
@@ -69,9 +28,9 @@ export function Tour() {
 
   // Находим элемент шага, прокручиваем к нему, измеряем и отслеживаем изменение размеров окна.
   useLayoutEffect(() => {
-    if (!current) return setRect(null)
-    const el = current.target ? document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`) : null
-    if (!el || el.offsetParent === null) return setRect(null)
+    if (!current.target) return
+    const el = document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`)
+    if (!el || el.offsetParent === null) return
     el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
     const measure = () => setRect(el.getBoundingClientRect())
     measure()
@@ -84,7 +43,6 @@ export function Tour() {
   }, [current])
 
   useEffect(() => {
-    if (step === null) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') skip()
       else if (e.key === 'ArrowRight' || e.key === 'Enter') next()
@@ -95,9 +53,8 @@ export function Tour() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [step, next, back, skip])
+  }, [next, back, skip])
 
-  if (step === null || !current) return null
   const last = step === STEPS.length - 1
 
   // Размещаем карточку под выделением, при нехватке места — над ним. Если цель занимает всё окно,
