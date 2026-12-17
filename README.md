@@ -5,10 +5,10 @@ Open-source (AGPL-3.0) online service for viewing, editing and comparing PDFs.
 The same engine, [MuPDF](https://mupdf.com), runs in the browser (`mupdf.js`, WebAssembly) and on the
 server (PyMuPDF), so a page looks identical on both sides and edits can be replayed on either.
 **Documents are stored only in the user's browser tab.** They survive a reload of the tab (IndexedDB,
-scoped to the tab via sessionStorage) and are deleted once the tab is closed. Everything a browser can
-do runs locally. Only OCR, Office conversion, PDF → Word, PDF → Excel, PDF/A and Ghostscript compression go to a
-**stateless** server: the file travels with the request, is processed in a per-request scratch
-directory (tmpfs in Docker), the result comes back in the response, and the directory is deleted.
+scoped to the tab via sessionStorage) and are deleted once the tab is closed. Viewing, editing, comparing,
+OCR and PDF → Word all work in the browser. Tools marked for server processing, such as Office → PDF,
+PDF → Excel and PDF/A, use an optional **stateless** server. The server processes each upload in a
+temporary directory (tmpfs in Docker), returns the result and deletes the directory.
 There is no file storage, no job store and no queue on the server.
 
 ## Privacy and security
@@ -120,25 +120,40 @@ deploy/            Dockerfiles, nginx config
 
 ## Development
 
-[Как запустить интерфейс локально](LOCAL_UI.md) — пошаговая инструкция на русском.
+[Как запустить фронтенд без бэкенда](LOCAL_UI.md) — пошаговая инструкция на русском.
 
 The project uses OpenSpec. Each requirement links to its implementation, verification and Git history in the [traceability index](openspec/traceability.md). The [contributor guide](CONTRIBUTING.md) covers OpenCode, change proposals, commit trailers, CI and archiving.
 
-Requirements: Node.js 24 + npm 11, Python 3.12, and for server tools Tesseract (`tesseract-ocr-rus`),
-Ghostscript, qpdf and LibreOffice (Writer/Calc/Impress).
+### Frontend only
+
+Use Node.js 24 and npm 11. From the repository root, run the following commands in one terminal.
 
 ```bash
 npm ci
-python3 -m venv services/.venv && services/.venv/bin/pip install -e 'services[dev]'
-
-# Start the API in one terminal
-services/.venv/bin/uvicorn pdfutil.api:app --app-dir services --reload
-# Start the web app in a second terminal at the repository root
-# http://localhost:5173 proxies /api to :8000
 npm run dev
 ```
 
-Tests:
+Open the `Local` URL printed by Vite, usually [http://localhost:5173](http://localhost:5173).
+The first start downloads the Russian and English OCR models from GitHub. Subsequent starts
+only require `npm run dev`. To disable server tools, open the shield menu and select **Browser only**.
+
+### Optional API
+
+For server tools, keep Vite running and open a second terminal at the repository root.
+Use Python 3.12 or later. Some tools also need Tesseract (`tesseract-ocr-rus`),
+Ghostscript, qpdf or LibreOffice (Writer/Calc/Impress).
+
+```bash
+python3 -m venv services/.venv
+services/.venv/bin/python -m pip install -e 'services[dev]'
+services/.venv/bin/uvicorn pdfutil.api:app --app-dir services --reload --port 8000
+```
+
+Vite forwards `/api` to port 8000. Check `/api/health` on the Vite URL and turn off **Browser only** to use server tools.
+
+### Tests
+
+The full Playwright suite and server tests require the Python environment above.
 
 ```bash
 npm run lint
