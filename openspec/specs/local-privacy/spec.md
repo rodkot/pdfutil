@@ -8,7 +8,7 @@ Keep document contents under the reader's control during storage, offline operat
 
 ### Requirement: Encrypted tab sessions
 
-With persistence enabled, the workspace SHALL encrypt document bytes and edit history in IndexedDB using a key in the tab's sessionStorage, restore the same tab on reload and remove closed documents. It SHALL support memory-only use and erasing stored documents.
+With persistence enabled, the workspace SHALL encrypt document bytes and edit history in IndexedDB using a key in the tab's sessionStorage, restore the same tab on reload and remove closed documents. It SHALL support memory-only use and erasing stored documents. Pasted Markdown SHALL be excluded from remembered tool settings, including settings from earlier versions.
 
 #### Scenario: Reload a password-protected file
 
@@ -24,6 +24,11 @@ With persistence enabled, the workspace SHALL encrypt document bytes and edit hi
 
 - **WHEN** the user disables persistence and opens a PDF
 - **THEN** the document is usable in memory and its content is not saved for restoration.
+
+#### Scenario: Convert private text
+
+- **WHEN** a reader converts pasted Markdown with persistence disabled and reopens the tool in another tab
+- **THEN** the input is empty and the shared settings contain no pasted content.
 
 ### Requirement: Document network controls
 

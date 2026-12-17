@@ -8,7 +8,7 @@ Let readers open multiple local documents, edit each independently and download 
 
 ### Requirement: Document input and names
 
-The workspace SHALL open PDFs from the file picker, drag and drop or clipboard, accept pasted images and base64 PDF text, and use the document tab name for downloads.
+The workspace SHALL open PDFs from the file picker, drag and drop or clipboard, accept pasted images and base64 PDF text, and use the document tab name for downloads. A pending multi-file open SHALL respect explicit tab selections.
 
 #### Scenario: Paste a PDF
 
@@ -19,6 +19,11 @@ The workspace SHALL open PDFs from the file picker, drag and drop or clipboard, 
 
 - **WHEN** a reader confirms a new name and downloads the document
 - **THEN** the download uses the new PDF filename and the tab retains it after a session reload.
+
+#### Scenario: Choose a file while another opens
+
+- **WHEN** a reader selects the first document while a second is loading
+- **THEN** the second opens in the background and the next edit targets the selected document.
 
 ### Requirement: Document edit history
 

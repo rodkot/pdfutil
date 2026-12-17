@@ -41,7 +41,7 @@ The API SHALL isolate each upload in a request directory, clean it after sending
 
 ### Requirement: Server transformations
 
-The tool catalogue SHALL offer server OCR, compression, repair, linearization, sanitization, protect/unlock and conversions for PDF/A, Office, images, text, Word and Excel.
+The tool catalogue SHALL offer server OCR, compression, repair, linearization, sanitization, protect/unlock and conversions for PDF/A, Office, images, text, Word and Excel. Excel export SHALL retain dates, versions and long identifiers as text. Office batches SHALL return a distinct result for every input.
 
 #### Scenario: Convert an Office file
 
@@ -57,3 +57,13 @@ The tool catalogue SHALL offer server OCR, compression, repair, linearization, s
 
 - **WHEN** server compression produces a larger file than its input
 - **THEN** the result does not exceed the input size.
+
+#### Scenario: Export ambiguous numbers
+
+- **WHEN** a table contains 17.12.2026, 1.2.3 and a nineteen-digit identifier
+- **THEN** the worksheet preserves all three strings and ordinary prices remain numeric.
+
+#### Scenario: Office files share a stem
+
+- **WHEN** a reader converts Report.docx and Report.xlsx together
+- **THEN** the archive contains two distinct PDFs with unique names.
