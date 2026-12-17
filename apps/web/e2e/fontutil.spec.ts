@@ -16,7 +16,8 @@ test('an embedded font opens in fontutil after confirmation', async ({ page, con
   await page.getByRole('tab', { name: /Шрифты/ }).click()
   const button = page.getByRole('button', { name: /Открыть в fontutil\.example .*DejaVu/ }).first()
   page.once('dialog', (d) => {
-    expect(d.message()).toContain('Сам документ не передаётся')
+    expect(d.message()).toContain('ToUnicode')
+    expect(d.message()).toMatch(/сам документ не передаётся/iu)
     void d.accept()
   })
   const popup = context.waitForEvent('page')

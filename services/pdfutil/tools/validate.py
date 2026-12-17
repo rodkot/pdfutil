@@ -127,7 +127,12 @@ def validate_pdfa(ctx: Context) -> list[Output]:
         "100",
         str(ctx.inputs[0].resolve()),
     ]
-    env = {**os.environ, "JAVA_TOOL_OPTIONS": "-Xmx512m", "JAVA_OPTS": "-Xmx512m", "HOME": str(ctx.out_dir.resolve())}
+    env = {
+        **os.environ,
+        "JAVA_TOOL_OPTIONS": "-Xmx512m",
+        "JAVA_OPTS": "-Xmx512m",
+        "HOME": str(ctx.out_dir.resolve()),
+    }
     try:
         with (
             report.open("wb") as output,
