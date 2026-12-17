@@ -120,6 +120,8 @@ deploy/            Dockerfiles, nginx config
 
 ## Development
 
+[Как запустить интерфейс локально](LOCAL_UI.md) — пошаговая инструкция на русском.
+
 The project uses OpenSpec. Each requirement links to its implementation, verification and Git history in the [traceability index](openspec/traceability.md). The [contributor guide](CONTRIBUTING.md) covers OpenCode, change proposals, commit trailers, CI and archiving.
 
 Requirements: Node 24 + pnpm, Python 3.12, and for server tools Tesseract (`tesseract-ocr-rus`),
