@@ -67,9 +67,20 @@ export default defineConfig(({ command }) => ({
       external: (id, importer) => id === 'module' && !!importer?.endsWith('/mupdf-wasm.js'),
     },
   },
-  // Загружаем модуль подписания (pkijs и node-forge, около 160 КБ после gzip) только при открытии
-  // этого режима. Начальный пакет укладывается в лимит с запасом.
-  build: { target: 'esnext', chunkSizeWarningLimit: 800 },
+  // Кэшируем библиотеки подписи отдельно от загружаемого по требованию интерфейса.
+  build: {
+    target: 'esnext',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'node-forge', test: /[/\\]node_modules[/\\]node-forge[/\\]/ },
+            { name: 'pkijs', test: /[/\\]node_modules[/\\]pkijs[/\\]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },

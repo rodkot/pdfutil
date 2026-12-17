@@ -15,7 +15,7 @@
   },
   "packageManager": "npm@11.19.0",
   "devDependencies": {
-    "@fission-ai/openspec": "2.2.0"
+    "@fission-ai/openspec": "2.4.1"
   },
   "workspaces": [
     "apps/*",
@@ -25,6 +25,9 @@
     "tesseract.js": false
   },
   "overrides": {
+    "@fission-ai/openspec@2.4.1": {
+      "skills": "1.11.0"
+    },
     "workbox-build": {
       "glob": "15.0.5"
     }
