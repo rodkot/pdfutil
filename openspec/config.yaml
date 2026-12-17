@@ -19,5 +19,5 @@ rules:
 operations:
   archive:
     guidance:
-      - Run the affected tests and pnpm spec:check. Synchronize the evidence rows with the resulting canonical requirements.
+      - Run the affected tests and npm run spec:check. Synchronize the evidence rows with the resulting canonical requirements.
       - Reference this change ID in the OpenSpec Git trailer, including the archive commit.

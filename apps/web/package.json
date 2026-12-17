@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/patch-gost.mjs",
     "dev": "node scripts/ocr-assets.mjs && vite",
     "build": "node scripts/ocr-assets.mjs && tsc -b && vite build",
     "lint": "oxlint",
@@ -20,7 +21,7 @@
     "crypto-pro": "^2.5.2",
     "docx": "^9.7.2",
     "fflate": "^0.8.3",
-    "gost-crypto": "^1.1.4",
+    "gost-crypto": "1.1.4",
     "i18next": "^26.4.2",
     "lucide-react": "^1.47.0",
     "marked": "^18.0.14",

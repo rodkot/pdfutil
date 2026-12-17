@@ -4,21 +4,21 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "dev": "pnpm --filter web dev",
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "lint": "pnpm -r lint",
+    "dev": "npm run dev --workspace web --",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "e2e": "npm run e2e --workspace web --",
     "spec:check": "openspec validate --all --strict --no-interactive && openspec validate --archived --strict --no-interactive && node scripts/openspec/evidence.mjs && node --test scripts/openspec/trace.test.mjs",
     "spec:commits": "node scripts/openspec/commits.mjs range",
     "spec:hooks": "git config --local core.hooksPath .githooks"
   },
-  "packageManager": "pnpm@9.12.3",
-  "pnpm": {
-    "patchedDependencies": {
-      "gost-crypto@1.1.4": "patches/gost-crypto@1.1.4.patch"
-    }
-  },
+  "packageManager": "npm@11.19.0",
   "devDependencies": {
     "@fission-ai/openspec": "2.2.0"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

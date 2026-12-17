@@ -124,24 +124,29 @@ deploy/            Dockerfiles, nginx config
 
 The project uses OpenSpec. Each requirement links to its implementation, verification and Git history in the [traceability index](openspec/traceability.md). The [contributor guide](CONTRIBUTING.md) covers OpenCode, change proposals, commit trailers, CI and archiving.
 
-Requirements: Node 24 + pnpm, Python 3.12, and for server tools Tesseract (`tesseract-ocr-rus`),
+Requirements: Node.js 24 + npm 11, Python 3.12, and for server tools Tesseract (`tesseract-ocr-rus`),
 Ghostscript, qpdf and LibreOffice (Writer/Calc/Impress).
 
 ```bash
-pnpm install
+npm ci
 python3 -m venv services/.venv && services/.venv/bin/pip install -e 'services[dev]'
 
-# API
+# Start the API in one terminal
 services/.venv/bin/uvicorn pdfutil.api:app --app-dir services --reload
-# Web app on http://localhost:5173 (proxies /api to :8000)
-pnpm dev
+# Start the web app in a second terminal at the repository root
+# http://localhost:5173 proxies /api to :8000
+npm run dev
 ```
 
 Tests:
 
 ```bash
-pnpm --filter web test          # unit (vitest, real mupdf in Node)
-pnpm --filter web e2e           # Playwright; starts Vite and the API itself
+npm run lint
+npm run build
+npm test                       # Vitest with real MuPDF in Node
+npm exec --workspace web -- playwright install chromium
+npm run e2e                    # Playwright starts Vite and the API
+npm run spec:check
 services/.venv/bin/pytest services
 services/.venv/bin/python tests/fixtures/make_fixtures.py   # regenerate fixtures
 ```

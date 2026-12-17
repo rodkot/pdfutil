@@ -4,36 +4,36 @@
 
 ## Подготовка рабочей копии
 
-В корне репозитория с Node 24 и pnpm 9.12.3 выполните команды ниже. `spec:hooks` задаёт локальный для этого клона `core.hooksPath=.githooks`. Если у вас уже настроены свои хуки, вызовите `.githooks/commit-msg "$1"` из существующего `commit-msg`.
+В корне репозитория с Node 24 и npm 11 выполните команды ниже. `spec:hooks` задаёт локальный для этого клона `core.hooksPath=.githooks`. Если у вас уже настроены свои хуки, вызовите `.githooks/commit-msg "$1"` из существующего `commit-msg`.
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm spec:hooks
-pnpm exec openspec list --specs
-pnpm exec openspec list
+npm ci
+npm run spec:hooks
+npm exec -- openspec list --specs
+npm exec -- openspec list
 ```
 
-Первая команда `list` выводит возможности системы, вторая — открытые изменения. Например, `pnpm exec openspec show pdfa-validation --type spec` показывает требования к проверке PDF/A и её сценарии.
+Первая команда `list` выводит возможности системы, вторая — открытые изменения. Например, `npm exec -- openspec show pdfa-validation --type spec` показывает требования к проверке PDF/A и её сценарии.
 
 ## От предложения до архива
 
 1. Найдите затронутые возможности. Для примера ниже идентификатор изменения — `add-reading-ruler`. Выберите новый идентификатор, уникальный среди активных и архивных изменений.
-2. Запустите установленный OpenCode командой `pnpm exec opencode` из корня проекта. Так навыкам доступна закреплённая версия CLI. Вызовите `/openspec-propose` и опишите ожидаемый результат. Проверьте предложение, дельты требований, проектные решения и задачи в `openspec/changes/<id>/`. В дельте используйте разделы `ADDED`, `MODIFIED`, `REMOVED` или `RENAMED Requirements`. При изменении существующего требования включайте его полный новый текст и все сохраняемые сценарии.
+2. Запустите установленный OpenCode командой `opencode` из корня проекта. Так навыкам доступна закреплённая версия CLI. Вызовите `/openspec-propose` и опишите ожидаемый результат. Проверьте предложение, дельты требований, проектные решения и задачи в `openspec/changes/<id>/`. В дельте используйте разделы `ADDED`, `MODIFIED`, `REMOVED` или `RENAMED Requirements`. При изменении существующего требования включайте его полный новый текст и все сохраняемые сценарии.
 3. После согласования контракта вызовите `/openspec-apply-change` с ID изменения. Выполните задачи и проверки по затронутым строкам таблицы. Коммиты предложения, реализации и закрытия используют один и тот же ID.
 4. Вызовите `/openspec-archive-change` с этим ID или выполните CLI-команду архивации ниже. Она переносит завершённое изменение в датированный каталог и применяет дельты к основным спецификациям. В том же коммите обновите строки `openspec/traceability.md`. Для каждого нового требования нужны ссылка на заголовок, файлы реализации и тест или воспроизводимая проверка. В последнем столбце у новых требований ставьте `—`.
-5. Выполните `pnpm spec:check`, проверьте диапазон своих коммитов и укажите в pull request ID изменения, затронутые возможности и результаты проверок. При squash сохраните трейлер в итоговом сообщении.
+5. Выполните `npm run spec:check`, проверьте диапазон своих коммитов и укажите в pull request ID изменения, затронутые возможности и результаты проверок. При squash сохраните трейлер в итоговом сообщении.
 
 Тот же процесс доступен через терминал. В примере создайте файлы по инструкциям CLI и отметьте выполненные задачи до архивации.
 
 ```bash
-pnpm exec openspec new change add-reading-ruler
-pnpm exec openspec instructions proposal --change add-reading-ruler
-pnpm exec openspec status --change add-reading-ruler
+npm exec -- openspec new change add-reading-ruler
+npm exec -- openspec instructions proposal --change add-reading-ruler
+npm exec -- openspec status --change add-reading-ruler
 # Аналогично запросите инструкции для specs, design и tasks.
-pnpm exec openspec validate add-reading-ruler --strict
+npm exec -- openspec validate add-reading-ruler --strict
 # После реализации и проверки сценариев
-pnpm exec openspec archive add-reading-ruler --yes
-pnpm spec:check
+npm exec -- openspec archive add-reading-ruler --yes
+npm run spec:check
 ```
 
 История внедрения содержит полный пример предложения, дельт, задач и результата. [Архив внедрения OpenSpec](openspec/changes/archive/2026-12-04-adopt-openspec)
@@ -50,7 +50,7 @@ git commit -m "test: cover bookmark navigation" -m "OpenSpec: spec/pdf-viewer"
 Хук проверяет подготовленные к коммиту файлы. При правке артефакта изменения укажите его ID. При правке основной спецификации требуется связанная дельта в активном изменении или в архиве, создаваемом этим коммитом. Если коммит ссылается напрямую на возможности, для каждого изменённого файла из таблицы укажите одну из связанных с ним возможностей. При отзыве предложения укажите ID удаляемого изменения. CI проверяет каждый новый коммит по его собственному дереву. Коммиты слияния объединяют уже проверяемые коммиты веток.
 
 ```bash
-pnpm spec:commits origin/main HEAD
+npm run spec:commits -- origin/main HEAD
 git log --all --grep='^OpenSpec: adopt-openspec$' --oneline
 rg -F 'services/pdfutil/tools/validate.py' openspec/traceability.md
 git log -- openspec/specs/pdfa-validation/spec.md
