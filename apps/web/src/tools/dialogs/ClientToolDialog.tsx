@@ -13,7 +13,9 @@ const STORAGE = 'pdfutil.ctool.'
  */
 function remembered(id: string): Values {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE + id) ?? '{}') as Values
+    const values = JSON.parse(localStorage.getItem(STORAGE + id) ?? '{}') as Values
+    delete values.markdown
+    return values
   } catch {
     return {}
   }
@@ -22,7 +24,7 @@ function remember(spec: DialogSpec, v: Values) {
   try {
     // Сохраняем только обычные настройки без паролей, файлов и диапазонов страниц конкретного
     // документа.
-    const keep = spec.fields.filter((f) => !['password', 'files', 'pages'].includes(f.kind) && f.name !== 'ranges')
+    const keep = spec.fields.filter((f) => !['password', 'files', 'pages', 'textarea'].includes(f.kind) && f.name !== 'ranges')
     localStorage.setItem(STORAGE + spec.id, JSON.stringify(Object.fromEntries(keep.map((f) => [f.name, v[f.name]]))))
   } catch {
     /* Хранилище недоступно. */

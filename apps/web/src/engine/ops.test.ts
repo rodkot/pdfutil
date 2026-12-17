@@ -49,6 +49,63 @@ describe('applyOp', () => {
     expect([0, 1, 2].map((i) => firstLine(doc, i).slice(0, 7))).toEqual(['Глава 3', 'Глава 1', 'Глава 1'])
   })
 
+  it('rotates only the chosen duplicate, including after repeated copies', () => {
+    const doc = run([
+      { type: 'rearrange', order: [0, 0, 0, 1, 1, 2] },
+      { type: 'rotate', pages: [1, 4], delta: 90 },
+    ])
+    const pages = Array.from({ length: 6 }, (_, i) => doc.findPage(i))
+    expect(new Set(pages.map((p) => p.asIndirect())).size).toBe(6)
+    expect(pages.map((p) => p.getInheritable('Rotate').asNumber())).toEqual([0, 90, 0, 0, 90, 0])
+  })
+
+  it('retains editable fields, grouped widgets, notes and remapped destinations', () => {
+    const source = open(fixture('structure.pdf'))
+    applyOp(source, { type: 'setField', name: 'full_name', value: 'Test' }, ctx)
+    const note = source.loadPage(0).createAnnotation('Text')
+    note.setContents('Copied note')
+    note.update()
+    const data = source.saveToBuffer('').asUint8Array().slice()
+    const doc = run([{ type: 'insertFrom', at: 1, data, pages: [1, 0] }])
+    const page = doc.loadPage(2)
+    expect(page.getAnnotations().map((a) => a.getContents())).toContain('Copied note')
+    expect(page.getWidgets()).toHaveLength(8)
+    expect(doc.getTrailer().get('Root', 'AcroForm', 'Fields').length).toBe(7)
+    expect(page.getWidgets()[0].getValue()).toBe('Test')
+    expect(page.getWidgets().filter((w) => w.getName() === 'delivery')).toHaveLength(2)
+    expect(page.getLinks()[0].getURI()).toContain('https://')
+    expect(doc.resolveLink(page.getLinks()[1])).toBe(1)
+    applyOp(doc, { type: 'setField', name: 'full_name', value: 'Updated' }, ctx)
+    expect(page.getWidgets()[0].getValue()).toBe('Updated')
+  })
+
+  it('rejects a locked page before it can be inserted as blank content', () => {
+    const data = open(fixture('sample.pdf')).saveToBuffer('encrypt=aes-256,user-password=test').asUint8Array().slice()
+    const target = open(fixture('compare_a.pdf'))
+    expect(() => applyOp(target, { type: 'insertFrom', at: 0, data, pages: [0] }, ctx)).toThrow(/locked/)
+    expect(target.countPages()).toBe(2)
+    expect(firstLine(target, 0)).toContain('Договор поставки')
+  })
+
+  it('keeps duplicate form fields independent', () => {
+    const doc = run([{ type: 'rearrange', order: [0, 0, 1] }], 'structure.pdf')
+    const name = doc.loadPage(1).getWidgets()[0].getName()
+    expect(name).not.toBe('full_name')
+    applyOp(doc, { type: 'setField', name, value: 'Copy' }, ctx)
+    expect(doc.loadPage(0).getWidgets()[0].getValue()).not.toBe('Copy')
+    expect(doc.resolveLink(doc.loadPage(1).getLinks()[1])).toBe(2)
+  })
+
+  it('resolves named link destinations into the transferred pages', () => {
+    const src = open(fixture('structure.pdf'))
+    const action = src.findPage(0).get('Annots', 9, 'A')
+    src.getTrailer().get('Root').put('Dests', { Appendix: action.get('D') })
+    action.put('D', src.newName('Appendix'))
+    const data = src.saveToBuffer('').asUint8Array().slice()
+    const doc = run([{ type: 'insertFrom', at: 1, data }])
+    expect(doc.resolveLink(doc.loadPage(1).getLinks()[1])).toBe(2)
+  })
+
   it('inserts blank pages and pages from another file', () => {
     const doc = run([
       { type: 'insertBlank', at: 1, width: 300, height: 400 },

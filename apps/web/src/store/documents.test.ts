@@ -2,9 +2,9 @@ import { vi } from 'vitest'
 import type { OpenResult } from '../engine/types'
 import type { Op } from '../engine/ops'
 
-const mocks = vi.hoisted(() => ({ apply: vi.fn(), replay: vi.fn(), close: vi.fn(), patchDoc: vi.fn(async () => {}) }))
+const mocks = vi.hoisted(() => ({ open: vi.fn(), apply: vi.fn(), replay: vi.fn(), close: vi.fn(), patchDoc: vi.fn(async () => {}) }))
 vi.mock('../engine/client', () => ({ engine: () => mocks, invalidateRenders: vi.fn() }))
-vi.mock('./session', () => ({ patchDoc: mocks.patchDoc, deleteDoc: vi.fn(async () => {}) }))
+vi.mock('./session', () => ({ putDoc: vi.fn(async () => {}), patchDoc: mocks.patchDoc, deleteDoc: vi.fn(async () => {}) }))
 vi.mock('../i18n', () => ({ default: { t: (key: string) => key } }))
 import { useDocuments } from './documents'
 
@@ -23,6 +23,23 @@ beforeEach(() => {
   mocks.close.mockResolvedValue(undefined)
   useDocuments.setState({ docs: [{ id: 'a', uid: 'u', name: 'a.pdf', info, version: 0, history: [], future: [], savedAt: 0 }], activeId: 'a', error: null })
 })
+it('keeps the selected tab and its page when the next file finishes opening', async () => {
+  const pending = deferred<OpenResult>()
+  mocks.open.mockResolvedValueOnce({ ...info, id: 'b' }).mockReturnValueOnce(pending.promise)
+  const s = useDocuments.getState()
+  const opening = s.openFiles([new File([], 'first.pdf'), new File([], 'second.pdf')])
+  await vi.waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(2))
+  s.activate('b')
+  s.setCurrentPage(2)
+  s.setSelection([2])
+  pending.resolve({ ...info, id: 'c' })
+  await opening
+  expect(useDocuments.getState()).toMatchObject({ activeId: 'b', currentPage: 2, selection: [2] })
+  expect(useDocuments.getState().docs.map((d) => d.id)).toEqual(['a', 'b', 'c'])
+  await s.apply(first)
+  expect(mocks.apply).toHaveBeenCalledWith('b', first)
+})
+
 it('preserves both edits when the first worker response is delayed', async () => {
   const pending = deferred<OpenResult>()
   mocks.apply.mockReturnValueOnce(pending.promise)

@@ -4,6 +4,8 @@ import { addTextLayer, applyStamp, writeOutline, attachFile, deleteImage, deskew
 import { applyTextEdit, type TextEdit } from './textedit'
 import { sanitize, type SanitizeSpec } from './convert'
 import { importXfdf } from './xfdf'
+import { removeSignatures } from '../sign/prepare'
+import { copyPages, rearrange } from './pageTransfer'
 import type { Box, OutlineNode } from './types'
 
 /**
@@ -20,7 +22,7 @@ export type Op =
    */
   | { type: 'rearrange'; order: number[] }
   | { type: 'insertBlank'; at: number; width: number; height: number }
-  | { type: 'insertFrom'; at: number; data: Uint8Array; pages?: number[] }
+  | { type: 'insertFrom'; at: number; data: Uint8Array; pages?: number[]; sourceName?: string }
   | { type: 'crop'; pages: number[]; box: Box }
   | { type: 'setMeta'; key: string; value: string }
   | { type: 'addAnnot'; page: number; annot: AnnotSpec }
@@ -68,6 +70,11 @@ export type OpenBytes = (bytes: Uint8Array) => mupdf.PDFDocument
 /** Для операций нужны модуль mupdf и способ открывать другие PDF. */
 export interface OpContext {
   open: OpenBytes
+  /**
+   * Пароль активного документа используем только при открытии собственного снимка, никогда для
+   * внешнего файла.
+   */
+  openSnapshot?: OpenBytes
   lib: typeof mupdf
 }
 
@@ -85,7 +92,7 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
       for (const i of [...new Set(op.pages)].sort((a, b) => b - a)) doc.deletePage(i)
       break
     case 'rearrange':
-      doc.rearrangePages(op.order)
+      rearrange(doc, op.order, ctx.openSnapshot ?? open)
       break
     case 'insertBlank': {
       const page = doc.addPage([0, 0, op.width, op.height], 0, {}, '')
@@ -95,8 +102,9 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
     case 'insertFrom': {
       const src = open(op.data)
       try {
+        if (src.needsPassword()) throw new Error('The source PDF is locked')
         const pages = op.pages ?? Array.from({ length: src.countPages() }, (_, i) => i)
-        pages.forEach((p, k) => doc.graftPage(op.at + k, src, p))
+        copyPages(doc, src, pages, op.at, op.sourceName)
       } finally {
         src.destroy()
       }
@@ -141,6 +149,7 @@ export function applyOp(doc: mupdf.PDFDocument, op: Op, ctx: OpContext): void {
       break
     case 'applyRedactions':
       applyRedactions(doc, op.pages, { boxes: op.boxes, images: op.images })
+      removeSignatures(doc)
       break
     case 'stripMetadata':
       stripMetadata(doc)

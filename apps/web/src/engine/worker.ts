@@ -16,6 +16,7 @@ import { docContext, pageObjects, type DocContext, type PageObject } from '../in
 import { findTextMatches, formValuesOf, listAnnots, listWidgets, REDACT_PATTERNS, textQuads, type AnnotInfo, type Point, type RedactPattern, type TextMatch, type WidgetInfo } from './annots'
 import { compressImages, documentText, htmlToPdf, imagesToPdf, pageImage, protectOptions, type HtmlToPdfSpec, type CompressSpec, type CompressStats, type ImageExportSpec, type ImagesToPdfSpec, type ProtectSpec, type TextFormat } from './convert'
 import { applyOp, type Op } from './ops'
+import { copyPages } from './pageTransfer'
 import { exportXfdf } from './xfdf'
 import { checkAccessibility, type A11yCheck } from './a11y'
 import { colourInventory, iccBytes, type ColourInventory } from './icc'
@@ -77,7 +78,7 @@ function snapshot(e: Entry, options = 'garbage=compact'): Uint8Array {
 
 /** Для обработки всего файла выделяем копию, чтобы открытый документ оставался прежним. */
 function workingCopy(e: Entry): M.PDFDocument {
-  return openPdf(snapshot(e), e.password)
+  return openPdf(e.ops.length ? snapshot(e, 'encrypt=keep') : e.original, e.password)
 }
 
 function saveCopy(doc: M.PDFDocument, options: string): Uint8Array {
@@ -86,6 +87,17 @@ function saveCopy(doc: M.PDFDocument, options: string): Uint8Array {
     return buf.asUint8Array().slice()
   } finally {
     buf.destroy()
+  }
+}
+
+// Смена параметров шифрования изменяет документ MuPDF. Выполняем её только на копии.
+function decryptedBytes(e: Entry): Uint8Array {
+  if (locked(e)) throw new Error('The source PDF is locked')
+  const copy = workingCopy(e)
+  try {
+    return saveCopy(copy, 'encrypt=none,garbage=compact,compress')
+  } finally {
+    copy.destroy()
   }
 }
 
@@ -168,7 +180,11 @@ function textLines(page: M.PDFPage): TextLine[] {
   }
 }
 
-const opContext = () => ({ open: (bytes: Uint8Array) => openPdf(new Uint8Array(bytes)), lib: mupdf })
+const opContext = (e: Entry) => ({
+  open: (bytes: Uint8Array) => openPdf(new Uint8Array(bytes)),
+  openSnapshot: (bytes: Uint8Array) => openPdf(bytes, e.password),
+  lib: mupdf,
+})
 
 function withPage<T>(id: DocId, index: number, fn: (page: M.PDFPage) => T): T {
   const page = entry(id).doc.loadPage(index)
@@ -177,6 +193,10 @@ function withPage<T>(id: DocId, index: number, fn: (page: M.PDFPage) => T): T {
   } finally {
     page.destroy()
   }
+}
+
+function hasRedaction(op: Op): boolean {
+  return op.type === 'applyRedactions' || (op.type === 'batch' && op.ops.some(hasRedaction))
 }
 
 function changesPageGeometry(op: Op): boolean {
@@ -468,7 +488,7 @@ const api = {
   async apply(id: DocId, op: Op): Promise<OpenResult> {
     await ready
     const e = entry(id)
-    applyOp(e.doc, op, opContext())
+    applyOp(e.doc, op, opContext(e))
     e.ops.push(op)
     if (changesPageGeometry(op)) e.pages = undefined
     objectContexts.delete(id)
@@ -481,7 +501,7 @@ const api = {
     const e = entry(id)
     const doc = openPdf(e.original, e.password)
     try {
-      for (const op of ops) applyOp(doc, op, opContext())
+      for (const op of ops) applyOp(doc, op, opContext(e))
     } catch (error) {
       doc.destroy()
       throw error
@@ -556,10 +576,14 @@ const api = {
   async prepareSignature(id: DocId, opts: SignatureOptions): Promise<Uint8Array> {
     await ready
     const e = entry(id)
-    const copy = openPdf(e.original, e.password)
+    // После удаления данных инкрементная подпись должна начинаться с очищенной редакции.
+    const rewritten = e.ops.some(hasRedaction)
+    const copy = rewritten ? openPdf(snapshot(e), e.password) : openPdf(e.original, e.password)
     try {
       if (copy.getMetaData('encryption') && copy.getMetaData('encryption') !== 'None') throw new Error('encrypted')
-      for (const op of e.ops) applyOp(copy, op, opContext())
+      if (!rewritten) {
+        for (const op of e.ops) applyOp(copy, op, opContext(e))
+      }
       const bytes = prepareSignature(mupdf, copy, opts)
       return Comlink.transfer(bytes, [bytes.buffer])
     } finally {
@@ -571,6 +595,7 @@ const api = {
   async signatures(id: DocId): Promise<{ bytes: Uint8Array; signatures: RawSignature[]; edited: boolean }> {
     await ready
     const e = entry(id)
+    if (e.ops.some(hasRedaction)) return { bytes: new Uint8Array(), signatures: [], edited: true }
     const doc = openPdf(e.original, e.password)
     try {
       return { bytes: e.original.slice(), signatures: readSignatures(doc), edited: e.ops.length > 0 }
@@ -588,6 +613,22 @@ const api = {
     let ctx = objectContexts.get(id)
     if (!ctx) objectContexts.set(id, (ctx = docContext(doc)))
     return pageObjects(doc, index, ctx)
+  },
+
+  /** Для истории целевой вкладки нужны только выбранные разблокированные страницы. */
+  async transferPages(id: DocId, pages: number[], name: string): Promise<Uint8Array> {
+    await ready
+    const e = entry(id)
+    if (locked(e)) throw new Error('The source PDF is locked')
+    const src = workingCopy(e)
+    const part = new mupdf.PDFDocument()
+    try {
+      copyPages(part, src, pages, 0, name)
+      return transfer(saveCopy(part, 'garbage=compact,compress'))
+    } finally {
+      part.destroy()
+      src.destroy()
+    }
   },
 
   /** Для разбиения сохраняем каждую заданную группу страниц отдельным документом. */
@@ -623,7 +664,7 @@ const api = {
     await ready
     const options = protectOptions(spec)
     // Повторное шифрование начинаем с расшифрованной копии.
-    const copy = openPdf(snapshot(entry(id), 'decrypt,garbage=compact'))
+    const copy = openPdf(decryptedBytes(entry(id)))
     try {
       return transfer(saveCopy(copy, options))
     } finally {
@@ -634,7 +675,7 @@ const api = {
   /** Текущее состояние без шифрования. Пароль уже введён при открытии. */
   async decrypted(id: DocId): Promise<Uint8Array> {
     await ready
-    return transfer(snapshot(entry(id), 'decrypt,garbage=compact,compress'))
+    return transfer(decryptedBytes(entry(id)))
   },
 
   /**
@@ -769,9 +810,9 @@ const api = {
       const same = e.original.slice()
       return Comlink.transfer(same, [same.buffer])
     }
-    // К подписанным документам только дописываем данные, чтобы сохранить действительность подписей для
-    // соответствующих редакций.
-    if (readSignatures(e.doc).length) options = 'incremental'
+    // Инкрементное обновление сохраняет прежние байты, включая удалённое содержимое.
+    if (e.ops.some(hasRedaction)) options = 'garbage=compact,compress'
+    else if (readSignatures(e.doc).length) options = 'incremental'
     const buf = e.doc.saveToBuffer(options)
     let bytes = buf.asUint8Array().slice()
     buf.destroy()

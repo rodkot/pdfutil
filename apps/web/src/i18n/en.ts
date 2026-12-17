@@ -119,7 +119,7 @@ const en: Shape<typeof ru> = {
     hint: 'Mark areas or text — marks can be removed until redaction is applied. Applying deletes the data from the file instead of covering it.',
     textPlaceholder: 'Word or phrase', search: 'Find', found: '{{count}} found', markPicked: 'Mark selected ({{count}})',
     pattern: { email: 'Emails', phone: 'Phones', card: 'Card numbers', passport: 'RU passport', snils: 'SNILS', inn: 'INN', ip: 'IP addresses' },
-    applyTitle: 'Apply {{count}} redactions?', applyText: 'Text, images and graphics under the marks will be removed from the document. You can undo (Ctrl+Z) until you download; the downloaded file cannot be recovered.',
+    applyTitle: 'Apply {{count}} redactions?', applyText: 'Text, images and graphics under the marks will be removed from the document. You can undo (Ctrl+Z) until you download; the downloaded file cannot be recovered. This removes previous digital signatures and earlier revisions from the exported copy.',
     boxes: 'Fill removed areas with black', images: 'Images under marks', imageMode: { pixels: 'Erase only covered pixels', remove: 'Remove whole images', none: 'Leave images' },
     meta: 'Also remove document metadata (author, software, XMP)', applyConfirm: 'Remove data',
   },

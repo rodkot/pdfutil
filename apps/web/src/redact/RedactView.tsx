@@ -37,7 +37,7 @@ export function RedactView({ doc }: { doc: OpenDoc }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <RedactBar count={count} />
-      <FindMarks doc={doc} />
+      <FindMarks key={`${doc.id}:${doc.version}`} doc={doc} />
       <div className="flex min-h-0 flex-1">
         <div className="hidden md:block"><Sidebar doc={doc} /></div>
         <div className="min-w-0 flex-1 bg-[var(--canvas)]">
@@ -150,28 +150,35 @@ function RedactLayer({ doc, index, page, zoom }: { doc: OpenDoc; index: number; 
 function FindMarks({ doc }: { doc: OpenDoc }) {
   const { t } = useTranslation()
   const open = useRedact((s) => s.findOpen)
-  const apply = useDocuments((s) => s.apply)
+  const applyTo = useDocuments((s) => s.applyTo)
+  const request = useRef(0)
   const [text, setText] = useState('')
   const [patterns, setPatterns] = useState<RedactPattern[]>([])
   const [matches, setMatches] = useState<TextMatch[] | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
 
   if (!open) return null
+  const clear = () => {
+    request.current++
+    setMatches(null)
+  }
   const search = async () => {
+    const current = ++request.current
     const m = await engine().findForRedaction(doc.id, { text: text.trim() || undefined, patterns })
+    if (current !== request.current) return
     setMatches(m)
     setPicked(new Set(m.map((_, i) => i)))
   }
   const markPicked = async () => {
     if (!matches) return
     const ops: Op[] = matches.filter((_, i) => picked.has(i)).map((m) => ({ type: 'addAnnot', page: m.page, annot: { id: newId(), kind: 'redact', quads: m.quads, contents: m.text } }))
-    if (ops.length) await apply({ type: 'batch', label: 'Mark for redaction', ops })
+    if (ops.length) await applyTo(doc.id, { type: 'batch', label: 'Mark for redaction', ops })
     setMatches(null)
   }
 
   return (
     <div className="max-h-[40vh] space-y-2 overflow-auto border-b border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-sm">
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void search() }}>
+      <form className="flex flex-wrap items-center gap-2" onChange={clear} onSubmit={(e) => { e.preventDefault(); void search() }}>
         <input className="input w-56 py-1" placeholder={t('redact.textPlaceholder')} aria-label={t('redact.textPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
         {PATTERNS.map((p) => (
           <label key={p} className="flex items-center gap-1">

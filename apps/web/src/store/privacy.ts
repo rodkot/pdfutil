@@ -14,6 +14,18 @@ interface Privacy {
 
 const KEY = 'pdfutil.privacy'
 
+// В старых версиях настройки преобразования HTML включали вставленный документ.
+try {
+  const key = 'pdfutil.ctool.fromHtml'
+  const settings = JSON.parse(localStorage.getItem(key) ?? '{}')
+  if ('markdown' in settings) {
+    delete settings.markdown
+    localStorage.setItem(key, JSON.stringify(settings))
+  }
+} catch {
+  /* Хранилище недоступно. */
+}
+
 function load(): Pick<Privacy, 'localOnly' | 'persist'> {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Privacy>

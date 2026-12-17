@@ -125,7 +125,12 @@ def _table_pdf() -> bytes:
     """Таблица с границами, заголовком, текстом и числами в русском и английском форматах."""
     doc = pymupdf.open()
     page = doc.new_page()
-    rows = [["Товар", "Кол-во", "Цена"], ["Бумага", "10", "1 234,50"], ["Toner", "2", "1,234.75"], ["Код", "007", "0"]]
+    rows = [
+        ["Товар", "Кол-во", "Цена"],
+        ["Бумага", "10", "1 234,50"],
+        ["Toner", "2", "1,234.75"],
+        ["Код", "007", "0"],
+    ]
     x, y, w, h = 72, 100, 150, 24
     for r, row in enumerate(rows):
         for c, text in enumerate(row):
@@ -159,3 +164,17 @@ def test_to_excel_text_layout(run):
 
     wb = load_workbook(io.BytesIO(run("toExcel", ["sample.pdf"], {"layout": "text"})))
     assert "Глава 1" in " ".join(str(c.value) for c in wb.worksheets[0]["A"])
+
+
+def test_to_excel_preserves_dates_versions_and_identifiers(run):
+    from openpyxl import load_workbook
+
+    values = ["17.12.2026", "2026.12.17", "1.2.3", "1000000000000000001", "007"]
+    numbers = ["1 234,50", "1,234.75", "1.234.567,89", "1,234,567", "-2.5"]
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i, value in enumerate(values + numbers):
+        page.insert_text((72, 72 + i * 20), value)
+    result = run("toExcel", [("values.pdf", doc.tobytes())], {"layout": "text"})
+    sheet = load_workbook(io.BytesIO(result)).active
+    assert [c.value for c in sheet["A"]] == [*values, 1234.5, 1234.75, 1234567.89, 1234567, -2.5]

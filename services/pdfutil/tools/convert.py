@@ -117,6 +117,11 @@ def from_office(ctx: Context) -> list[Output]:
     if not soffice:
         raise ToolError("LibreOffice is not installed on this server")
     outputs = []
+    # Имена файлов пользователя могут совпасть с промежуточными именами LibreOffice, например
+    # in-1.pdf.
+    results = ctx.out_dir / "converted"
+    results.mkdir()
+    used: set[str] = set()
     # Каждой операции нужен отдельный профиль. Параллельные процессы soffice с общим профилем могут
     # заблокировать друг друга.
     profile = ctx.out_dir / "lo-profile"
@@ -142,7 +147,14 @@ def from_office(ctx: Context) -> list[Output]:
         produced = named.with_suffix(".pdf")
         if res.returncode != 0 or not produced.exists():
             raise ToolError(f"Could not convert {ctx.names[i]}: {res.stderr.strip() or res.stdout.strip()}")
-        final = ctx.out(f"{ctx.stem(i)}.pdf")
+        stem = ctx.stem(i)
+        name = f"{stem}.pdf"
+        suffix = 2
+        while name.casefold() in used:
+            name = f"{stem} ({suffix}).pdf"
+            suffix += 1
+        used.add(name.casefold())
+        final = results / name
         produced.rename(final)
         outputs.append(Output(final, final.name))
         ctx.progress((i + 1) / len(ctx.inputs), "convert")
@@ -201,7 +213,8 @@ class ToExcelParams(BaseModel):
     )
 
 
-_NUMBER = re.compile(r"^-?\d[\d \u00a0.,]*$")
+_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:[ \u00a0][0-9]{3})+)(?:[.,][0-9]+)?")
+_GROUPED = re.compile(r"-?[1-9][0-9]{0,2}([.,])[0-9]{3}(?:\1[0-9]{3})*(?:([.,])[0-9]+)?")
 
 
 def _cell(value: str | None) -> str | float:
@@ -213,22 +226,17 @@ def _cell(value: str | None) -> str | float:
     if value is None:
         return ""
     s = value.strip()
-    if not _NUMBER.match(s) or (len(s) > 1 and s[0] == "0" and s[1].isdigit()):
+    # В Excel сохраняется до 15 значащих десятичных цифр. Длинные идентификаторы должны передаваться
+    # без потерь.
+    if sum(c.isdigit() for c in s) > 15:
         return s
-    d = s.replace(" ", "").replace("\u00a0", "")
-    if "," in d and "." in d:
-        dec = "," if d.rfind(",") > d.rfind(".") else "."
-        d = d.replace("." if dec == "," else ",", "").replace(dec, ".")
-    elif d.count(",") == 1:
-        d = d.replace(",", ".")
-    elif d.count(",") > 1:
-        d = d.replace(",", "")
-    elif d.count(".") > 1:
-        d = d.replace(".", "")
-    try:
-        return float(d)
-    except ValueError:
+    if _NUMBER.fullmatch(s):
+        return float(s.replace(" ", "").replace("\u00a0", "").replace(",", "."))
+    # Повторяющиеся разделители считаем разрядными только при полных группах по три цифры.
+    grouped = _GROUPED.fullmatch(s)
+    if not grouped or grouped[1] == grouped[2]:
         return s
+    return float(s.replace(grouped[1], "").replace(",", "."))
 
 
 def _text_rows(page: pymupdf.Page) -> list[list[str]]:

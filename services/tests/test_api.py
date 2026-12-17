@@ -87,10 +87,52 @@ def test_several_results_come_as_a_bundle(call):
 
     if not _has_writer():
         pytest.skip("LibreOffice Writer is not installed")
-    r = call("fromOffice", [("a.txt", b"one"), ("b.txt", b"two")])
+    import pymupdf
+
+    r = call("fromOffice", [("a.txt", b"one"), ("b.txt", b"two"), ("A.txt", b"three")])
+    assert r.status_code == 200
     assert r.headers["x-pdfutil-bundle"] == "1"
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-        assert sorted(z.namelist()) == ["a.pdf", "b.pdf"]
+        assert z.namelist() == ["a.pdf", "b.pdf", "A (2).pdf"]
+        for name, text in zip(z.namelist(), ["one", "two", "three"], strict=True):
+            with pymupdf.open(stream=z.read(name), filetype="pdf") as pdf:
+                assert pdf[0].get_text().strip() == text
+
+
+def test_office_bundle_keeps_each_file_with_colliding_names(call, monkeypatch):
+    from pathlib import Path
+    from subprocess import CompletedProcess
+
+    from pdfutil.tools import convert
+
+    # Имитируем только внешний конвертер. Проверяем реальные временные пути, переименование и сборку
+    # ZIP.
+    def fake_office(args, **kwargs):
+        source = Path(args[-1])
+        source.with_suffix(".pdf").write_bytes(b"%PDF-" + source.read_bytes())
+        return CompletedProcess(args, 0)
+
+    monkeypatch.setattr(convert.shutil, "which", lambda _: "soffice")
+    monkeypatch.setattr(convert.subprocess, "run", fake_office)
+    files = [
+        ("Report.docx", b"doc"),
+        ("Report.xlsx", b"sheet"),
+        ("Report (2).txt", b"text"),
+        ("in-4.docx", b"fourth"),
+        ("last.docx", b"last"),
+    ]
+    response = call("fromOffice", files)
+    assert response.status_code == 200
+    assert response.headers["x-pdfutil-bundle"] == "1"
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == [
+            "Report.pdf",
+            "Report (2).pdf",
+            "Report (2) (2).pdf",
+            "in-4.pdf",
+            "last.pdf",
+        ]
+        assert [archive.read(name) for name in archive.namelist()] == [b"%PDF-" + data for _, data in files]
 
 
 def _png() -> bytes:
@@ -160,7 +202,10 @@ def test_office_open_xml_types_are_known_without_system_mime_table(monkeypatch):
     mimetypes.init(files=[])
     for _ext, _type in api._EXTRA_TYPES.items():
         mimetypes.add_type(_type, _ext)
-    assert api._sniff(b"PK\x03\x04", "a.docx") == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert (
+        api._sniff(b"PK\x03\x04", "a.docx")
+        == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
     assert api._sniff(b"PK\x03\x04", "b.xlsx").endswith("spreadsheetml.sheet")
     assert api._sniff(b"PK\x03\x04", "c.odt") == "application/vnd.oasis.opendocument.text"
     assert api._sniff(b"%PDF-1.7", "x.docx") == "application/pdf"

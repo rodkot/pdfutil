@@ -68,3 +68,33 @@ test('a locked document asks for the password again after reload and keeps its e
   await page.getByRole('tab', { name: 'Страницы' }).click()
   await expect(page.locator('[draggable=true]')).toHaveCount(2)
 })
+
+test('Markdown input never enters shared preferences, including legacy settings', async ({ page, context }) => {
+  await page.goto('/')
+  const key = 'pdfutil.ctool.fromHtml'
+  await page.evaluate((key) => {
+    localStorage.setItem('pdfutil.privacy', JSON.stringify({ persist: false }))
+    localStorage.setItem(key, JSON.stringify({ markdown: 'old private text', size: 13 }))
+  }, key)
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Перетащите PDF/ })).toBeVisible()
+  const settings = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
+  expect(await settings()).toEqual({ size: 13 })
+  const openTool = async (p: Page) => {
+    await p.keyboard.press('Control+k')
+    await p.getByPlaceholder('Найти инструмент…').last().fill('HTML / Markdown → PDF')
+    await p.keyboard.press('Enter')
+    return p.getByLabel('Или вставьте текст в Markdown')
+  }
+  const input = await openTool(page)
+  await expect(input).toHaveValue('')
+  await input.fill('new private text')
+  await page.getByRole('button', { name: 'Применить' }).click()
+  await expect(page.getByRole('button', { name: 'markdown.pdf' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  expect(await settings()).not.toHaveProperty('markdown')
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.getByRole('button', { name: /Перетащите PDF/ })).toBeVisible()
+  await expect(await openTool(other)).toHaveValue('')
+})

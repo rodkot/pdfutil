@@ -95,7 +95,7 @@ async function applyOrThrow(docId: string, op: Op): Promise<void> {
   await store().applyTo(docId, op)
   const after = store().docs.find((d) => d.id === docId)?.version
   const error = store().error
-  if (error || after === version) {
+  if (error || after === undefined || after === version) {
     store().setError(null)
     throw new Error(error ?? 'The operation was not applied')
   }
@@ -468,7 +468,7 @@ dialogs.push(
         await engine().close(probe.id)
         if (probe.needsPassword) throw new RangeError('password')
         const pages = parsePageRanges(String(v.sourcePages ?? ''), probe.pages.length)
-        ops.push({ type: 'insertFrom', at, data, pages })
+        ops.push({ type: 'insertFrom', at, data, pages, sourceName: f.name })
         at += pages.length
       }
       await applyOrThrow(doc.id, ops.length === 1 ? ops[0] : { type: 'batch', label: 'Insert pages', ops })
@@ -489,8 +489,8 @@ dialogs.push(
       if (!target) throw new RangeError('noTargets')
       const pages = pagesOf(v, doc)
       if (v.transfer === 'move' && pages.length >= doc.info.pages.length) throw new RangeError('moveAll')
-      const data = await engine().save(doc.id)
-      await applyOrThrow(target.id, { type: 'insertFrom', at: v.targetAt === 'start' ? 0 : target.info.pages.length, data, pages })
+      const data = await engine().transferPages(doc.id, pages, doc.name)
+      await applyOrThrow(target.id, { type: 'insertFrom', at: v.targetAt === 'start' ? 0 : target.info.pages.length, data })
       if (v.transfer === 'move') await applyOrThrow(doc.id, { type: 'delete', pages })
       return i18n.t(v.transfer === 'move' ? 'ctool.done_movePages' : 'ctool.done_copyPages', { count: pages.length, name: target.name })
     },

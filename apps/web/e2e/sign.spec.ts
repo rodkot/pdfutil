@@ -1,6 +1,8 @@
+import * as mupdf from 'mupdf'
+import { readSignatures } from '../src/sign/prepare'
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { drag, fixture, openFixture } from './helpers'
 
 async function loadCertificate(page: Page, name = 'certs/rsa-aes.p12') {
@@ -85,3 +87,47 @@ test('edits after signing are appended: the signature stays intact but is flagge
   await page.getByRole('tab', { name: 'Подпись' }).click()
   await expect(page.locator('[data-signature]')).toHaveAttribute('data-status', 'modified')
 })
+
+async function signInvisible(page: Page) {
+  await page.getByRole('tab', { name: 'Подпись' }).click()
+  await loadCertificate(page, 'certs/ec.p12')
+  await page.getByLabel('Пароль к сертификату').fill('test')
+  await page.getByRole('button', { name: 'Открыть', exact: true }).last().click()
+  await page.getByLabel('Невидимая подпись').check()
+  await page.getByLabel(/метку времени/).uncheck()
+  await page.getByRole('button', { name: 'Подписать', exact: true }).click()
+  await expect(page.locator('[data-signature]')).toHaveAttribute('data-status', 'valid')
+}
+
+async function redact(page: Page) {
+  await page.getByRole('tab', { name: 'Скрытие данных' }).click()
+  await page.getByRole('button', { name: 'Найти и пометить' }).click()
+  await page.getByLabel('Слово или фраза').fill('договор')
+  await page.getByRole('button', { name: 'Найти', exact: true }).click()
+  await page.getByRole('button', { name: 'Пометить выбранные (2)' }).click()
+  await page.getByRole('button', { name: 'Применить редактуру' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Прежние цифровые подписи')
+  await page.getByRole('button', { name: 'Удалить данные' }).click()
+  await expect(page.getByRole('status')).toHaveText('Пометок: 0')
+}
+
+for (const first of ['sign', 'redact']) {
+  test(`redacted exports exclude the original revision when starting with ${first}`, async ({ page }) => {
+    await openFixture(page)
+    if (first === 'sign') await signInvisible(page)
+    const original = await download(page)
+    await redact(page)
+    if (first === 'redact') await signInvisible(page)
+    const bytes = await download(page)
+    expect(bytes.includes(original)).toBe(false)
+    expect(bytes.includes(readFileSync(fixture('sample.pdf')))).toBe(false)
+    const doc = mupdf.Document.openDocument(bytes, 'application/pdf').asPDF()!
+    expect(readSignatures(doc)).toHaveLength(first === 'sign' ? 0 : 1)
+    expect(doc.loadPage(1).toStructuredText('').asText()).not.toMatch(/договор/i)
+    if (first === 'redact') {
+      const baseline = bytes.subarray(0, bytes.indexOf('%%EOF') + 5)
+      const previous = mupdf.Document.openDocument(baseline, 'application/pdf').asPDF()!
+      expect(previous.loadPage(1).toStructuredText('').asText()).not.toMatch(/договор/i)
+    }
+  })
+}

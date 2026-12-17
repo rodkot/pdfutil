@@ -204,6 +204,39 @@ export function embed(bytes: Uint8Array, p: Placeholders, der: Uint8Array): void
   bytes.set(new TextEncoder().encode(hex), p.contentsStart + 1)
 }
 
+/**
+ * Полная перезапись делает прежние подписи недействительными. Удаляем и их поля с видимыми виджетами.
+ */
+export function removeSignatures(doc: M.PDFDocument): void {
+  const root = doc.getTrailer().get('Root')
+  const form = root.get('AcroForm')
+  if (!form.isDictionary()) return
+  const widgets = new Set<number>()
+  const prune = (fields: M.PDFObject, signed = false, inheritedType = '') => {
+    for (let i = fields.length - 1; i >= 0; i--) {
+      const field = fields.get(i)
+      const type = field.get('FT').asName() || inheritedType
+      const remove = signed || (type === 'Sig' && field.get('V').isDictionary())
+      prune(field.get('Kids'), remove, type)
+      if (remove) {
+        if (field.isIndirect()) widgets.add(field.asIndirect())
+        fields.delete(i)
+      }
+    }
+  }
+  prune(form.get('Fields'))
+  if (!widgets.size) return
+  form.delete('SigFlags')
+  root.delete('Perms')
+  root.delete('DSS')
+  for (let i = 0; i < doc.countPages(); i++) {
+    const annots = doc.findPage(i).get('Annots')
+    for (let j = annots.length - 1; j >= 0; j--) {
+      if (widgets.has(annots.get(j).asIndirect())) annots.delete(j)
+    }
+  }
+}
+
 /** Поля с установленной подписью из исходного файла для проверки. */
 export function readSignatures(doc: M.PDFDocument): import('./cms').RawSignature[] {
   const out: import('./cms').RawSignature[] = []

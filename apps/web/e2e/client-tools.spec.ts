@@ -85,6 +85,12 @@ test('password protection and removal happen in the browser', async ({ page }) =
   await expect(page.getByRole('button', { name: 'locked-unlocked.pdf' })).toBeVisible()
   const plain = await downloadPdf(page)
   expect(plain.needsPassword()).toBe(false)
+  await page.getByRole('button', { name: 'locked.pdf', exact: true }).click()
+  await page.keyboard.press('r')
+  const original = await downloadPdf(page)
+  expect(original.needsPassword()).toBe(true)
+  expect(original.authenticatePassword('1234')).toBeGreaterThan(0)
+  expect(text(original)).toContain('Hello world')
 })
 
 test('compress reports the saving and opens the smaller copy', async ({ page }) => {

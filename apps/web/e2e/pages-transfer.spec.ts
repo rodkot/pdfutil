@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import type * as mupdf from 'mupdf'
+import * as mupdf from 'mupdf'
+import { readFileSync } from 'node:fs'
 import { downloadPdf, fixture } from './helpers'
 
 const pageText = (doc: mupdf.PDFDocument, i: number) => doc.loadPage(i).toStructuredText('').asText()
@@ -16,6 +17,7 @@ test('pages from a file land at a chosen place; pages move between tabs', async 
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: /Перетащите PDF/ }).click()
   await (await chooser).setFiles([fixture('sample.pdf'), fixture('compare_a.pdf')])
+  await expect(page.getByRole('button', { name: 'compare_a.pdf' })).toBeVisible()
   await page.getByRole('button', { name: 'sample.pdf' }).click()
   await expect(page.locator('.viewer .page').first()).toBeVisible()
 
@@ -67,3 +69,61 @@ test('pages from a file land at a chosen place; pages move between tabs', async 
   await dialog.getByRole('button', { name: 'Применить' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Нельзя переместить все страницы')
 })
+
+for (const encrypted of [true, false]) {
+  test(`move ${encrypted ? 'an unlocked page' : 'a form with notes and links'} and replay the transfer`, async ({ page }) => {
+    const input = encrypted ? 'sample.pdf' : 'structure.pdf'
+    const src = mupdf.Document.openDocument(readFileSync(fixture(input)), 'application/pdf').asPDF()!
+    if (!encrypted) {
+      const note = src.loadPage(0).createAnnotation('Text')
+      note.setContents('Review this')
+      note.update()
+    }
+    const options = encrypted ? 'encrypt=aes-256,user-password=1234,owner-password=owner' : 'compress'
+    const source = Buffer.from(src.saveToBuffer(options).asUint8Array())
+    await page.goto('/')
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: /Перетащите PDF/ }).click()
+    await (await chooser).setFiles([
+      { name: 'target.pdf', mimeType: 'application/pdf', buffer: readFileSync(fixture('compare_a.pdf')) },
+      { name: input, mimeType: 'application/pdf', buffer: source },
+    ])
+    await page.getByRole('button', { name: input }).click()
+    if (encrypted) {
+      await page.getByPlaceholder('Пароль').fill('1234')
+      await page.locator('form').getByRole('button', { name: 'Открыть' }).click()
+    }
+    await expect(page.locator('.viewer .page').first()).toBeVisible()
+    await runTool(page, 'Перенести страницы')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Страницы', { exact: true }).fill('1')
+    await dialog.getByLabel('Куда в получателе').selectOption('start')
+    await dialog.getByLabel('Действие').selectOption('move')
+    await dialog.getByRole('button', { name: 'Применить' }).click()
+    await expect(dialog.getByRole('status')).toContainText('Перемещено страниц: 1')
+    await dialog.getByRole('button', { name: 'Готово' }).click()
+    const remaining = await downloadPdf(page)
+    if (encrypted) {
+      expect(remaining.needsPassword()).toBe(true)
+      expect(remaining.authenticatePassword('1234')).toBeGreaterThan(0)
+      expect(pageText(remaining, 0)).toContain('Глава 2')
+    }
+    expect(remaining.countPages()).toBe(src.countPages() - 1)
+    const check = async () => {
+      await page.getByRole('button', { name: 'target.pdf' }).click()
+      const dest = await downloadPdf(page)
+      expect(dest.countPages()).toBe(3)
+      expect(pageText(dest, 0)).toContain(encrypted ? 'Hello world' : 'Анкета')
+      if (!encrypted) {
+        const first = dest.loadPage(0)
+        expect(first.getWidgets()).toHaveLength(8)
+        expect(first.getAnnotations().map((a) => a.getContents())).toContain('Review this')
+        expect(first.getLinks()).toHaveLength(2)
+        expect(first.getLinks()[1].getURI()).toContain('structure.pdf#page=2')
+      }
+    }
+    await check()
+    await page.reload()
+    await check()
+  })
+}

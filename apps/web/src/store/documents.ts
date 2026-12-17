@@ -91,15 +91,20 @@ export const useDocuments = create<DocumentsState>((set, get) => {
       set({ error: i18n.t('err.persist') })
     })
 
-  const add = (doc: OpenDoc) => set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, currentPage: 0, selection: [] }))
+  // Явный выбор вкладки, даже уже открытой, важнее незавершённой загрузки.
+  let activation = 0
+  const add = (doc: OpenDoc, request: number) => set((s) => ({
+    docs: [...s.docs, doc],
+    ...(activation === request || !s.activeId ? { activeId: doc.id, currentPage: 0, selection: [] } : {}),
+  }))
 
   /** Открывает байты в движке, регистрирует документ и сохраняет его в сеансе. */
-  const openNew = async (name: string, bytes: Uint8Array) => {
+  const openNew = async (name: string, bytes: Uint8Array, request: number) => {
     // Отдаём воркеру копию. Исходные байты нужны хранилищу сеанса.
     const copy = bytes.slice().buffer
     const info = await engine().open(transfer(copy, [copy]))
     const doc: OpenDoc = { id: info.id, uid: crypto.randomUUID(), name, info, version: 0, history: [], future: [], savedAt: 0 }
-    add(doc)
+    add(doc, request)
     persist(session.putDoc({ uid: doc.uid, name, original: bytes, history: [], future: [], savedAt: 0, order: Date.now() }))
   }
 
@@ -136,6 +141,7 @@ export const useDocuments = create<DocumentsState>((set, get) => {
 
     restore: () =>
       guard(async () => {
+        const request = activation
         for await (const saved of session.iterateSession()) {
           const buffer = saved.original.buffer as ArrayBuffer
           let info = await engine().open(transfer(buffer, [buffer]))
@@ -145,24 +151,26 @@ export const useDocuments = create<DocumentsState>((set, get) => {
             id: info.id, uid: saved.uid, name: saved.name, info, version: 0,
             history: saved.history, future: saved.future, savedAt: saved.savedAt,
             needsReplay: locked && saved.history.length > 0,
-          })
+          }, request)
         }
       }),
 
     openFiles: (files) =>
       guard(async () => {
-        for (const file of files) await openNew(file.name, new Uint8Array(await file.arrayBuffer()))
+        const request = ++activation
+        for (const file of files) await openNew(file.name, new Uint8Array(await file.arrayBuffer()), request)
       }),
 
     openBytes: (name, bytes, ops = []) =>
       guard(async () => {
-        if (!ops.length) return openNew(name, bytes)
+        const request = ++activation
+        if (!ops.length) return openNew(name, bytes, request)
         // Операции создания, например извлечение страниц, задают начальное состояние нового документа.
         const tmp = await engine().open(bytes.slice().buffer)
         for (const op of ops) await engine().apply(tmp.id, op)
         const baked = await engine().save(tmp.id)
         await engine().close(tmp.id)
-        await openNew(name, baked)
+        await openNew(name, baked, request)
       }),
 
     unlock: (id, password) =>
@@ -199,7 +207,10 @@ export const useDocuments = create<DocumentsState>((set, get) => {
     renamingId: null,
     setRenaming: (renamingId) => set({ renamingId }),
 
-    activate: (id) => set({ activeId: id, currentPage: 0, selection: [] }),
+    activate: (id) => {
+      activation++
+      set({ activeId: id, currentPage: 0, selection: [] })
+    },
     setMode: (mode) => set({ mode }),
     setZoom: (zoom) => set({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) }),
     setCurrentPage: (currentPage) => set({ currentPage }),
