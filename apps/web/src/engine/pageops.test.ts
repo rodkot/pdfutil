@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
+import { inspectPage } from '../../test/inspectPage'
 import { applyOp, type Op } from './ops'
 import { attachmentData, bookletOrder, extractImages, listAttachments, stampText, type StampSpec } from './pageops'
 import { listImages } from '../inspect/inspect'
@@ -193,7 +194,7 @@ describe('image replace and delete', () => {
     applyOp(doc, { type: 'deleteImage', page: 0, bbox: [300, 500, 500, 700] }, ctx)
     const back = open(doc.saveToBuffer('garbage=compact').asUint8Array().slice())
     let images = 0
-    back.loadPage(0).run(new mupdf.Device({ fillImage: () => void images++ }), mupdf.Matrix.identity)
+    inspectPage(back.loadPage(0), new mupdf.Device({ fillImage: () => void images++ }))
     expect(images).toBe(0)
     expect(text(back)).toContain('Глава 1')
   })
@@ -202,7 +203,7 @@ describe('image replace and delete', () => {
 describe('moving objects', () => {
   const imageBoxes = (d: mupdf.PDFDocument, i = 0) => {
     const out: number[][] = []
-    d.loadPage(i).run(new mupdf.Device({ fillImage: (_im, ctm) => out.push([ctm[4], ctm[5] + ctm[3], ctm[0], -ctm[3]]) }), mupdf.Matrix.identity)
+    inspectPage(d.loadPage(i), new mupdf.Device({ fillImage: (_im, ctm) => out.push([ctm[4], ctm[5] + ctm[3], ctm[0], -ctm[3]]) }))
     return out
   }
   it('moves an image by re-drawing the same object elsewhere', () => {

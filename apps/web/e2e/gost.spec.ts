@@ -68,12 +68,33 @@ test('signs through the CryptoPro plug-in (fake plug-in: the CMS is built in Nod
   const identity = loadPkcs12(await makePkcs12(id, 'x'), 'x')
   await page.exposeFunction('__signHashInNode', async (hashHex: string) => Buffer.from(await buildCms(identity, Buffer.from(hashHex, 'hex'))).toString('base64'))
   await page.addInitScript((certB64: string) => {
-    const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
-    window.__pdfutilCryptoPro = {
-      available: async () => true,
-      certificates: async () => [{ thumbprint: 'ABCDEF', der: unb64(certB64) }],
-      signHash: async (_t: string, hash: Uint8Array) => unb64(await (window as unknown as { __signHashInNode: (h: string) => Promise<string> }).__signHashInNode(Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''))),
+    // Подменяем только расширение, чтобы проверить настоящие загрузчик и адаптер подписи.
+    const certificate = { Thumbprint: 'ABCDEF', Export: () => certB64 }
+    const certificates = { Count: 1, Find() { return this }, Item: () => certificate }
+    const objects: Record<string, object> = {
+      'CAdESCOM.Store': { Open() {}, Close() {}, Certificates: certificates },
+      'CADESCOM.CPAttribute': { propset_Name() {}, propset_Value() {} },
+      'CAdESCOM.CPSigner': { propset_Certificate() {}, propset_Options() {}, AuthenticatedAttributes2: { Add() {} } },
+      'CAdESCOM.HashedData': {
+        algorithm: 0,
+        hash: '',
+        propset_Algorithm(this: { algorithm: number }, value: number) { this.algorithm = value },
+        SetHashValue(this: { hash: string }, value: string) { this.hash = value },
+      },
+      'CAdESCOM.CadesSignedData': {
+        SignHash(data: { algorithm: number; hash: string }, _signer: object, format: number) {
+          if (data.algorithm !== 102 || format !== 0xffff) throw new Error('Unexpected signature parameters')
+          return (window as unknown as { __signHashInNode: (h: string) => Promise<string> }).__signHashInNode(data.hash)
+        },
+      },
     }
+    Object.assign(window, {
+      cadesplugin: Object.assign(Promise.resolve(), {
+        LOG_LEVEL_DEBUG: 4,
+        CADESCOM_PKCS7_TYPE: 0xffff,
+        CreateObjectAsync: async (name: string) => objects[name],
+      }),
+    })
   }, Buffer.from(id.certificate).toString('base64'))
   await openSignMode(page)
   await page.getByRole('tab', { name: 'КриптоПро CSP' }).click()

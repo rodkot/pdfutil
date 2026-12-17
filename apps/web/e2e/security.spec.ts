@@ -20,6 +20,8 @@ test('the app works under its content security policy and talks to no other orig
   const csp = response!.headers()['content-security-policy']
   if (csp) {
     expect(csp).toContain("default-src 'self'")
+    expect(csp).not.toContain("'unsafe-eval'")
+    expect(csp).toContain('chrome-extension://pfhgbfnnjiafkhfdkmpiflachepdcjod/nmcades_plugin_api.js')
     expect(response!.headers()['referrer-policy']).toBe('no-referrer')
     expect(response!.headers()['x-frame-options']).toBe('DENY')
   }

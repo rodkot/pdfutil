@@ -20,5 +20,13 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "allowScripts": {
+    "tesseract.js": false
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "15.0.5"
+    }
+  }
 }

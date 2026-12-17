@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const appVersion = process.env.VITE_APP_VERSION?.trim() || JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
@@ -32,7 +32,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,woff2}'],
+        // В режиме разработки модули выдаются по запросу, готовых файлов для предварительного
+        // кэширования нет.
+        globPatterns: command === 'build' ? ['**/*.{js,css,html,svg,png,wasm,woff2}'] : [],
         // Ядра OCR и языковые модели объёмом около 20 МБ загружаются и кэшируются при первом
         // использовании.
         globIgnores: ['tesseract/**', 'tessdata/**'],
@@ -53,9 +55,18 @@ export default defineConfig({
   // У mupdf.js собственный файл .wasm и await на уровне модуля. Исключаем его из предварительной
   // сборки. Для gost-crypto определяем глобальную переменную Node.js global при сборке исходников и
   // подготовке зависимостей в режиме разработки.
-  optimizeDeps: { exclude: ['mupdf'], esbuildOptions: { define: { global: 'globalThis' } } },
+  optimizeDeps: { exclude: ['mupdf'], rolldownOptions: { transform: { define: { global: 'globalThis' } } } },
   define: { global: 'globalThis', 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) },
-  worker: { format: 'es' },
+  // MuPDF определяет Node.js для загрузки модулей файловой системы. Воркер PDF работает только в
+  // браузере.
+  worker: {
+    format: 'es',
+    rolldownOptions: {
+      transform: { define: { process: 'undefined' } },
+      // Rolldown разрешает необязательные импорты до удаления ветки MuPDF для Node.js.
+      external: (id, importer) => id === 'module' && !!importer?.endsWith('/mupdf-wasm.js'),
+    },
+  },
   // Загружаем модуль подписания (pkijs и node-forge, около 160 КБ после gzip) только при открытии
   // этого режима. Начальный пакет укладывается в лимит с запасом.
   build: { target: 'esnext', chunkSizeWarningLimit: 800 },
@@ -63,4 +74,4 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },
   test: { environment: 'node', globals: true, include: ['src/**/*.test.ts'] },
-})
+}))

@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 from typing import Literal
 
@@ -100,6 +101,10 @@ def _markdown(doc: pymupdf.Document) -> str:
 
 @tool("toWord", "convert")
 def to_word(ctx: Context) -> list[Output]:
+    # pdf2docx 0.5 ещё импортирует PyMuPDF под старыми именами. Повторно используем загруженные модули
+    # до перехода конвертера на пространство имён pymupdf.
+    sys.modules.setdefault("fitz", pymupdf)
+    sys.modules.setdefault("fitz.utils", pymupdf.utils)
     from pdf2docx import Converter  # Тяжёлый модуль загружаем по требованию.
 
     out = ctx.out(f"{ctx.stem()}.docx")

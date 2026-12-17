@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import * as mupdf from 'mupdf'
+import { inspectPage } from '../test/inspectPage'
 import { downloadPdf, drag, fixture, openFixture } from './helpers'
 import { readFileSync } from 'node:fs'
 
@@ -54,6 +55,6 @@ test('insert an image by dragging a box in edit mode', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Изображение' })).toHaveAttribute('aria-pressed', 'false')
   const doc = await downloadPdf(page)
   let images = 0
-  doc.loadPage(0).run(new mupdf.Device({ fillImage: () => void images++ }), mupdf.Matrix.identity)
+  inspectPage(doc.loadPage(0), new mupdf.Device({ fillImage: () => void images++ }))
   expect(images).toBe(1)
 })

@@ -13,12 +13,12 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@bsp-team/cadesplugin_api.js": "2.4.5",
     "@tanstack/react-query": "^5.103.2",
     "@tanstack/react-virtual": "^3.14.13",
     "asn1js": "^3.0.10",
     "cmdk": "^1.1.1",
     "comlink": "^4.4.2",
-    "crypto-pro": "^2.5.2",
     "docx": "^9.7.2",
     "fflate": "^0.8.3",
     "gost-crypto": "1.1.4",

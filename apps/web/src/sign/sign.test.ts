@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as mupdf from 'mupdf'
+import { inspectPage } from '../../test/inspectPage'
 import { buildCms, digestFor, verifySignature } from './cms'
 import { loadPkcs12 } from './pkcs12'
 import { embed, fillByteRange, locate, prepareSignature, readSignatures, signedBytes, type SignatureOptions } from './prepare'
@@ -82,7 +83,7 @@ describe('PDF signing', () => {
     const doc = open(signed)
     doc.bake(false, true)
     let strokes = 0
-    doc.loadPage(0).run(new mupdf.Device({ strokePath: () => void strokes++ }), mupdf.Matrix.identity)
+    inspectPage(doc.loadPage(0), new mupdf.Device({ strokePath: () => void strokes++ }))
     expect(strokes).toBeGreaterThanOrEqual(2) // Рамка и подпись
     expect(doc.loadPage(0).toStructuredText('').asText()).toContain('Иван Тестов')
     expect((await verifyAll(signed))[0].status).toBe('valid')

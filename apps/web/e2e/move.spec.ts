@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import * as mupdf from 'mupdf'
+import { inspectPage } from '../test/inspectPage'
 import { downloadPdf, openFixture, pagePoint } from './helpers'
 
 test.use({ viewport: { width: 1280, height: 1000 } })
@@ -32,7 +33,8 @@ test('a paragraph can be dragged to a new place in edit mode', async ({ page }) 
   await page.mouse.up()
   // При перетаскивании редактор не открылся, абзац сместился вниз примерно на 100 пунктов.
   await expect(page.locator('textarea')).toHaveCount(0)
-  await expect.poll(async () => (await block.boundingBox())!.y).toBeGreaterThan(box.y + shift * 0.8)
+  // После перетаскивания слой временно исчезает при перерисовке страницы.
+  await expect.poll(async () => (await block.boundingBox())?.y).toBeGreaterThan(box.y + shift * 0.8)
   const doc = await downloadPdf(page)
   const pos = wordBox(doc, 0, 'Hello')!
   expect(pos[1]).toBeGreaterThan(190)
@@ -52,10 +54,10 @@ test('an image can be dragged in edit mode', async ({ page }) => {
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2 - shift, box.y + box.height / 2, { steps: 6 })
   await page.mouse.up()
-  await expect.poll(async () => (await page.locator('[data-image]').first().boundingBox())!.x).toBeLessThan(box.x - shift * 0.8)
+  await expect.poll(async () => (await image.boundingBox())?.x).toBeLessThan(box.x - shift * 0.8)
   const doc = await downloadPdf(page)
   const boxes: number[][] = []
-  doc.loadPage(0).run(new mupdf.Device({ fillImage: (_i, ctm) => boxes.push([ctm[4], ctm[0]]) }), mupdf.Matrix.identity)
+  inspectPage(doc.loadPage(0), new mupdf.Device({ fillImage: (_i, ctm) => boxes.push([ctm[4], ctm[0]]) }))
   expect(boxes).toHaveLength(1)
   expect(boxes[0][0]).toBeCloseTo(400 - 200, -1) // Исходная координата изображения в образце равна x=400.
   expect(boxes[0][1]).toBeCloseTo(100, -1) // Ширина сохранилась.
