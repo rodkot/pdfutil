@@ -105,3 +105,41 @@ it('original comparison catches edits that preserve every word', () => {
   const result = compareDocuments(mupdf, source, current, { reviewEdits: true })
   expect(result.changes.filter((c) => c.kind === 'visual').map((c) => c.b[0].page)).toEqual([0, 1, 3])
 })
+
+it('находит перенос рисунка без дублирования и учитывает исключения', () => {
+  const draw = (x: number) => {
+    const doc = new mupdf.PDFDocument()
+    doc.insertPage(-1, doc.addPage([0, 0, 500, 700], 0, {}, '0.1 0.2 0.7 rg ' + x + ' 550 40 30 re f'))
+    return doc
+  }
+  const a = draw(50), b = draw(200)
+  try {
+    const { changes } = compareDocuments(mupdf, a, b)
+    expect(changes).toMatchObject([{ kind: 'visual', shift: [150, 0] }])
+    expect(changes[0].a[0].boxes[0][0]).toBeCloseTo(50)
+    expect(changes[0].b[0].boxes[0][0]).toBeCloseTo(200)
+    expect(compareDocuments(mupdf, a, b, { regions: [[0, 0, 0.5, 0.5]] }).changes).toEqual([])
+  } finally { a.destroy(); b.destroy() }
+})
+
+it('применяет выравнивание только по запросу и возвращает метку правки в координаты редакции B', () => {
+  const draw = (dx: number, edited: boolean) => {
+    const doc = new mupdf.PDFDocument()
+    const rows = Array.from({ length: 16 }, (_, i) =>
+      (42 + i % 4 * 20 + dx) + ' ' + (90 + i * 34) + ' ' + (190 + i % 7 * 28) + ' 9 re f').join('\n')
+    doc.insertPage(-1, doc.addPage([0, 0, 500, 700], 0, {}, rows + (edited ? '\n420 60 20 20 re f' : '')))
+    return doc
+  }
+  const a = draw(0, false), b = draw(10, false), c = draw(10, true)
+  try {
+    expect(compareDocuments(mupdf, a, b).changes.length).toBeGreaterThan(0)
+    const aligned = compareDocuments(mupdf, a, b, { align: true })
+    expect(aligned.pairs[0].alignment?.dx).toBeCloseTo(0.02, 3)
+    expect(aligned.changes).toEqual([])
+    const edited = compareDocuments(mupdf, a, c, { align: true })
+    expect(edited.changes).toHaveLength(1)
+    const box = edited.changes[0].b[0].boxes[0]
+    expect(box[0]).toBeLessThanOrEqual(420)
+    expect(box[2]).toBeGreaterThanOrEqual(440)
+  } finally { a.destroy(); b.destroy(); c.destroy() }
+})

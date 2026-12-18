@@ -60,3 +60,20 @@ it('releases the temporary original on close and resets exclusions for a new pai
   expect(worker.close).toHaveBeenCalledWith('initial')
   expect(useCompare.getState()).toMatchObject({ original: null, result: null, regions: [] })
 })
+
+it('хранит рецензии только для изменений текущего сравнения', async () => {
+  const state = useCompare.getState
+  const changes: CompareResult['changes'] = [0, 1].map((id) => ({ id, kind: 'visual', a: [], b: [], aText: '', bText: '' }))
+  worker.compare.mockResolvedValue({ ...result, changes })
+  await state().run()
+  state().review(0, { status: 'accepted' })
+  state().review(0, { comment: 'проверка' })
+  state().review(1, { status: 'error' })
+  state().review(2, { status: 'checked' })
+  expect(state().reviews).toEqual({ 0: { status: 'accepted', comment: 'проверка' }, 1: { status: 'error', comment: '' } })
+  await state().run()
+  expect(state().reviews).toEqual({})
+  state().review(0, { status: 'checked' })
+  state().reset()
+  expect(state().reviews).toEqual({})
+})

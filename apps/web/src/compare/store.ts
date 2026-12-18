@@ -5,6 +5,7 @@ import type { OpenDoc } from '../store/documents'
 import i18n from '../i18n'
 import { engine, invalidateRenders } from '../engine/client'
 import { useDocuments } from '../store/documents'
+import { pending, type Reviews, type Review } from './review'
 import type { ChangeKind, CompareResult } from './diff'
 
 export type CompareView = 'side' | 'overlay' | 'pixels' | 'structure'
@@ -20,6 +21,11 @@ interface CompareState {
   ignoreCase: boolean
   formatting: boolean
   layout: boolean
+  tolerance: number
+  unit: 'pt' | 'mm'
+  align: boolean
+  reviews: Reviews
+  review(id: number, patch: Partial<Review>): void
   visual: boolean
   /** При построении списка изменений сравниваем все пиксели, включая текст. */
   pixel: boolean
@@ -47,7 +53,7 @@ interface CompareState {
    */
   structure: boolean
 
-  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'regions' | 'ignoreCase' | 'formatting' | 'layout' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom' | 'structure'>>): void
+  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'regions' | 'ignoreCase' | 'formatting' | 'layout' | 'tolerance' | 'unit' | 'align' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom' | 'structure'>>): void
   swap(): void
   run(): Promise<void>
   reset(): void
@@ -66,6 +72,14 @@ export const useCompare = create<CompareState>((set, get) => ({
   ignoreCase: false,
   formatting: true,
   layout: true,
+  tolerance: 1,
+  unit: 'pt',
+  align: false,
+  reviews: {},
+  review: (id, patch) => set((s) => {
+    if (!s.result?.changes.some((ch) => ch.id === id)) return s
+    return { reviews: { ...s.reviews, [id]: { ...(s.reviews[id] ?? pending), ...patch } } }
+  }),
   visual: true,
   pixel: false,
   threshold: 32,
@@ -85,7 +99,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   set: (patch) => {
     const current = get()
     const pairChanged = ('aId' in patch && patch.aId !== current.aId) || ('bId' in patch && patch.bId !== current.bId)
-    if (pairChanged && current.status === 'running') current.reset()
+    if (pairChanged && (current.status === 'running' || current.result)) current.reset()
     set(pairChanged ? { regions: [], ...patch } : patch)
     const { original, aId, bId } = get()
     if (original && original.doc.id !== aId && original.doc.id !== bId) set({ original: null })
@@ -111,33 +125,33 @@ export const useCompare = create<CompareState>((set, get) => ({
     }
   },
   swap: () => {
-    if (get().status === 'running') get().reset()
+    if (get().status === 'running' || get().result) get().reset()
     set((s) => ({ aId: s.bId, bId: s.aId }))
   },
   reset: () => {
     request++
     void engine().cancelCompare().catch(() => {})
-    set({ status: 'idle', progress: 0, result: null, versions: null, active: null, error: null })
+    set({ status: 'idle', reviews: {}, progress: 0, result: null, versions: null, active: null, error: null })
   },
 
   run: async () => {
-    const { aId, bId, ignoreCase, formatting, layout, visual, pixel, regions, original } = get()
+    const { aId, bId, ignoreCase, formatting, layout, tolerance, align, visual, pixel, regions, original } = get()
     const docs = useDocuments.getState().docs.slice()
     if (original) docs.push(original.doc)
     const a = docs.find((d) => d.id === aId)
     const b = docs.find((d) => d.id === bId)
     if (!a || !b || a.id === b.id) return
     const mine = ++request
-    set({ status: 'running', progress: 0, error: null, active: null })
+    set({ status: 'running', result: null, reviews: {}, progress: 0, error: null, active: null })
     try {
       const result = await engine().compare(
         a.id,
         b.id,
-        { ignoreCase, formatting, layout, visual, pixel, regions, reviewEdits: !!original },
+        { ignoreCase, formatting, layout, tolerance, align, visual, pixel, regions, reviewEdits: !!original },
         Comlink.proxy((progress: number) => { if (mine === request) set({ progress }) }),
       )
       if (mine !== request) return
-      set({ status: 'done', result, versions: { a: a.version, b: b.version }, active: result.changes[0]?.id ?? null })
+      set({ status: 'done', result, versions: { a: a.version, b: b.version }, active: result.changes.find((ch) => get().kinds.includes(ch.kind))?.id ?? null })
     } catch (e) {
       if (mine !== request) return
       set({ status: 'error', error: e instanceof Error ? e.message : String(e) })
@@ -147,7 +161,9 @@ export const useCompare = create<CompareState>((set, get) => ({
   toggleKind: (kind) =>
     set((s) => {
       const kinds = s.kinds.includes(kind) ? s.kinds.filter((k) => k !== kind) : [...s.kinds, kind]
-      return { kinds: kinds.length ? kinds : ALL_KINDS }
+      const next = kinds.length ? kinds : ALL_KINDS
+      const visible = s.result?.changes.filter((ch) => next.includes(ch.kind)) ?? []
+      return { kinds: next, active: visible.some((ch) => ch.id === s.active) ? s.active : visible[0]?.id ?? null }
     }),
 
   setActive: (active) => set({ active }),

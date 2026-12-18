@@ -1,12 +1,15 @@
 import type * as M from 'mupdf'
 import type { Box } from '../engine/types'
 import { compareWords, type Change, type CompareOptions, type CompareResult, type Word } from './diff'
+import { estimateAlignment, alignRaster, inverse, transformBox, type Alignment } from './alignment'
+import { movements, type Movement } from './movement'
 import { pageWords } from './extract'
 import { maskRegions, visualDiff } from './visual'
 
 export type RunOptions = CompareOptions & {
   /** Попиксельное сравнение изображений, рисунков и сканов на сопоставленных страницах. */
   visual?: boolean
+  align?: boolean
   /** Сравниваем все пиксели, включая текст. Каждое видимое отличие попадает в список. */
   pixel?: boolean
   regions?: Box[]
@@ -79,11 +82,11 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
   const wb = yield* extract(b, nb, layoutB)
   const result = compareWords(wa.flat(), wb.flat(), na, nb, { layout: true, ...opts })
   yield 0.5
-  if (opts.visual !== false || opts.pixel) {
+  if (opts.visual !== false || opts.pixel || opts.align) {
     // У пустой страницы нет слов. Поворот может сохранить все слова, но изменить размеры и помешать
     // попиксельному сравнению пары.
     const geometry = new Set<number>()
-    if (opts.reviewEdits) {
+    if (opts.reviewEdits && (opts.visual !== false || opts.pixel)) {
       for (const { a: pa, b: pb } of result.pairs) {
         if (pa !== null && pb !== null) {
           const left = layoutA[pa], right = layoutB[pb]
@@ -97,11 +100,11 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
         })
       }
     }
-    const both = result.pairs.filter((p) => p.a !== null && p.b !== null && !geometry.has(p.a)) as { a: number; b: number }[]
+    const both = result.pairs.filter((p) => p.a !== null && p.b !== null && !geometry.has(p.a)) as MatchedPair[]
     for (const [k, pair] of both.entries()) {
       const ignoreText = !opts.pixel
-      for (const box of visualPair(lib, a, b, pair.a, pair.b, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [], opts.regions ?? [], !!opts.reviewEdits)) {
-        result.changes.push({ id: 0, kind: 'visual', a: [{ page: pair.a, boxes: [box] }], b: [{ page: pair.b, boxes: [box] }], aText: '', bText: '' })
+      for (const move of visualPair(lib, a, b, pair, ignoreText ? wa[pair.a] : [], ignoreText ? wb[pair.b] : [], opts)) {
+        result.changes.push({ id: 0, kind: 'visual', a: [{ page: pair.a, boxes: [move.a] }], b: [{ page: pair.b, boxes: [move.b] }], shift: move.shift, aText: '', bText: '' })
       }
       yield 0.5 + ((k + 1) / both.length) * 0.5
     }
@@ -113,7 +116,11 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
 /** Выбранная ширина даёт достаточно деталей для штампов и картинок без лишних вычислений. */
 const VISUAL_WIDTH = 700
 
-function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: number, pb: number, wordsA: Word[], wordsB: Word[], regions: Box[], annotations: boolean): Box[] {
+type MatchedPair = { a: number; b: number; alignment?: Alignment }
+
+function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pair: MatchedPair, wordsA: Word[], wordsB: Word[], opts: RunOptions): Movement[] {
+  const { a: pa, b: pb } = pair
+  const { regions = [], reviewEdits: annotations = false } = opts
   const pageA = a.loadPage(pa)
   const pageB = b.loadPage(pb)
   try {
@@ -134,11 +141,25 @@ function visualPair(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, pa: numbe
       // Текст уже сравнили по словам. Проверяем только остальное содержимое.
       const pad = 2
       const toPx = (bx: Box, r: M.Rect): Box => [(bx[0] - r[0]) * scale - pad, (bx[1] - r[1]) * scale - pad, (bx[2] - r[0]) * scale + pad, (bx[3] - r[1]) * scale + pad]
-      const ignore = [...wordsA.map((wd) => toPx(wd.box, ra)), ...wordsB.map((wd) => toPx(wd.box, rb))]
-      maskRegions(pxA.getPixels(), pxB.getPixels(), width, height, regions)
-      return visualDiff({ a: pxA.getPixels(), b: pxB.getPixels(), width, height, ignore }).map(
-        (px): Box => [px[0] / scale + ra[0], px[1] / scale + ra[1], px[2] / scale + ra[0], px[3] / scale + ra[1]],
-      )
+      const left = pxA.getPixels()
+      const original = pxB.getPixels()
+      const alignment = opts.align ? estimateAlignment(left, original, width, height, regions) : undefined
+      if (alignment) pair.alignment = alignment
+      if (opts.visual === false && !opts.pixel) return []
+      const right = alignment ? alignRaster(original, width, height, alignment) : original
+      const back = alignment && inverse(alignment, width / height)
+      const ignore = [...wordsA.map((wd) => toPx(wd.box, ra)), ...wordsB.map((wd) => {
+        const box = toPx(wd.box, rb)
+        return back ? transformBox(back, box, width, height) : box
+      })]
+      maskRegions(left, right, width, height, regions)
+      const boxes = visualDiff({ a: left, b: right, width, height, ignore })
+      const pageBox = (px: Box, r: Box): Box => [px[0] / scale + r[0], px[1] / scale + r[1], px[2] / scale + r[0], px[3] / scale + r[1]]
+      return movements(boxes, left, right, width).map((m) => ({
+        a: pageBox(m.a, ra),
+        b: pageBox(alignment ? transformBox(alignment, m.b, width, height) : m.b, rb),
+        shift: m.shift && [Math.round(m.shift[0] * 10 / scale) / 10, Math.round(m.shift[1] * 10 / scale) / 10],
+      }))
     } finally {
       pxA.destroy()
       pxB.destroy()

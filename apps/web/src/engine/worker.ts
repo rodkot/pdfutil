@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
+import { alignRaster, type Alignment } from '../compare/alignment'
 import * as Comlink from 'comlink'
 import type * as M from 'mupdf'
+import { pdfReport, type PdfReportOptions } from '../compare/pdfReport'
 import type { CompareResult } from '../compare/diff'
 import { estimateSkew, type SkewEstimate } from './deskew'
 import { estimateBlank, type BlankEstimate } from './blank'
@@ -543,6 +545,12 @@ const api = {
     })
   },
 
+  async comparisonReport(idA: DocId, idB: DocId, result: CompareResult, opts: PdfReportOptions) {
+    await ready
+    const bytes = pdfReport(mupdf, entry(idA).doc, entry(idB).doc, result, opts)
+    return Comlink.transfer(bytes, [bytes.buffer])
+  },
+
   async cancelCompare(): Promise<void> { comparison++ },
 
   /** Обзор структуры — свойства документа, шрифты, поля и изображения. */
@@ -566,7 +574,7 @@ const api = {
     return diffStructure(snap(idA), snap(idB))
   },
 
-  async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number, regions: Box[] = []) {
+  async pixelCompare(idA: DocId, pageA: number, idB: DocId, pageB: number, scale: number, threshold: number, regions: Box[] = [], alignment?: Alignment) {
     await ready
     const render = (id: DocId, index: number) =>
       withPage(id, index, (page) => {
@@ -582,7 +590,8 @@ const api = {
     const W = Math.max(a.w, b.w)
     const H = Math.max(a.h, b.h)
     const left = padTo(a.data, a.w, a.h, W, H)
-    const right = padTo(b.data, b.w, b.h, W, H)
+    const raw = padTo(b.data, b.w, b.h, W, H)
+    const right = alignment ? alignRaster(raw, W, H, alignment) : raw
     maskRegions(left, right, W, H, regions)
     const { image, changed } = pixelDiff(left, right, W, H, threshold)
     const bitmap = await createImageBitmap(new ImageData(new Uint8ClampedArray(image.buffer as ArrayBuffer), W, H))

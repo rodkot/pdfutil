@@ -4,6 +4,7 @@
  * словам сопоставляем страницы и находим вставки и удаления.
  */
 import type { Box } from '../engine/types'
+import type { Alignment } from './alignment'
 
 export interface Word {
   text: string
@@ -42,6 +43,7 @@ export interface Change {
 
 /** Строка парного просмотра содержит страницу A рядом с соответствующей страницей B. */
 export interface PagePair {
+  alignment?: Alignment
   a: number | null
   b: number | null
 }
@@ -52,6 +54,7 @@ export interface CompareOptions {
   formatting?: boolean
   /** Сопоставляем расположение одинакового текста на страницах. */
   layout?: boolean
+  tolerance?: number
 }
 
 export interface CompareResult {
@@ -330,7 +333,7 @@ function wordDelta(x: Word, y: Word, opts: CompareOptions, samePage: boolean): W
   const [ax, ay] = x.origin ?? x.box
   const [bx, by] = y.origin ?? y.box
   const dx = bx - ax, dy = by - ay
-  if (samePage && Math.max(Math.abs(dx), Math.abs(dy)) <= POSITION_TOLERANCE) return null
+  if (samePage && Math.max(Math.abs(dx), Math.abs(dy)) <= (opts.tolerance ?? POSITION_TOLERANCE)) return null
   return { kind: 'layout', shift: [round1(dx), round1(dy)] }
 }
 

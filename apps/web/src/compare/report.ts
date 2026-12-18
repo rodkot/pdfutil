@@ -1,3 +1,4 @@
+import type { Reviews, Status } from './review'
 import type { Change, CompareResult } from './diff'
 
 export interface ReportLabels {
@@ -40,7 +41,7 @@ export function buildReport(
   names: { a: string; b: string },
   labels: ReportLabels,
   pageLabel: (side: 'a' | 'b', page: number) => string,
-  opts: { date?: Date; lang?: string } = {},
+  opts: { date?: Date; lang?: string; reviews?: Reviews; statuses?: Record<Status, string> } = {},
 ): string {
   const date = opts.date ?? new Date()
   const counts = new Map<Change['kind'], number>()
@@ -63,11 +64,15 @@ export function buildReport(
       case 'layout':
         return `${esc(c.bText)}<div><small>${describeShift(c.shift)}</small></div>`
       case 'visual':
-        return ''
+        return describeShift(c.shift)
     }
   }
+  const note = (id: number) => {
+    const review = opts.reviews?.[id]
+    return review && opts.statuses ? `<div><strong>${esc(opts.statuses[review.status])}</strong> ${esc(review.comment)}</div>` : ''
+  }
   const rows = result.changes
-    .map((c) => `<tr><td>${c.id + 1}</td><td><span class="k k-${c.kind}">${esc(labels.kind[c.kind])}</span></td><td class="nw">${esc(where(c))}</td><td>${body(c)}</td></tr>`)
+    .map((c) => `<tr><td>${c.id + 1}</td><td><span class="k k-${c.kind}">${esc(labels.kind[c.kind])}</span></td><td class="nw">${esc(where(c))}</td><td>${body(c)}${note(c.id)}</td></tr>`)
     .join('\n')
   const summary = [...counts].map(([k, n]) => `<li><span class="k k-${k}">${esc(labels.kind[k])}</span> ${n}</li>`).join('')
   return `<!doctype html>

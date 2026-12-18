@@ -41,3 +41,14 @@ describe('buildReport', () => {
     expect(buildReport({ pairs: [], changes: [] }, { a: 'a', b: 'b' }, labels, () => '1')).toContain('<p>Нет отличий</p>')
   })
 })
+
+it('экранирует комментарии рецензента в HTML', () => {
+  const html = buildReport({ pairs: [], changes: [{ id: 0, kind: 'visual', a: [], b: [], aText: '', bText: '' }] },
+    { a: 'A', b: 'B' }, labels, () => '', {
+      reviews: { 0: { status: 'checked', comment: '<img onerror="test">' } },
+      statuses: { checked: 'Проверено', accepted: 'Допустимо', pending: 'Не проверено', error: 'Ошибка' },
+    })
+  expect(html).toContain('Проверено')
+  expect(html).toContain('&lt;img onerror=&quot;test&quot;&gt;')
+  expect(html).not.toContain('<img onerror')
+})
