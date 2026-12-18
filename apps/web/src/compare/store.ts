@@ -9,7 +9,7 @@ import type { ChangeKind, CompareResult } from './diff'
 
 export type CompareView = 'side' | 'overlay' | 'pixels' | 'structure'
 
-export const ALL_KINDS: ChangeKind[] = ['replace', 'insert', 'delete', 'format', 'visual']
+export const ALL_KINDS: ChangeKind[] = ['replace', 'insert', 'delete', 'format', 'layout', 'visual']
 
 interface CompareState {
   original: { doc: OpenDoc; source: string } | null
@@ -19,6 +19,7 @@ interface CompareState {
   bId: string | null
   ignoreCase: boolean
   formatting: boolean
+  layout: boolean
   visual: boolean
   /** При построении списка изменений сравниваем все пиксели, включая текст. */
   pixel: boolean
@@ -46,7 +47,7 @@ interface CompareState {
    */
   structure: boolean
 
-  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'regions' | 'ignoreCase' | 'formatting' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom' | 'structure'>>): void
+  set(patch: Partial<Pick<CompareState, 'aId' | 'bId' | 'regions' | 'ignoreCase' | 'formatting' | 'layout' | 'visual' | 'pixel' | 'threshold' | 'view' | 'opacity' | 'difference' | 'zoom' | 'structure'>>): void
   swap(): void
   run(): Promise<void>
   reset(): void
@@ -64,6 +65,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   bId: null,
   ignoreCase: false,
   formatting: true,
+  layout: true,
   visual: true,
   pixel: false,
   threshold: 32,
@@ -101,7 +103,7 @@ export const useCompare = create<CompareState>((set, get) => ({
         return
       }
       const doc = { id: info.id, uid: info.id, info, version: 0, name: i18n.t('workspace.original') + ' · ' + source.name, history: [], future: [], savedAt: 0 }
-      set({ original: { doc, source: source.id }, aId: doc.id, bId: source.id, regions: [], view: 'side', kinds: ALL_KINDS, structure: false, visual: true, ignoreCase: false, formatting: true })
+      set({ original: { doc, source: source.id }, aId: doc.id, bId: source.id, regions: [], view: 'side', kinds: ALL_KINDS, structure: false, visual: true, ignoreCase: false, formatting: true, layout: true })
       state.setMode('compare')
       await get().run()
     } catch (error) {
@@ -119,7 +121,7 @@ export const useCompare = create<CompareState>((set, get) => ({
   },
 
   run: async () => {
-    const { aId, bId, ignoreCase, formatting, visual, pixel, regions, original } = get()
+    const { aId, bId, ignoreCase, formatting, layout, visual, pixel, regions, original } = get()
     const docs = useDocuments.getState().docs.slice()
     if (original) docs.push(original.doc)
     const a = docs.find((d) => d.id === aId)
@@ -131,7 +133,7 @@ export const useCompare = create<CompareState>((set, get) => ({
       const result = await engine().compare(
         a.id,
         b.id,
-        { ignoreCase, formatting, visual, pixel, regions, reviewEdits: !!original },
+        { ignoreCase, formatting, layout, visual, pixel, regions, reviewEdits: !!original },
         Comlink.proxy((progress: number) => { if (mine === request) set({ progress }) }),
       )
       if (mine !== request) return

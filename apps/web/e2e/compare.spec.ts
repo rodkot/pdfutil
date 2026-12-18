@@ -16,6 +16,57 @@ async function startCompare(page: Page) {
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Изменения' })
 
+test('«Рядом» выделяет старое и новое положение строки, фильтрует и экспортирует сдвиг', async ({ page }) => {
+  const { PDFDocument, Font } = await import('mupdf')
+  const revision = (name: string, x: number, y: number) => {
+    const pdf = new PDFDocument()
+    try {
+      const font = pdf.addSimpleFont(new Font('Helvetica'))
+      pdf.insertPage(-1, pdf.addPage([0, 0, 500, 700], 0, { Font: { F1: font } },
+        `BT /F1 14 Tf ${x} ${700 - y} Td (Same line) Tj ET`))
+      return { name, mimeType: 'application/pdf', buffer: Buffer.from(pdf.saveToBuffer('').asUint8Array()) }
+    } finally {
+      pdf.destroy()
+    }
+  }
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Сравнить два PDF/ }).click()
+  await (await chooser).setFiles([revision('a.pdf', 50, 100), revision('b.pdf', 74, 116)])
+  const layout = page.getByLabel('Учитывать расположение текста')
+  await expect(layout).toBeChecked()
+  const run = page.getByRole('button', { name: 'Сравнить', exact: true })
+  await run.click()
+  await expect(page.getByRole('tab', { name: 'Рядом' })).toHaveAttribute('aria-selected', 'true')
+  const chip = panel(page).getByRole('button', { name: 'Вёрстка 1' })
+  await expect(chip).toBeVisible()
+  await expect(panel(page).locator('li')).toHaveCount(1)
+  await expect(panel(page)).toContainText('Same line')
+  await expect(panel(page)).toContainText('→ 24 pt · ↓ 16 pt')
+  for (const [side, x] of [['a', 50], ['b', 74]] as const) {
+    const cell = page.locator(`[data-side="${side}"][data-page="0"]`)
+    const mark = cell.locator('.mark-layout.mark-active')
+    await expect(mark).toBeVisible()
+    await expect(mark).toHaveCSS('outline-style', 'solid')
+    const paper = (await cell.locator('canvas').boundingBox())!
+    const box = (await mark.boundingBox())!
+    expect(Math.abs((box.x - paper.x) * 500 / paper.width - x)).toBeLessThan(5)
+  }
+  await chip.click()
+  await expect(page.locator('.mark-layout')).toHaveCount(0)
+  await chip.click()
+  await expect(page.locator('.mark-layout')).toHaveCount(2)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Отчёт' }).click()
+  const report = Buffer.concat(await (await (await download).createReadStream()).toArray()).toString()
+  expect(report).toContain('Вёрстка')
+  expect(report).toContain('→ 24 pt · ↓ 16 pt')
+  await page.getByRole('button', { name: 'Другие файлы' }).click()
+  await layout.uncheck()
+  await run.click()
+  await expect(panel(page)).toContainText('Документы совпадают')
+})
+
 test('finds text, formatting and graphics changes between two revisions', async ({ page }) => {
   await startCompare(page)
   await expect(panel(page).getByRole('heading')).toContainText('5')

@@ -7,7 +7,7 @@ import type { Box, PageInfo } from '../engine/types'
 import { useDocuments, type OpenDoc } from '../store/documents'
 import { pickFiles } from '../ui/files'
 import type { Change, ChangeKind } from './diff'
-import { buildReport } from './report'
+import { buildReport, describeShift } from './report'
 import { ALL_KINDS, useCompare } from './store'
 import { Exclusions } from './Exclusions'
 import { StructureView } from './StructureView'
@@ -127,6 +127,7 @@ function Setup() {
         </div>
         <fieldset className="mt-6 space-y-2 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.formatting} onChange={(e) => c.set({ formatting: e.target.checked })} /> {t('compare.optFormatting')}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={c.layout} onChange={(e) => c.set({ layout: e.target.checked })} /> {t('compare.optLayout')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.visual} onChange={(e) => c.set({ visual: e.target.checked })} /> {t('compare.optVisual')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.pixel} onChange={(e) => c.set({ pixel: e.target.checked })} /> {t('compare.optPixel')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={c.ignoreCase} onChange={(e) => c.set({ ignoreCase: e.target.checked })} /> {t('compare.optIgnoreCase')}</label>
@@ -491,7 +492,7 @@ function OverlayCell({ a, b, pa, pb, zoom, marksA, marksB, active, opacity, diff
             <Canvas doc={b} page={pb} zoom={zoom} opaque={difference} className="absolute top-0 left-0" style={{ width: pageB!.width * zoom, height: pageB!.height * zoom, opacity: pa === null || difference ? 1 : opacity, mixBlendMode: difference ? 'difference' : 'normal' }} />
           )}
         </div>
-        {!difference && pageA && <MarkLayer marks={marksA?.filter((m) => m.kind === 'delete' || m.kind === 'replace')} page={pageA} zoom={zoom} active={active} />}
+        {!difference && pageA && <MarkLayer marks={marksA?.filter((m) => m.kind === 'delete' || m.kind === 'replace' || m.kind === 'layout')} page={pageA} zoom={zoom} active={active} />}
         {!difference && pageB && <MarkLayer marks={marksB} page={pageB} zoom={zoom} active={active} />}
       </div>
     </div>
@@ -660,6 +661,13 @@ function ChangeText({ change: ch }: { change: Change }) {
         </span>
       )
     }
+    case 'layout':
+      return (
+        <span className="block">
+          <span className="line-clamp-2">{clip(ch.bText, 80)}</span>
+          <span className="block text-xs tabular-nums text-[var(--muted)]">{describeShift(ch.shift)}</span>
+        </span>
+      )
     case 'visual':
       return <span className="text-[var(--muted)]">{t('compare.visualChange')}</span>
   }

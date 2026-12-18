@@ -29,13 +29,13 @@ export function pageWords(page: M.PDFPage, index: number): Word[] {
     st.walk({
       beginLine: end,
       endLine: end,
-      onChar(c, _origin, font, size, quad, color) {
+      onChar(c, origin, font, size, quad, color) {
         if (/\s/.test(c)) return end()
         const xs = [quad[0], quad[2], quad[4], quad[6]]
         const ys = [quad[1], quad[3], quad[5], quad[7]]
         const box: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
         if (!cur) {
-          cur = { text: c, page: index, box, font: font.getName(), size, color: pack(color) }
+          cur = { text: c, page: index, box, origin: [origin[0], origin[1]], font: font.getName(), size, color: pack(color) }
         } else {
           cur.text += c
           cur.box = [Math.min(cur.box[0], box[0]), Math.min(cur.box[1], box[1]), Math.max(cur.box[2], box[2]), Math.max(cur.box[3], box[3])]

@@ -77,7 +77,7 @@ function* comparisonSteps(lib: typeof M, a: M.PDFDocument, b: M.PDFDocument, opt
   }
   const wa = yield* extract(a, na, layoutA)
   const wb = yield* extract(b, nb, layoutB)
-  const result = compareWords(wa.flat(), wb.flat(), na, nb, opts)
+  const result = compareWords(wa.flat(), wb.flat(), na, nb, { layout: true, ...opts })
   yield 0.5
   if (opts.visual !== false || opts.pixel) {
     // У пустой страницы нет слов. Поворот может сохранить все слова, но изменить размеры и помешать

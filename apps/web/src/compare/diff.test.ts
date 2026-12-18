@@ -109,6 +109,27 @@ describe('compareWords', () => {
     expect(pairs).toEqual([{ a: 0, b: 0 }, { a: 1, b: 1 }])
   })
 
+  it('объединяет сдвинутую часть строки и не помечает округление координат', () => {
+    const a = [w('Один', 0), w('два', 0), w('три', 0)]
+    const b = a.map((word, i) => {
+      const [x0, y0, x1, y1] = word.box
+      const dx = i ? -25 : 1
+      const dy = i ? 18 : -0.5
+      return { ...word, box: [x0 + dx, y0 + dy, x1 + dx, y1 + dy] as Box }
+    })
+    const { changes } = compareWords(a, b, 1, 1, { layout: true, formatting: false })
+    expect(changes).toMatchObject([{ kind: 'layout', shift: [-25, 18], bText: 'два три' }])
+  })
+
+  it('отличает перенос слова на другую страницу от вставки целой страницы', () => {
+    const a = doc(['one two three', 'four five six'])
+    const moved = a.map((word, i) => i === 2 ? { ...word, page: 1 } : word)
+    const { changes } = compareWords(a, moved, 2, 2, { layout: true })
+    expect(changes).toMatchObject([{ kind: 'layout', aText: 'three', a: [{ page: 0 }], b: [{ page: 1 }] }])
+    const inserted = [w('preface', 0), ...a.map(word => ({ ...word, page: word.page + 1 }))]
+    expect(compareWords(a, inserted, 2, 3, { layout: true }).changes).toMatchObject([{ kind: 'insert' }])
+  })
+
   it('reports formatting changes of equal text, grouped', () => {
     const a = doc(['важный пункт договора'])
     const b = [w('важный', 0), w('пункт', 0, { size: 14, font: 'QWERTY+Arial-Bold' }), w('договора', 0, { size: 14, font: 'QWERTY+Arial-Bold' })]

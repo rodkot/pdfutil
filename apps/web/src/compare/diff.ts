@@ -1,7 +1,7 @@
 /**
  * Сравнение не зависит от PDF-движка и проверяется отдельно. Для каждого документа строим единый
- * поток слов, поэтому перенос на следующую страницу не считается правкой. По совпавшим словам
- * сопоставляем страницы и находим вставки и удаления.
+ * поток слов. Перенос на другую страницу может изменить вёрстку, сохранив текст. По совпавшим
+ * словам сопоставляем страницы и находим вставки и удаления.
  */
 import type { Box } from '../engine/types'
 
@@ -9,13 +9,15 @@ export interface Word {
   text: string
   page: number
   box: Box
+  /** Начало первого символа на базовой линии, независимо от метрик шрифта. */
+  origin?: [number, number]
   font: string
   size: number
   /** Цвет в формате 0xRRGGBB. */
   color: number
 }
 
-export type ChangeKind = 'insert' | 'delete' | 'replace' | 'format' | 'visual'
+export type ChangeKind = 'insert' | 'delete' | 'replace' | 'format' | 'layout' | 'visual'
 
 export interface ChangeSide {
   page: number
@@ -34,6 +36,8 @@ export interface Change {
   bText: string
   /** Изменённые свойства оформления, например { size: [12, 14] }. */
   format?: { font?: [string, string]; size?: [number, number]; color?: [number, number] }
+  /** Смещение в пунктах от A к B. Положительные направления — вправо и вниз. */
+  shift?: [number, number]
 }
 
 /** Строка парного просмотра содержит страницу A рядом с соответствующей страницей B. */
@@ -46,6 +50,8 @@ export interface CompareOptions {
   ignoreCase?: boolean
   /** Отмечаем изменения шрифта, размера и цвета при совпадении текста. */
   formatting?: boolean
+  /** Сопоставляем расположение одинакового текста на страницах. */
+  layout?: boolean
 }
 
 export interface CompareResult {
@@ -296,40 +302,73 @@ function colorDistance(p: number, q: number): number {
   return Math.max(d(16), d(8), d(0))
 }
 
-const sameFormat = (f: Change['format'], g: Change['format']) => JSON.stringify(f) === JSON.stringify(g)
+// Расхождения до одного пункта встречаются при округлении координат в разных PDF.
+const POSITION_TOLERANCE = 1
+type WordDelta =
+  | { kind: 'format'; format: NonNullable<Change['format']> }
+  | { kind: 'layout'; shift: [number, number] }
+type WordRun = { a: Word[]; b: Word[]; delta: WordDelta }
+
+function continuesRun(run: WordRun, delta: WordDelta, x: Word, y: Word): boolean {
+  const previous = run.delta
+  if (previous.kind === 'format' && delta.kind === 'format') {
+    return JSON.stringify(previous.format) === JSON.stringify(delta.format)
+  }
+  if (previous.kind !== 'layout' || delta.kind !== 'layout') return false
+  return run.a[0].page === x.page && run.b[0].page === y.page
+    && Math.abs(previous.shift[0] - delta.shift[0]) <= POSITION_TOLERANCE
+    && Math.abs(previous.shift[1] - delta.shift[1]) <= POSITION_TOLERANCE
+}
+
+function wordDelta(x: Word, y: Word, opts: CompareOptions, samePage: boolean): WordDelta | null {
+  // Уже отмеченное изменение оформления не дублируем второй парой рамок.
+  if (opts.formatting !== false) {
+    const format = formatDelta(x, y)
+    if (format) return { kind: 'format', format }
+  }
+  if (!opts.layout) return null
+  const [ax, ay] = x.origin ?? x.box
+  const [bx, by] = y.origin ?? y.box
+  const dx = bx - ax, dy = by - ay
+  if (samePage && Math.max(Math.abs(dx), Math.abs(dy)) <= POSITION_TOLERANCE) return null
+  return { kind: 'layout', shift: [round1(dx), round1(dy)] }
+}
 
 export function compareWords(aWords: readonly Word[], bWords: readonly Word[], pagesA: number, pagesB: number, opts: CompareOptions = {}): CompareResult {
   const na = aWords.map((w) => normalizeWord(w.text, opts.ignoreCase))
   const nb = bWords.map((w) => normalizeWord(w.text, opts.ignoreCase))
   const ops = diffSequences(na, nb)
+  const pairs = alignPages(aWords, bWords, ops, pagesA, pagesB)
+  // Вставка страницы перед разделом меняет нумерацию, сохраняя расположение его слов.
+  const pairedB = new Map(pairs.map(p => [p.a, p.b]))
   const changes: Change[] = []
   const add = (c: Omit<Change, 'id'>) => changes.push({ ...c, id: changes.length })
 
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i]
     if (op.op === 'equal') {
-      if (opts.formatting === false) continue
-      // Объединяем соседние совпавшие слова с одинаковой сменой оформления в одну правку.
-      let run: { a: Word[]; b: Word[]; f: Change['format'] } | null = null
+      if (opts.formatting === false && !opts.layout) continue
+      // Объединяем соседние слова с одинаковой сменой оформления или общим сдвигом.
+      let run: WordRun | null = null
       const flush = () => {
         if (!run) return
-        add({ kind: 'format', a: mergeBoxes(run.a), b: mergeBoxes(run.b), aText: join(run.a), bText: join(run.b), format: run.f })
+        add({ ...run.delta, a: mergeBoxes(run.a), b: mergeBoxes(run.b), aText: join(run.a), bText: join(run.b) })
         run = null
       }
       for (let k = 0; k < op.a1 - op.a0; k++) {
         const x = aWords[op.a0 + k]
         const y = bWords[op.b0 + k]
-        const f = formatDelta(x, y)
-        if (!f) {
+        const delta = wordDelta(x, y, opts, pairedB.get(x.page) === y.page)
+        if (!delta) {
           flush()
           continue
         }
-        if (run && sameFormat(run.f, f)) {
+        if (run && continuesRun(run, delta, x, y)) {
           run.a.push(x)
           run.b.push(y)
         } else {
           flush()
-          run = { a: [x], b: [y], f }
+          run = { a: [x], b: [y], delta }
         }
       }
       flush()
@@ -351,7 +390,6 @@ export function compareWords(aWords: readonly Word[], bWords: readonly Word[], p
     }
   }
 
-  const pairs = alignPages(aWords, bWords, ops, pagesA, pagesB)
   return { pairs, changes }
 }
 

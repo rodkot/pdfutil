@@ -6,6 +6,33 @@ import { compareDocuments } from './run'
 const open = (name: string) =>
   mupdf.Document.openDocument(readFileSync(fileURLToPath(new URL(`../../../../tests/fixtures/${name}`, import.meta.url))), 'application/pdf').asPDF()!
 
+function textPage(x: number, y: number) {
+  const doc = new mupdf.PDFDocument()
+  const font = doc.addSimpleFont(new mupdf.Font('Helvetica'))
+  doc.insertPage(-1, doc.addPage([0, 0, 500, 700], 0, { Font: { F1: font } },
+    `BT /F1 14 Tf ${x} ${700 - y} Td (Same line) Tj ET`))
+  return doc
+}
+
+it('отмечает сдвиг одинаковой строки в обеих редакциях без замены слов', () => {
+  const a = textPage(50, 100)
+  const b = textPage(74, 116)
+  try {
+    const { changes } = compareDocuments(mupdf, a, b)
+    expect(changes).toMatchObject([{ kind: 'layout', bText: 'Same line', shift: [24, 16] }])
+    const [change] = changes
+    expect(change.a[0].boxes).toHaveLength(1)
+    expect(change.b[0].boxes).toHaveLength(1)
+    expect(change.a[0].boxes[0][0]).toBeCloseTo(50)
+    expect(change.b[0].boxes[0][0]).toBeCloseTo(74)
+    expect(compareDocuments(mupdf, a, b, { layout: false }).changes).toEqual([])
+    expect(compareDocuments(mupdf, a, b, { regions: [[0, 0, 0.5, 0.3]] }).changes).toEqual([])
+  } finally {
+    a.destroy()
+    b.destroy()
+  }
+})
+
 describe('compareDocuments on real PDFs', () => {
   const result = compareDocuments(mupdf, open('compare_a.pdf'), open('compare_b.pdf'))
   const summary = result.changes.map((c) => [c.kind, c.aText, c.bText])

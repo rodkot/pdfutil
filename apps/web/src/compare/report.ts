@@ -17,6 +17,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
 
+/** Стрелки показывают направление от исходного текста к его новому положению. */
+export function describeShift([dx, dy]: NonNullable<Change['shift']> = [0, 0]): string {
+  return [
+    dx && `${dx > 0 ? '→' : '←'} ${Math.abs(dx)} pt`,
+    dy && `${dy > 0 ? '↓' : '↑'} ${Math.abs(dy)} pt`,
+  ].filter(Boolean).join(' · ')
+}
+
 function describeFormat(c: Change): string {
   const f = c.format ?? {}
   const parts: string[] = []
@@ -52,6 +60,8 @@ export function buildReport(
         return `<div><small>${esc(labels.was)}</small> <del>${esc(c.aText)}</del></div><div><small>${esc(labels.now)}</small> <ins>${esc(c.bText)}</ins></div>`
       case 'format':
         return `${esc(c.bText)}<div><small>${describeFormat(c)}</small></div>`
+      case 'layout':
+        return `${esc(c.bText)}<div><small>${describeShift(c.shift)}</small></div>`
       case 'visual':
         return ''
     }
@@ -68,7 +78,7 @@ body{font:14px/1.5 system-ui,sans-serif;color:#1b1c20;max-width:960px;margin:2re
 h1{font-size:1.4rem}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e2e3e8;padding:.5rem;text-align:left;vertical-align:top}
 th{font-size:12px;color:#6b6f7a;text-transform:uppercase}ins{background:#d6f5e3;text-decoration:none}del{background:#fde0e0}
 .nw{white-space:nowrap}small{color:#6b6f7a}.k{display:inline-block;border-radius:4px;padding:0 .4rem;font-size:12px;font-weight:600}
-.k-insert{background:#d6f5e3}.k-delete{background:#fde0e0}.k-replace{background:#fdf0cc}.k-format{background:#dde8fd}.k-visual{background:#efe2fd}
+.k-insert{background:#d6f5e3}.k-delete{background:#fde0e0}.k-replace{background:#fdf0cc}.k-format{background:#dde8fd}.k-layout{background:#c9f3f4}.k-visual{background:#efe2fd}
 .sw{display:inline-block;width:.9em;height:.9em;border-radius:2px;vertical-align:middle;border:1px solid #0002}
 ul{list-style:none;padding:0;display:flex;gap:1rem;flex-wrap:wrap}dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1rem}dt{color:#6b6f7a}
 </style></head><body>
