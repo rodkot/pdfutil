@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { git, preAdoptionHead } from './git.mjs'
 import { evidenceOwners } from './evidence.mjs'
@@ -9,7 +9,7 @@ function changeFile(file) {
   if (match) return { id: match[1], relative: match[2], root: file.slice(0, -match[2].length) }
 }
 
-function checkMessage(message, files, changed, tree) {
+function checkMessage(message, files, changed, tree, addPrefix) {
   const trailers = git(['interpret-trailers', '--parse'], message)
   const refs = new Set([...trailers.matchAll(/^OpenSpec:[ \t]*(.*)$/gim)].map(match => match[1].trim()))
   if (!refs.size) return ['Add a Git trailer: OpenSpec: <change-id> or OpenSpec: spec/<capability>.']
@@ -57,7 +57,16 @@ function checkMessage(message, files, changed, tree) {
       }
     }
   }
-  return errors
+  if (errors.length) return errors
+
+  const subject = message.split('\n', 1)[0]
+  const prefix = '[' + refs.values().next().value + '] '
+  if (subject.startsWith(prefix) && subject.slice(prefix.length).trim()) return []
+  if (addPrefix && subject.trim() && !subject.trimStart().startsWith('[')) {
+    addPrefix(subject, prefix)
+    return []
+  }
+  return ['Заголовок должен начинаться с «' + prefix.trim() + '», пробела и описания.']
 }
 
 function pathSet(args) {
@@ -65,10 +74,18 @@ function pathSet(args) {
 }
 
 function checkStaged(messageFile) {
-  const message = git(['stripspace', '--strip-comments'], readFileSync(messageFile, 'utf8'))
+  const original = readFileSync(messageFile, 'utf8')
+  const message = git(['stripspace', '--strip-comments'], original)
   const files = pathSet(['ls-files', '--cached', '-z', '--', 'openspec'])
   const changed = pathSet(['diff', '--cached', '--name-only', '--no-renames', '-z'])
-  return checkMessage(message, files, changed, '')
+  return checkMessage(message, files, changed, '', (subject, prefix) => {
+    // Меняем только заголовок, сохраняя комментарии редактора и переводы строк.
+    const lines = original.split('\n')
+    const index = lines.findIndex(line => line.trimEnd() === subject)
+    if (index < 0) throw new Error('Не удалось найти заголовок сообщения Git.')
+    lines[index] = prefix + lines[index].trimStart()
+    writeFileSync(messageFile, lines.join('\n'))
+  })
 }
 
 function resolveCommit(ref) {

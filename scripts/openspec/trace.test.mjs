@@ -42,7 +42,8 @@ function repository(t) {
 function commit(subject, ...refs) {
   git(['add', '--all'])
   const trailers = refs.map(ref => 'OpenSpec: ' + ref).join('\n')
-  git(['commit', '--quiet', '--allow-empty', '-m', subject, ...(trailers ? ['-m', trailers] : [])])
+  const title = refs.length ? '[' + refs[0] + '] ' + subject : subject
+  git(['commit', '--quiet', '--allow-empty', '-m', title, ...(trailers ? ['-m', trailers] : [])])
   return git(['rev-parse', 'HEAD']).trim()
 }
 
@@ -95,11 +96,49 @@ test('the staged message check uses Git trailers and the index', t => {
   }
   const valid = 'Describe reading mode\n\nOpenSpec: add-reading\nSigned-off-by: Reader <reader@example.invalid>\n'
   assert.match(check(valid).stderr, /Unknown change/)
+  assert.equal(readFileSync(message, 'utf8'), valid)
   git(['add', 'openspec'])
   assert.equal(check(valid).status, 0)
+  assert.equal(readFileSync(message, 'utf8'), '[add-reading] ' + valid)
   assert.match(check('OpenSpec: add-reading\n\nThis is the body.\n').stderr, /Add a Git trailer/)
   assert.match(check(valid.replace('add-reading', 'missing')).stderr, /Unknown change/)
   assert.match(check(valid + 'OpenSpec: spec/missing\n').stderr, /Unknown capability/)
+})
+
+test('хук добавляет первую ссылку один раз и сохраняет тело, комментарии и остальные ссылки', t => {
+  repository(t)
+  write(canonical, requirement)
+  commit('Исходная спецификация')
+  write(dir + '/.openspec.yaml', 'schema: spec-driven\n')
+  git(['add', 'openspec'])
+  const file = path.join(process.cwd(), '.git', 'COMMIT_EDITMSG')
+  const run = () => spawnSync(process.execPath, [commitScript, 'message', file], { encoding: 'utf8' })
+  const raw = '# Подсказка\r\n\r\nИзменить масштаб\r\n\r\nОписание\r\n\r\nOpenSpec: add-reading\r\nOpenSpec: spec/reading\r\n'
+  writeFileSync(file, raw)
+  for (let i = 0; i < 2; i++) {
+    const result = run()
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(readFileSync(file, 'utf8'), raw.replace('Изменить', '[add-reading] Изменить'))
+  }
+  const wrong = raw.replace('Изменить', '[spec/reading] Изменить')
+  writeFileSync(file, wrong)
+  assert.match(run().stderr, /\[add-reading\]/)
+  assert.equal(readFileSync(file, 'utf8'), wrong)
+})
+
+test('полная проверка отклоняет пропущенный, ошибочный и пустой заголовки после замены истории', t => {
+  repository(t)
+  write(canonical, requirement)
+  const base = commit('Исходная спецификация')
+  for (const title of ['Без префикса', '[spec/other] Не та ссылка', '[spec/reading]']) {
+    git(['commit', '--quiet', '--allow-empty', '-m', title, '-m', 'OpenSpec: spec/reading'])
+  }
+  commit('Исправить масштаб', 'spec/reading')
+  const result = checkRange('0'.repeat(40), 'HEAD', base)
+  assert.equal(result.count, 4)
+  assert.equal(result.errors.length, 3)
+  for (const message of result.errors) assert.match(message, /\[spec\/reading\]/)
+  assert.deepEqual(checkRange('HEAD^', 'HEAD', base), { count: 1, errors: [] })
 })
 
 test('a real CLI archive publishes the delta, and both commits retain the same change reference', t => {

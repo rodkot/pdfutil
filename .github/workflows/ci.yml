@@ -19,7 +19,8 @@ jobs:
       - run: npm run spec:check
       - name: Check OpenSpec references in incoming commits
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # При замене истории предыдущий SHA может отсутствовать в новой копии.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event.forced && '0000000000000000000000000000000000000000') || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run spec:commits -- "$BASE_SHA" "$HEAD_SHA"
 
