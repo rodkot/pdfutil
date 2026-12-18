@@ -72,7 +72,7 @@ There is no file storage, no job store and no queue on the server.
 | HTML / Markdown → PDF in the browser (MuPDF layout engine, no remote resources), PDF → PowerPoint in the browser, PDF → Excel tables on the server | ✅ |
 | PDF → Word in the browser (`docx` library): blocks from MuPDF's structured text become paragraphs with runs (bold/italic/size/colour/serif-sans-mono), headings from font sizes (largest = H1), bullets, left/centre/right alignment from block position, inline images at page size, page size and margins from the PDF, page breaks; tables are not reconstructed (the LibreOffice server variant remains as “PDF → Word on the server”) | ✅ |
 | Images: replace or delete an image from Structure → on the page (text and vector art stay); fonts: "Open in fontutil" hands an embedded TrueType/OpenType program to the configured Fontutil service in a new tab, together with the glyph → code point pairs from the font's ToUnicode map so that fontutil can rebuild the cmap that iText/OpenPDF (JasperReports) subsets lack (after confirmation; disabled in browser-only mode; set `VITE_FONTUTIL_URL` at build time to enable the action) | ✅ |
-| OCR in the browser (tesseract.js, LSTM): Russian + English, the worker, WebAssembly core and gzipped tessdata_fast models are served by this site (`scripts/ocr-assets.mjs` fetches them at build time), page rasters never leave the device; words become an invisible (fully transparent) text layer in a Cyrillic-capable base font, scaled to each word box on its baseline, so text is selectable, searchable and copyable; pages that already have text are skipped, skew is corrected first; per-page word counts and confidence; batch step; the ocrmypdf server variant remains as “Recognize text on the server” | ✅ |
+| OCR in the browser (tesseract.js, LSTM): Russian + English, the worker, WebAssembly core and gzipped tessdata_fast models are served by this site (the models ship with the repository and the worker and core come from npm packages), page rasters never leave the device; words become an invisible (fully transparent) text layer in a Cyrillic-capable base font, scaled to each word box on its baseline, so text is selectable, searchable and copyable; pages that already have text are skipped, skew is corrected first; per-page word counts and confidence; batch step; the ocrmypdf server variant remains as “Recognize text on the server” | ✅ |
 | Remove blank pages in the browser: grey rendering, 6% margins ignored, isolated specks not counted, ink share against a strict/normal/loose threshold; pages with text or annotations are never removed; per-page report; batch step | ✅ |
 | Straighten scans (deskew) in the browser: projection-profile skew detection (±10° by default, 0.05° resolution) on a grey rendering of each page, the page content is rotated about its centre by wrapping the content streams in a `cm` (page size, scan image, text layer and links untouched), per-page report with the detected angles, pages without text lines are left alone; also a batch step | ✅ |
 | Facsimile: a per-device library of signature and seal images (from a scan, the signature pad or the clipboard; paper knocked out to transparency, trimmed), placed on a page with a click, moved and resized by hand, stamped as page content on one page, all pages or a list in one undo step; stored encrypted (non-extractable AES-GCM key in IndexedDB), never sent anywhere, erased with everything else | ✅ |
@@ -136,8 +136,10 @@ npm run dev
 ```
 
 Open the `Local` URL printed by Vite, usually [http://localhost:5173](http://localhost:5173).
-The first start downloads the Russian and English OCR models from GitHub. Subsequent starts
-only require `npm run dev`. To disable server tools, open the shield menu and select **Browser only**.
+The repository includes the [Russian and English OCR models](apps/web/public/tessdata/).
+Once npm dependencies are installed, both development and production builds work without
+GitHub access. Run `npm run dev` for subsequent starts. To disable server tools, open the
+shield menu and select **Browser only**.
 
 ### Optional API
 

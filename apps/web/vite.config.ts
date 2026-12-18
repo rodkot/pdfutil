@@ -84,5 +84,5 @@ export default defineConfig(({ command }) => ({
   server: {
     proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },
-  test: { environment: 'node', globals: true, include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', globals: true, include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'] },
 }))

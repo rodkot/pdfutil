@@ -22,9 +22,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Ресурсы локального OCR загружает scripts/ocr-assets.mjs
+# Воркер и ядра OCR копируются из node_modules. Обе языковые модели хранятся в Git.
 public/tesseract
-public/tessdata
+public/tessdata/*
+!public/tessdata/rus.traineddata.gz
+!public/tessdata/eng.traineddata.gz
+!public/tessdata/LICENSE.txt
+!public/tessdata/NOTICE.txt
 
 # Сервис-воркер для разработки создаёт vite-plugin-pwa
 dev-dist

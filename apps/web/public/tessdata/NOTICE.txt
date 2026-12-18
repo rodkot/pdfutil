@@ -1,0 +1,10 @@
+Модели распознавания русского и английского языков для Tesseract
+
+Источник — tessdata_fast, https://github.com/tesseract-ocr/tessdata_fast
+Файлы rus.traineddata и eng.traineddata сжаты для PDFUtil с помощью gzip.
+Распакованные данные совпадают с моделями из пакетов tesseract-ocr-rus
+и tesseract-ocr-eng версии 1:4.1.0-2build1.
+
+Copyright 1988-1995 Hewlett Packard Company.
+Copyright 2006-2022 Google Inc.
+Лицензия Apache License 2.0 приведена в соседнем файле LICENSE.txt.

@@ -28,7 +28,10 @@ test('a scanned page gets a searchable, selectable text layer without leaving th
   // Все ресурсы загружены с этого сайта без CDN, страница не передавалась через API.
   const origin = new URL(page.url()).origin + '/'
   expect(requests.filter((u) => !u.startsWith(origin))).toEqual([])
-  expect(requests.some((u) => u.includes('/tessdata/rus.traineddata.gz'))).toBe(true)
+  expect(requests).toEqual(expect.arrayContaining([
+    origin + 'tessdata/rus.traineddata.gz',
+    origin + 'tessdata/eng.traineddata.gz',
+  ]))
   expect(requests.filter((u) => u.includes('/api/'))).toEqual([])
 
   // В просмотрщике появился текстовый слой, слова сохранены в файле.
