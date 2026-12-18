@@ -8,7 +8,9 @@ const open = (b: Uint8Array) => mupdf.Document.openDocument(b, 'application/pdf'
 
 describe('ICC profiles', () => {
   it('reads the header and tags of a matrix/TRC profile', () => {
-    const p = parseIcc(new Uint8Array(readFileSync('/usr/share/color/icc/colord/AdobeRGB1998.icc')))
+    const doc = open(fixture('color.pdf'))
+    const profile = doc.getTrailer().get('Root', 'OutputIntents', 0, 'DestOutputProfile').readStream()
+    const p = parseIcc(profile.asUint8Array())
     expect(p.colorSpace).toBe('RGB')
     expect(p.pcs).toBe('XYZ')
     expect(p.deviceClass).toBe('display')
