@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
-### Requirement: Revision navigation
+### Requirement: Переходы между редакциями
 
-The browser SHALL show past and redo steps and jump to any revision in one replay.
+Браузер должен показывать историю правок и доступные повторы и переходить к любой редакции за одно воспроизведение истории (SHALL).
 
-#### Scenario: Revision navigation
+#### Scenario: Переходы между редакциями
 
-- **WHEN** a user jumps back two edits and makes a new edit
-- **THEN** the discarded future is no longer available.
+- **WHEN** пользователь возвращается на две правки назад и вносит новую
+- **THEN** отброшенные шаги больше недоступны.
 
-### Requirement: Favorite tools
+### Requirement: Избранные инструменты
 
-The browser SHALL allow pinning and unpinning tools on the toolbar and store only tool identifiers.
+Браузер должен позволять закреплять и откреплять инструменты на панели и сохранять только их идентификаторы (SHALL).
 
-#### Scenario: Favorite tools
+#### Scenario: Избранные инструменты
 
-- **WHEN** a user pins a tool and reloads
-- **THEN** the tool remains accessible subject to the current document and privacy restrictions.
+- **WHEN** пользователь закрепляет инструмент и перезагружает страницу
+- **THEN** инструмент остаётся на панели с учётом ограничений документа и настроек конфиденциальности.

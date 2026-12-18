@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: Duplicate page review
+### Requirement: Проверка дубликатов страниц
 
-The browser SHALL find visually matching and similar pages locally and require a choice before any deletion.
+Браузер должен локально находить визуально одинаковые и похожие страницы и запрашивать выбор пользователя до удаления (SHALL).
 
-#### Scenario: Duplicate page review
+#### Scenario: Проверка дубликатов страниц
 
-- **WHEN** repeated pages are found
-- **THEN** the reader can review candidates and select copies in the page grid with the first kept.
+- **WHEN** обнаружены повторяющиеся страницы
+- **THEN** пользователь может просмотреть совпадения и выбрать копии в сетке страниц, сохранив первую.

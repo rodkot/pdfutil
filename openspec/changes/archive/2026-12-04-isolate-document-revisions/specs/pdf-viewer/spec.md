@@ -1,32 +1,32 @@
-# Spec Delta
+# Изменения требований
 
 ## MODIFIED Requirements
 
-### Requirement: Text search and navigation
+### Requirement: Поиск текста и переходы
 
-The viewer SHALL support case and regular-expression search, highlight hits, follow internal destinations and HTTP(S) links, and provide back and forward navigation for jumps. Hits and in-flight results SHALL belong to the current query, document and content revision even when the search panel is hidden.
+Просмотрщик должен поддерживать учёт регистра, регулярные выражения, подсветку совпадений, внутренние переходы, ссылки HTTP(S) и историю переходов назад и вперёд. Видимые и ожидаемые результаты должны соответствовать текущему запросу, документу и редакции, даже когда панель поиска скрыта (SHALL).
 
-#### Scenario: Visit a search hit
+#### Scenario: Переход к совпадению
 
-- **WHEN** a reader searches for text with case sensitivity disabled and selects a result
-- **THEN** the viewer shows the matching page and highlights the hit.
+- **WHEN** пользователь выполняет поиск без учёта регистра и выбирает результат
+- **THEN** просмотрщик показывает нужную страницу и выделяет совпадение.
 
-#### Scenario: Follow an internal link
+#### Scenario: Внутренняя ссылка
 
-- **WHEN** a reader follows a page link and then selects Back
-- **THEN** the viewer returns to the previous position in the same document.
+- **WHEN** пользователь переходит по ссылке на страницу и нажимает «Назад»
+- **THEN** просмотрщик возвращается на прежнее место в том же документе.
 
-#### Scenario: Switch during a search
+#### Scenario: Переключение во время поиска
 
-- **WHEN** a reader switches PDFs while a search is running and the old result arrives later
-- **THEN** the old hits stay cleared, and the query is available for the next search.
+- **WHEN** пользователь меняет PDF до завершения поиска и старый результат поступает позже
+- **THEN** прежние совпадения не появляются, запрос остаётся доступным для повторного поиска.
 
-#### Scenario: Edit under a hidden search panel
+#### Scenario: Правка со скрытой панелью поиска
 
-- **WHEN** the search panel is hidden and the searched document changes revision
-- **THEN** its previous highlights disappear.
+- **WHEN** при скрытой панели поиска меняется редакция документа
+- **THEN** подсветка прежних совпадений исчезает.
 
-#### Scenario: Replace the query
+#### Scenario: Изменение запроса
 
-- **WHEN** a user changes the search text or options
-- **THEN** previous hits disappear immediately.
+- **WHEN** пользователь меняет текст или параметры поиска
+- **THEN** прежние результаты исчезают сразу.

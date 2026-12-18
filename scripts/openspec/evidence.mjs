@@ -7,7 +7,7 @@ const links = cell => [...cell.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(([, lab
 
 function* rows(index) {
   for (const [i, line] of index.split(/\r?\n/).entries()) {
-    if (!line.startsWith('|') || /^\|\s*(Requirement\s*\||:?-{3})/.test(line)) continue
+    if (!line.startsWith('|') || /^\|\s*(?:(?:Requirement|Требование)\s*\||:?-{3})/.test(line)) continue
     yield { cells: line.trim().slice(1, -1).split('|').map(cell => cell.trim()), location: 'traceability.md:' + (i + 1) }
   }
 }

@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Encrypted tab sessions
+### Requirement: Шифрование сеансов вкладок
 
-With persistence enabled, the workspace SHALL encrypt document bytes and edit history in IndexedDB using a key in the tab's sessionStorage, restore the same tab on reload and remove closed documents. It SHALL support memory-only use and erasing stored documents. Pasted Markdown SHALL be excluded from remembered tool settings, including settings from earlier versions.
+При включённом сохранении рабочая область должна шифровать байты документов и историю правок в IndexedDB ключом из sessionStorage вкладки, восстанавливать эту вкладку после перезагрузки и удалять закрытые документы. Доступны работа только в памяти и очистка сохранённых данных. Вставленный Markdown исключается из запоминаемых настроек, включая настройки прежних версий (SHALL).
 
-#### Scenario: Reload a password-protected file
+#### Scenario: Перезагрузка защищённого файла
 
-- **WHEN** a user reloads a tab containing a protected document with edits
-- **THEN** the workspace asks for its password again and replays its edits after unlock.
+- **WHEN** пользователь перезагружает вкладку с изменённым защищённым документом
+- **THEN** приложение снова запрашивает пароль и после разблокировки воспроизводит правки.
 
-#### Scenario: Open a separate tab
+#### Scenario: Независимая вкладка
 
-- **WHEN** another independently opened tab starts a session
-- **THEN** it cannot restore the first tab's documents or decrypt its records with a different tab key.
+- **WHEN** отдельно открытая вкладка начинает новый сеанс
+- **THEN** она не может восстановить документы первой вкладки или расшифровать их другим ключом.
 
-#### Scenario: Use memory only
+#### Scenario: Работа в памяти
 
-- **WHEN** the user disables persistence and opens a PDF
-- **THEN** the document is usable in memory and its content is not saved for restoration.
+- **WHEN** пользователь отключает сохранение сеанса и открывает PDF
+- **THEN** документ доступен в памяти, его содержимое не сохраняется для восстановления.
 
-#### Scenario: Convert private text
+#### Scenario: Преобразование личного текста
 
-- **WHEN** a reader converts pasted Markdown with persistence disabled and reopens the tool in another tab
-- **THEN** the input is empty and the shared settings contain no pasted content.
+- **WHEN** пользователь преобразует вставленный Markdown с отключённым сохранением и открывает инструмент в другой вкладке
+- **THEN** поле ввода пусто, общие настройки не содержат вставленного текста.

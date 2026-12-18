@@ -1,5 +1,7 @@
 # PDFUtil
 
+[Русская версия](README.ru.md)
+
 Open-source (AGPL-3.0) online service for viewing, editing and comparing PDFs.
 
 The same engine, [MuPDF](https://mupdf.com), runs in the browser (`mupdf.js`, WebAssembly) and on the

@@ -1,39 +1,39 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Let users annotate pages, exchange comments and field values, and deliver editable or flattened forms.
+Добавляйте пометки к страницам, обменивайтесь комментариями и значениями полей. Готовую форму можно оставить редактируемой или встроить в страницу.
 
 ## ADDED Requirements
 
-### Requirement: Markup and threaded comments
+### Requirement: Пометки и ветки обсуждений
 
-The annotation tools SHALL support text markup, notes, text boxes, shapes, ink and stamps, allow moving or restyling marks and preserve threaded comments in the saved PDF.
+Инструменты аннотаций должны поддерживать разметку текста, заметки, текстовые блоки, фигуры, рукописные линии и штампы. Пользователь может перемещать пометки и менять их вид. Ветки обсуждений сохраняются в PDF (SHALL).
 
-#### Scenario: Reply to a highlight
+#### Scenario: Ответ на комментарий к выделению
 
-- **WHEN** a reviewer highlights text, adds a comment and reply, then saves
-- **THEN** the PDF retains the highlight and the reply is associated with its parent comment.
+- **WHEN** рецензент выделяет текст, оставляет комментарий, добавляет ответ и сохраняет файл
+- **THEN** в PDF остаётся выделение, а ответ связан с исходным комментарием.
 
-### Requirement: Form values and flattening
+### Requirement: Значения полей и сведение форм
 
-The form editor SHALL fill supported text, checkbox, radio and choice fields, honor read-only and length restrictions, import or export JSON values, reset forms, create fields and flatten them into page content.
+Редактор должен заполнять текстовые поля, флажки, переключатели и списки с учётом ограничений длины и режима чтения. Он поддерживает импорт и экспорт значений в JSON, сброс и создание полей, а также сведение формы с содержимым страницы (SHALL).
 
-#### Scenario: Round-trip field values
+#### Scenario: Восстановление значений
 
-- **WHEN** a user exports field values, resets the form and imports the JSON
-- **THEN** the original values reappear and the import can be undone as one operation.
+- **WHEN** пользователь экспортирует значения, сбрасывает форму и импортирует JSON
+- **THEN** исходные значения восстанавливаются, а весь импорт можно отменить одним действием.
 
-#### Scenario: Flatten a filled form
+#### Scenario: Сведение заполненной формы
 
-- **WHEN** a user fills a newly created field and flattens the document
-- **THEN** its appearance is visible on the page and the field is no longer interactive.
+- **WHEN** пользователь заполняет созданное поле и сводит форму со страницей
+- **THEN** значение видно на странице, поле перестаёт быть интерактивным.
 
-### Requirement: XFDF interchange
+### Requirement: Обмен через XFDF
 
-The editor SHALL export and import supported annotations, replies and field values as XFDF with a single undo step for an import.
+Редактор должен экспортировать и импортировать поддерживаемые аннотации, ответы и значения полей в XFDF. Импорт отменяется одним действием (SHALL).
 
-#### Scenario: Move comments to another copy
+#### Scenario: Перенос обсуждения в другую копию
 
-- **WHEN** a reviewer exports annotations with replies and imports the XFDF into another copy of the PDF
-- **THEN** the comments appear on their pages with their reply relationships intact.
+- **WHEN** рецензент экспортирует аннотации с ответами и импортирует XFDF в другую копию PDF
+- **THEN** комментарии появляются на своих страницах, связи с ответами сохраняются.

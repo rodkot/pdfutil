@@ -1,91 +1,91 @@
-# pdf-viewer Specification
+# Просмотр PDF
 
 ## Purpose
 
-Let readers see, search and navigate PDF pages, outlines, attachments and layers in their browser.
+Просматривайте PDF в браузере, ищите текст, переходите по страницам и оглавлению, работайте с вложениями и слоями.
 
 ## Requirements
 
-### Requirement: Page rendering and layouts
+### Requirement: Отображение и расположение страниц
 
-The viewer SHALL render pages at their PDF aspect ratio, provide zoom and fit controls, and offer single-page, spread, book, night and presentation modes.
+Просмотрщик должен сохранять пропорции страниц PDF, поддерживать масштабирование и подгонку, режимы одной страницы, разворота, книги, ночного просмотра и презентации (SHALL).
 
-#### Scenario: Rotate on a narrow display
+#### Scenario: Поворот на узком экране
 
-- **WHEN** a reader rotates a page and fits the page to the available width
-- **THEN** the raster fits the new geometry and the text layer follows the page.
+- **WHEN** пользователь поворачивает страницу и подгоняет её по ширине
+- **THEN** растр соответствует новой геометрии, текстовый слой совмещён со страницей.
 
-#### Scenario: Leave a presentation
+#### Scenario: Выход из презентации
 
-- **WHEN** a presenter navigates to another slide and exits presentation mode
-- **THEN** the viewer returns to that page.
+- **WHEN** докладчик переходит на другой слайд и выходит из презентации
+- **THEN** просмотрщик открывает страницу этого слайда.
 
-### Requirement: Text search and navigation
+### Requirement: Поиск текста и переходы
 
-The viewer SHALL support case and regular-expression search, highlight hits, follow internal destinations and HTTP(S) links, and provide back and forward navigation for jumps. Hits and in-flight results SHALL belong to the current query, document and content revision even when the search panel is hidden.
+Просмотрщик должен поддерживать учёт регистра, регулярные выражения, подсветку совпадений, внутренние переходы, ссылки HTTP(S) и историю переходов назад и вперёд. Видимые и ожидаемые результаты должны соответствовать текущему запросу, документу и редакции, даже когда панель поиска скрыта (SHALL).
 
-#### Scenario: Visit a search hit
+#### Scenario: Переход к совпадению
 
-- **WHEN** a reader searches for text with case sensitivity disabled and selects a result
-- **THEN** the viewer shows the matching page and highlights the hit.
+- **WHEN** пользователь выполняет поиск без учёта регистра и выбирает результат
+- **THEN** просмотрщик показывает нужную страницу и выделяет совпадение.
 
-#### Scenario: Follow an internal link
+#### Scenario: Внутренняя ссылка
 
-- **WHEN** a reader follows a page link and then selects Back
-- **THEN** the viewer returns to the previous position in the same document.
+- **WHEN** пользователь переходит по ссылке на страницу и нажимает «Назад»
+- **THEN** просмотрщик возвращается на прежнее место в том же документе.
 
-#### Scenario: Switch during a search
+#### Scenario: Переключение во время поиска
 
-- **WHEN** a reader switches PDFs while a search is running and the old result arrives later
-- **THEN** the old hits stay cleared, and the query is available for the next search.
+- **WHEN** пользователь меняет PDF до завершения поиска и старый результат поступает позже
+- **THEN** прежние совпадения не появляются, запрос остаётся доступным для повторного поиска.
 
-#### Scenario: Edit under a hidden search panel
+#### Scenario: Правка со скрытой панелью поиска
 
-- **WHEN** the search panel is hidden and the searched document changes revision
-- **THEN** its previous highlights disappear.
+- **WHEN** при скрытой панели поиска меняется редакция документа
+- **THEN** подсветка прежних совпадений исчезает.
 
-#### Scenario: Replace the query
+#### Scenario: Изменение запроса
 
-- **WHEN** a user changes the search text or options
-- **THEN** previous hits disappear immediately.
+- **WHEN** пользователь меняет текст или параметры поиска
+- **THEN** прежние результаты исчезают сразу.
 
-### Requirement: Outline attachments and layers
+### Requirement: Оглавление, вложения и слои
 
-The viewer SHALL allow readers to edit bookmark titles, hierarchy and destinations, manage attachments and save layer visibility in the PDF.
+Просмотрщик должен позволять менять названия, иерархию и цели закладок, управлять вложениями и сохранять видимость слоёв в PDF (SHALL).
 
-#### Scenario: Retarget a bookmark
+#### Scenario: Изменение цели закладки
 
-- **WHEN** a reader changes a bookmark destination and downloads the PDF
-- **THEN** the saved outline points to the selected page.
+- **WHEN** пользователь меняет цель закладки и скачивает PDF
+- **THEN** закладка в сохранённом оглавлении ведёт на выбранную страницу.
 
-#### Scenario: Update the document panels
+#### Scenario: Изменения через панели документа
 
-- **WHEN** a reader adds an attachment and hides a layer, then saves
-- **THEN** the PDF contains the attachment and records the chosen default visibility.
+- **WHEN** пользователь добавляет вложение, скрывает слой и сохраняет документ
+- **THEN** PDF содержит вложение и выбранную видимость слоя по умолчанию.
 
-### Requirement: Reading position per tab
+### Requirement: Позиция чтения во вкладках
 
-The browser SHALL restore page, scroll offset and zoom when switching between open documents.
+При переключении документов браузер должен восстанавливать номер страницы, смещение прокрутки и масштаб (SHALL).
 
-#### Scenario: Reading position per tab
+#### Scenario: Позиция чтения во вкладках
 
-- **WHEN** a reader returns to a scrolled and zoomed tab
-- **THEN** the same location is visible without transferring page selections.
+- **WHEN** пользователь возвращается во вкладку, где менял масштаб и прокручивал документ
+- **THEN** он видит прежнее место, а выделение страниц из другой вкладки не переносится.
 
-### Requirement: Region snapshots
+### Requirement: Снимок области
 
-The browser SHALL offer local PNG clipboard copying for a dragged page rectangle.
+Браузер должен локально копировать в буфер обмена выделенную прямоугольную область страницы в формате PNG (SHALL).
 
-#### Scenario: Region snapshots
+#### Scenario: Снимок области
 
-- **WHEN** clipboard access is unavailable
-- **THEN** the selected region remains downloadable as PNG.
+- **WHEN** буфер обмена недоступен
+- **THEN** выбранную область по-прежнему можно скачать в PNG.
 
-### Requirement: Measurements and guides
+### Requirement: Измерения и направляющие
 
-The browser SHALL show page coordinates, distance and temporary horizontal and vertical guides in selectable units.
+Браузер должен показывать координаты страницы, расстояние и временные горизонтальные и вертикальные направляющие в выбранных единицах (SHALL).
 
-#### Scenario: Measurements and guides
+#### Scenario: Измерения и направляющие
 
-- **WHEN** a reader measures a span and zooms
-- **THEN** the length and guide positions stay anchored to the page without editing it.
+- **WHEN** пользователь измеряет отрезок и меняет масштаб
+- **THEN** длина и положение направляющих привязаны к странице, её содержимое остаётся прежним.

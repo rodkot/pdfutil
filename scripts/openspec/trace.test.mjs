@@ -71,6 +71,19 @@ test('every requirement has one evidence row with real implementation, verificat
   assert.match(check(row.replace(earlier, '2'.repeat(40))).join('\n'), /Missing historical commit/)
 })
 
+test('таблица требований поддерживает русские названия и ссылки на разделы', t => {
+  const root = workspace(t)
+  write(canonical, '### Requirement: Поиск по файлу\n')
+  write('app.ts', '')
+  write('test.ts', '')
+  write('openspec/traceability.md', [
+    '| Требование | Реализация | Проверка | Ранние коммиты |',
+    '| --- | --- | --- | --- |',
+    '| [Поиск по файлу](specs/reading/spec.md#requirement-поиск-по-файлу) | [код](../app.ts) | [тест](../test.ts) | — |',
+  ].join('\n'))
+  assert.deepEqual(evidenceErrors(root, new Set()), [])
+})
+
 test('the staged message check uses Git trailers and the index', t => {
   repository(t)
   write(dir + '/.openspec.yaml', 'schema: spec-driven\n')

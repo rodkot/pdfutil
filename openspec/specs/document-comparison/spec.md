@@ -1,82 +1,82 @@
-# document-comparison Specification
+# Сравнение документов
 
 ## Purpose
 
-Help reviewers locate and explain differences between two revisions without uploading them.
+Находите и объясняйте различия между двумя редакциями документа без отправки файлов на сервер.
 
 ## Requirements
 
-### Requirement: Text formatting and page alignment
+### Requirement: Текст, форматирование и сопоставление страниц
 
-The comparison SHALL align pages, classify word insertions, deletions and replacements across page boundaries, and identify formatting changes in otherwise equal text.
+Сравнение должно сопоставлять страницы, различать вставки, удаления и замены слов с учётом переходов между страницами и выявлять изменения оформления одинакового текста (SHALL).
 
-#### Scenario: Text flows onto another page
+#### Scenario: Перенос текста на другую страницу
 
-- **WHEN** identical words wrap onto different pages in a revised PDF
-- **THEN** the word comparison preserves the unchanged sequence.
+- **WHEN** те же слова в новой редакции переносятся на другие страницы
+- **THEN** при сравнении слов неизменившаяся последовательность сохраняется.
 
-#### Scenario: Insert an appendix
+#### Scenario: Добавление приложения
 
-- **WHEN** the revision adds a page between two matching pages
-- **THEN** the comparison shows the inserted page and pairs the matching pages on either side.
+- **WHEN** в новой редакции между двумя совпадающими страницами вставлена ещё одна
+- **THEN** сравнение показывает вставку и верно сопоставляет соседние страницы.
 
-### Requirement: Visual and structural differences
+### Requirement: Визуальные и структурные различия
 
-The comparison SHALL identify graphics changes separately from text, offer a pixel comparison including text, and compare objects and file structure across revisions.
+Инструмент должен находить изменения графики отдельно от текста, предлагать попиксельное сравнение с текстом и сравнивать объекты и структуру файлов (SHALL).
 
-#### Scenario: Compare a changed stamp
+#### Scenario: Изменённый штамп
 
-- **WHEN** aligned pages differ only in a stamp
-- **THEN** the graphics comparison locates the changed region.
+- **WHEN** сопоставленные страницы отличаются только штампом
+- **THEN** сравнение графики выделяет изменившуюся область.
 
-#### Scenario: Inspect document structure
+#### Scenario: Проверка структуры
 
-- **WHEN** a user compares two PDFs with different properties or resources
-- **THEN** the structure view lists added, removed or changed entries and their values.
+- **WHEN** пользователь сравнивает PDF с разными свойствами или ресурсами
+- **THEN** в разделе структуры показаны добавленные, удалённые и изменённые записи и их значения.
 
-### Requirement: Review and export differences
+### Requirement: Просмотр и экспорт различий
 
-The reviewer SHALL be able to filter and navigate changes, see them side by side or overlaid, identify a stale comparison after an edit, and export an HTML report with document text escaped. Closing either input SHALL invalidate its report and pending work. A rename or unrelated tab closure SHALL preserve a completed comparison.
+Рецензент должен иметь возможность фильтровать изменения, переходить между ними, сопоставлять страницы рядом или наложением, видеть устаревшие результаты и экспортировать отчёт HTML с экранированием текста документа. Закрытие любого из двух файлов отменяет вычисления и сбрасывает отчёт. Переименование и закрытие посторонней вкладки сохраняют результат (SHALL).
 
-#### Scenario: Review an edited revision
+#### Scenario: Изменение сравниваемой редакции
 
-- **WHEN** a user edits a compared document after results have been displayed
-- **THEN** the UI marks the result stale and offers to recompute.
+- **WHEN** пользователь редактирует один из документов после получения результата
+- **THEN** интерфейс помечает сравнение как устаревшее и предлагает пересчитать его.
 
-#### Scenario: Export document text
+#### Scenario: Экспорт текста документа
 
-- **WHEN** a compared passage contains HTML markup and the reviewer exports the report
-- **THEN** the passage is rendered as document text in the report.
+- **WHEN** в отрывке есть разметка HTML и рецензент экспортирует отчёт
+- **THEN** разметка отображается в отчёте как текст документа.
 
-#### Scenario: Replace a closed input
+#### Scenario: Замена закрытого документа
 
-- **WHEN** either compared document closes and a different PDF with the same revision number becomes available
-- **THEN** the old report and export are cleared until the replacement pair is compared.
+- **WHEN** один из сравниваемых документов закрывают и открывают другой PDF с тем же номером редакции
+- **THEN** старый отчёт исчезает, экспорт недоступен до сравнения новой пары.
 
-#### Scenario: Rename an input
+#### Scenario: Переименование документа
 
-- **WHEN** a reader renames a compared document without editing its content
-- **THEN** the comparison stays current and available for review.
+- **WHEN** пользователь переименовывает сравниваемый документ без изменения содержимого
+- **THEN** результат остаётся актуальным и доступным для просмотра.
 
-#### Scenario: Close a third document
+#### Scenario: Закрытие третьего документа
 
-- **WHEN** a reader closes a tab outside the compared pair
-- **THEN** the existing comparison remains available.
+- **WHEN** пользователь закрывает вкладку вне сравниваемой пары
+- **THEN** результат сравнения остаётся доступным.
 
-### Requirement: Original revision comparison
+### Requirement: Сравнение с исходной редакцией
 
-The browser SHALL compare the active document with its initial bytes in one command without adding a tab.
+Браузер должен по одной команде сравнивать активный документ с исходными байтами без открытия вкладки (SHALL).
 
-#### Scenario: Original revision comparison
+#### Scenario: Сравнение с исходной редакцией
 
-- **WHEN** a user edits an unlocked PDF and requests the original comparison
-- **THEN** the two revisions appear without losing edits or asking for the password again.
+- **WHEN** пользователь изменяет разблокированный PDF и выбирает сравнение с исходником
+- **THEN** обе редакции отображаются без потери правок и повторного запроса пароля.
 
-### Requirement: Comparison exclusions
+### Requirement: Исключение областей из сравнения
 
-The browser SHALL allow drawing and removing proportional rectangles on a preview for both documents across pages.
+На странице предпросмотра пользователь должен иметь возможность добавлять и удалять прямоугольники с относительными координатами, действующие на страницах обоих документов (SHALL).
 
-#### Scenario: Comparison exclusions
+#### Scenario: Исключение областей из сравнения
 
-- **WHEN** the reviewer excludes a repeated header
-- **THEN** word and visual changes there are omitted from the list, report and pixel counts while other changes remain.
+- **WHEN** рецензент исключает повторяющийся колонтитул
+- **THEN** текстовые и визуальные отличия внутри него исключаются из списка, отчёта и подсчёта пикселей. Остальные отличия сохраняются.

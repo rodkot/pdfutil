@@ -1,23 +1,24 @@
 schema: spec-driven
 
 context: |
-  PDFUtil is local first. Browser tools use MuPDF in a Web Worker. Server tools use
-  a stateless FastAPI request with transient scratch space. Preserve the boundary
-  between local processing and an explicitly chosen upload.
-  Describe observable behavior in English, the language of the project README and tests.
-  The baseline describes committed behavior. openspec/traceability.md connects each
-  canonical requirement to implementation, verification and earlier Git history.
+  PDFUtil по умолчанию обрабатывает файлы на устройстве. Браузерные инструменты
+  используют MuPDF в веб-воркере. Серверные инструменты работают в FastAPI
+  без сохранения состояния и используют временный каталог на время запроса.
+  Отправка документа на сервер требует явного выбора пользователя.
+  Описывайте поведение на русском языке. Сохраняйте служебные заголовки и ключевые слова OpenSpec.
+  Основные спецификации описывают реализованное поведение. Таблица openspec/traceability.md
+  связывает требования с реализацией, проверками и историей Git.
 
 rules:
   proposal:
-    - Name the affected capability IDs and whether the change affects browser processing, the API or storage.
+    - Укажите идентификаторы затронутых возможностей и влияние изменений на обработку в браузере, API и хранение данных.
   specs:
-    - Use stable requirement names and concrete WHEN/THEN scenarios, including failure or privacy behavior where relevant.
+    - Сохраняйте имена требований и используйте конкретные сценарии WHEN/THEN. По необходимости описывайте ошибки и защиту данных.
   tasks:
-    - Identify the implementation paths and the tests or reproducible checks for the affected requirements.
-    - Update the matching entries in openspec/traceability.md when synchronizing canonical specs or moving evidence.
+    - Укажите пути реализации и тесты или воспроизводимые проверки затронутых требований.
+    - Обновляйте строки openspec/traceability.md при синхронизации основных спецификаций или перемещении связанных файлов.
 operations:
   archive:
     guidance:
-      - Run the affected tests and npm run spec:check. Synchronize the evidence rows with the resulting canonical requirements.
-      - Reference this change ID in the OpenSpec Git trailer, including the archive commit.
+      - Запустите затронутые тесты и npm run spec:check. Сверьте строки таблицы с итоговыми требованиями.
+      - Укажите идентификатор изменения в служебной строке OpenSpec каждого коммита, включая архивирование.

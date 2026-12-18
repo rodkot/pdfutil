@@ -1,49 +1,49 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Let users assemble documents and prepare selected pages for publication or printing in the browser.
+Собирайте документы и готовьте выбранные страницы к публикации или печати прямо в браузере.
 
 ## ADDED Requirements
 
-### Requirement: Page assembly and splitting
+### Requirement: Сборка и разбиение документа
 
-The page tools SHALL support rotation, reordering, duplication, deletion, blank-page insertion, merging and extraction, with splitting by range, interval or bookmark.
+Инструменты должны поддерживать поворот, перестановку, дублирование и удаление страниц, вставку пустой страницы, объединение и извлечение, а также разбиение по диапазонам, интервалу и закладкам (SHALL).
 
-#### Scenario: Split a document
+#### Scenario: Разделение документа
 
-- **WHEN** a user splits a three-page PDF into individual pages and chooses tabs
-- **THEN** three one-page results open in the workspace.
+- **WHEN** пользователь разбивает трёхстраничный PDF по страницам и выбирает вкладки
+- **THEN** в рабочей области открываются три одностраничных документа.
 
-#### Scenario: Reject an invalid range
+#### Scenario: Ошибочный диапазон
 
-- **WHEN** a user submits an out-of-bounds page range
-- **THEN** the dialog explains the range error and the original page order is preserved.
+- **WHEN** пользователь указывает страницы за пределами документа
+- **THEN** диалог объясняет ошибку, исходный порядок страниц сохраняется.
 
-### Requirement: Insert and transfer selected pages
+### Requirement: Вставка и перенос выбранных страниц
 
-The workspace SHALL insert chosen pages from external PDFs at a selected position and copy or move selected pages between open documents while preserving at least one page in the source.
+Рабочая область должна вставлять страницы внешних PDF в указанную позицию и копировать или перемещать страницы между открытыми документами, оставляя в источнике хотя бы одну (SHALL).
 
-#### Scenario: Insert selected pages from a file
+#### Scenario: Вставка страниц из файла
 
-- **WHEN** a user inserts page two of another PDF after the current page
-- **THEN** the inserted page appears at that position and one undo removes the insertion.
+- **WHEN** пользователь вставляет вторую страницу другого PDF после текущей
+- **THEN** страница появляется в указанной позиции, одна отмена убирает вставку.
 
-#### Scenario: Move the entire source
+#### Scenario: Перенос всего исходного документа
 
-- **WHEN** a user tries to move every page out of a document
-- **THEN** the dialog reports the problem and the source and destination keep their pages.
+- **WHEN** пользователь пытается перенести все страницы из документа
+- **THEN** диалог сообщает об ошибке, оба документа сохраняют свои страницы.
 
-### Requirement: Page layout and marks
+### Requirement: Макет и отметки на страницах
 
-The browser SHALL crop and resize pages, arrange them on N-up or booklet sheets, and apply watermarks, page numbers, Bates numbers and headers or footers to a selected range.
+Браузер должен обрезать страницы, менять их размер, компоновать по несколько на листе или в виде буклета, добавлять водяные знаки, номера страниц, нумерацию Бейтса и колонтитулы в заданном диапазоне (SHALL).
 
-#### Scenario: Print two pages on a sheet
+#### Scenario: Печать двух страниц на листе
 
-- **WHEN** the user applies a two-up layout to two pages
-- **THEN** the output places both pages in reading order on one sheet.
+- **WHEN** пользователь размещает две страницы на одном листе
+- **THEN** обе страницы располагаются в порядке чтения.
 
-#### Scenario: Number selected pages
+#### Scenario: Нумерация выбранных страниц
 
-- **WHEN** the user applies a page-number template to a range
-- **THEN** each target page contains its expanded number and pages outside the range retain their content.
+- **WHEN** пользователь применяет шаблон номера к диапазону
+- **THEN** на каждой выбранной странице виден её номер, содержимое остальных страниц сохранено.

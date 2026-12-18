@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Incremental PDF signing and verification
+### Requirement: Добавление и проверка подписей PDF
 
-The signing tool SHALL create visible or invisible PAdES signatures using local RSA or ECDSA PKCS#12 keys, append signatures incrementally, verify document integrity and coverage, and optionally request an RFC 3161 timestamp through the relay. After redaction the signing tool SHALL start from a rewritten copy without previous revisions or obsolete signatures.
+Инструмент должен создавать видимые и невидимые подписи PAdES с локальными ключами RSA или ECDSA из PKCS#12, добавлять подписи инкрементно, проверять целостность и охват документа и по запросу получать метку времени RFC 3161 через посредника. После удаления данных подписывается заново записанная копия без прежних редакций и недействующих подписей (SHALL).
 
-#### Scenario: Add a second signature
+#### Scenario: Добавление второй подписи
 
-- **WHEN** a signer signs a PDF that already contains a valid signature
-- **THEN** both signed revisions can be verified and the earlier signed byte range is preserved.
+- **WHEN** пользователь подписывает PDF с действительной подписью
+- **THEN** обе подписанные редакции проходят проверку, исходный диапазон подписанных байтов сохраняется.
 
-#### Scenario: Change signed bytes
+#### Scenario: Изменение подписанных байтов
 
-- **WHEN** the verifier examines a file whose signed byte range was modified
-- **THEN** it reports failed integrity.
+- **WHEN** проверяется файл с изменённым подписанным диапазоном
+- **THEN** проверка сообщает о нарушении целостности.
 
-#### Scenario: Request a timestamp
+#### Scenario: Запрос метки времени
 
-- **WHEN** a signer selects a timestamp and network use is allowed
-- **THEN** the relay forwards the timestamp request containing the imprint and returns the authority response.
+- **WHEN** пользователь выбирает метку времени и разрешает сетевые запросы
+- **THEN** посредник передаёт запрос с отпечатком и возвращает ответ службы меток времени.
 
-#### Scenario: Sign after removing data
+#### Scenario: Подпись после удаления данных
 
-- **WHEN** a signer applies redactions and signs in the same tab
-- **THEN** the new signature verifies and the signed bytes exclude the original revision.
+- **WHEN** пользователь удаляет отмеченное содержимое и подписывает PDF в той же вкладке
+- **THEN** новая подпись проходит проверку, а подписанные байты не содержат исходную редакцию.

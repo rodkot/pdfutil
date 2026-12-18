@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: File size breakdown
+### Requirement: Распределение размера файла
 
-The browser SHALL report the current PDF byte total and contributions from images, fonts, attachments, content and remaining data.
+Браузер должен показывать текущий размер PDF в байтах и вклад изображений, шрифтов, вложений, содержимого страниц и прочих данных (SHALL).
 
-#### Scenario: File size breakdown
+#### Scenario: Распределение размера файла
 
-- **WHEN** a resource is shared across pages
-- **THEN** its stored stream is counted once and the categories add to the total.
+- **WHEN** ресурс используется на нескольких страницах
+- **THEN** его поток учитывается один раз, сумма категорий равна размеру файла.

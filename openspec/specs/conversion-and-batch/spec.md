@@ -1,63 +1,63 @@
-# conversion-and-batch Specification
+# Преобразование и пакетная обработка
 
 ## Purpose
 
-Convert files and apply repeatable sequences of document tools while making the processing location explicit.
+Преобразуйте файлы и выполняйте повторяемые цепочки действий с явным указанием места обработки.
 
 ## Requirements
 
-### Requirement: Browser conversions
+### Requirement: Преобразование в браузере
 
-The browser SHALL export PDF pages as images, text, Markdown, HTML, JSON, Word or PowerPoint and create PDFs from images, HTML or Markdown locally.
+Браузер должен локально экспортировать страницы PDF в изображения, текст, Markdown, HTML, JSON, Word и PowerPoint и создавать PDF из изображений, HTML и Markdown (SHALL).
 
-#### Scenario: Export Word
+#### Scenario: Экспорт в Word
 
-- **WHEN** a user converts a PDF with headings and pictures to Word in the browser
-- **THEN** the DOCX contains paragraphs, heading styles, images and page breaks.
+- **WHEN** пользователь преобразует PDF с заголовками и иллюстрациями в Word в браузере
+- **THEN** в DOCX есть абзацы, стили заголовков, изображения и разрывы страниц.
 
-#### Scenario: Import images
+#### Scenario: Импорт изображений
 
-- **WHEN** a user converts two images to a PDF
-- **THEN** the resulting document contains their image pages in input order.
+- **WHEN** пользователь преобразует два изображения в PDF
+- **THEN** страницы с изображениями следуют в исходном порядке.
 
-### Requirement: Local file maintenance
+### Requirement: Локальное обслуживание файлов
 
-The browser SHALL repair PDFs, compress images, apply AES-256 password protection and permissions, remove protection from an unlocked document and sanitize selected document features locally.
+Браузер должен локально восстанавливать PDF, сжимать изображения, задавать пароль AES-256 и права доступа, снимать защиту с разблокированного файла и удалять выбранные элементы документа (SHALL).
 
-#### Scenario: Protect and unlock
+#### Scenario: Установка и снятие защиты
 
-- **WHEN** a user protects a PDF with an opening password, supplies that password and exports an unlocked copy
-- **THEN** the protected file requires the password and the unlocked copy opens directly.
+- **WHEN** пользователь задаёт пароль открытия PDF, вводит его и экспортирует разблокированную копию
+- **THEN** защищённый файл запрашивает пароль, копия открывается сразу.
 
-#### Scenario: Sanitize metadata
+#### Scenario: Очистка метаданных
 
-- **WHEN** a user applies metadata removal and downloads the result
-- **THEN** the selected metadata is absent from the saved PDF.
+- **WHEN** пользователь удаляет метаданные и скачивает файл
+- **THEN** выбранные метаданные отсутствуют в сохранённом PDF.
 
-### Requirement: Ordered batch execution
+### Requirement: Порядок пакетных операций
 
-The batch tool SHALL run an ordered chain for each input, offer presets and deliver the results as tabs or a ZIP. It SHALL reject a server step in browser-only mode and require password protection to be last.
+Инструмент должен выполнять заданную цепочку для каждого файла, предлагать готовые наборы и выдавать результаты во вкладках или в ZIP. Режим локальной обработки исключает серверные шаги. Защита паролем допускается только последним шагом (SHALL).
 
-#### Scenario: Run a two-file chain
+#### Scenario: Обработка двух файлов
 
-- **WHEN** a user selects two PDFs, applies a watermark followed by page numbers and requests a ZIP
-- **THEN** the ZIP contains both processed PDFs with both operations applied.
+- **WHEN** пользователь выбирает два PDF, добавляет водяной знак, затем номера страниц и запрашивает ZIP
+- **THEN** архив содержит оба файла с результатами обеих операций.
 
-#### Scenario: Validate the chain
+#### Scenario: Проверка цепочки
 
-- **WHEN** a user puts another step after password protection
-- **THEN** the tool reports the ordering error before processing.
+- **WHEN** пользователь добавляет действие после установки пароля
+- **THEN** инструмент сообщает об ошибке порядка до начала обработки.
 
-### Requirement: Compression to a size limit
+### Requirement: Сжатие до заданного размера
 
-The browser SHALL try decreasing image quality settings locally and report the measured result without overwriting the source.
+Браузер должен локально пробовать уменьшать качество изображений и сообщать фактический размер результата, сохраняя исходник (SHALL).
 
-#### Scenario: Compression to a size limit
+#### Scenario: Сжатие до заданного размера
 
-- **WHEN** the requested limit is unattainable
-- **THEN** the user sees a warning and the smallest available size without a false success.
+- **WHEN** достичь заданного предела невозможно
+- **THEN** пользователь видит предупреждение и минимальный полученный размер, без сообщения об успехе.
 
-#### Scenario: Meet the limit on a protected image document
+#### Scenario: Сжатие защищённого файла с изображениями
 
-- **WHEN** the browser finds a smaller profile that meets the requested size
-- **THEN** the exported file fits the limit and still requires its opening password.
+- **WHEN** браузер находит профиль, при котором файл укладывается в заданный размер
+- **THEN** результат не превышает лимит и при открытии по-прежнему запрашивает пароль.

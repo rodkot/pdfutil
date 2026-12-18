@@ -1,101 +1,101 @@
-# document-workspace Specification
+# Рабочая область
 
 ## Purpose
 
-Let readers open multiple local documents, edit each independently and download the revision they see.
+Открывайте несколько локальных документов, редактируйте каждый независимо и скачивайте именно ту редакцию, которую видите.
 
 ## Requirements
 
-### Requirement: Document input and names
+### Requirement: Открытие и имена документов
 
-The workspace SHALL open PDFs from the file picker, drag and drop or clipboard, accept pasted images and base64 PDF text, and use the document tab name for downloads. A pending multi-file open SHALL respect explicit tab selections.
+Рабочая область должна открывать PDF через диалог выбора, перетаскивание и буфер обмена, принимать вставленные изображения и PDF в Base64 и использовать имя вкладки при скачивании. Загрузка нескольких файлов должна учитывать выбор вкладки пользователем (SHALL).
 
-#### Scenario: Paste a PDF
+#### Scenario: Вставка PDF
 
-- **WHEN** a reader pastes base64 PDF data outside a text input
-- **THEN** the workspace opens the decoded PDF in a document tab.
+- **WHEN** пользователь вставляет PDF в Base64 вне текстового поля
+- **THEN** рабочая область декодирует данные и открывает PDF во вкладке.
 
-#### Scenario: Rename and save
+#### Scenario: Переименование и сохранение
 
-- **WHEN** a reader confirms a new name and downloads the document
-- **THEN** the download uses the new PDF filename and the tab retains it after a session reload.
+- **WHEN** пользователь подтверждает новое имя и скачивает документ
+- **THEN** PDF скачивается под новым именем, а вкладка сохраняет его после перезагрузки.
 
-#### Scenario: Choose a file while another opens
+#### Scenario: Выбор файла во время загрузки другого
 
-- **WHEN** a reader selects the first document while a second is loading
-- **THEN** the second opens in the background and the next edit targets the selected document.
+- **WHEN** пользователь выбирает первый документ, пока загружается второй
+- **THEN** второй открывается в фоне, а следующая правка применяется к выбранному документу.
 
-### Requirement: Document edit history
+### Requirement: История правок документа
 
-The workspace SHALL keep document edits in an ordered history per tab and support undo, redo and downloading the current revision. The saved indicator SHALL refer to the downloaded history branch and survive session restoration.
+Рабочая область должна отдельно хранить последовательность правок каждой вкладки, поддерживать отмену, повтор и скачивание текущей редакции. Признак сохранения связан со скачанной ветвью истории и сохраняется при восстановлении сеанса (SHALL).
 
-#### Scenario: Undo one rotation
+#### Scenario: Отмена поворота
 
-- **WHEN** a reader rotates a selected page and then undoes the edit
-- **THEN** the page returns to its previous orientation and redo restores the rotation.
+- **WHEN** пользователь поворачивает выбранную страницу и отменяет действие
+- **THEN** страница возвращается в исходную ориентацию, повтор снова поворачивает её.
 
-#### Scenario: Edit after undo
+#### Scenario: Правка после отмены
 
-- **WHEN** a reader undoes an operation and applies a different one
-- **THEN** the earlier redo path is discarded for that document.
+- **WHEN** пользователь отменяет операцию и выполняет другую
+- **THEN** предыдущая ветвь повтора для этого документа удаляется.
 
-#### Scenario: Replace a downloaded edit
+#### Scenario: Замена скачанной правки
 
-- **WHEN** a reader downloads a revision, undoes an edit, makes a different edit at the same history depth and reloads
-- **THEN** the replacement revision is marked unsaved until it is downloaded.
+- **WHEN** пользователь скачивает редакцию, отменяет правку, делает другую на том же уровне истории и перезагружает страницу
+- **THEN** новая редакция отмечена как несохранённая до скачивания.
 
-#### Scenario: Redo the saved branch
+#### Scenario: Возврат к сохранённой ветви
 
-- **WHEN** a reader undoes and redoes a downloaded revision without intervening edits
-- **THEN** the restored revision is marked saved.
+- **WHEN** пользователь отменяет и повторяет скачанную правку без промежуточных изменений
+- **THEN** восстановленная редакция отмечена как сохранённая.
 
-### Requirement: Tool discovery and first use
+### Requirement: Поиск инструментов и первое знакомство
 
-The application SHALL expose tools through a searchable command palette, support Russian and English and light and dark themes, and make the introductory tour and release notes available from the interface.
+Приложение должно предлагать палитру команд с поиском, русский и английский языки, светлую и тёмную темы, вводный обзор и список изменений (SHALL).
 
-#### Scenario: Run a tool by name
+#### Scenario: Запуск по названию
 
-- **WHEN** a reader opens the palette and selects an available tool
-- **THEN** the corresponding command runs for the current workspace.
+- **WHEN** пользователь открывает палитру и выбирает доступный инструмент
+- **THEN** команда выполняется в текущей рабочей области.
 
-#### Scenario: Skip and revisit the tour
+#### Scenario: Пропуск и повтор обзора
 
-- **WHEN** a first-time visitor skips the tour and reloads
-- **THEN** the workspace opens directly and the visitor can replay the tour from the home screen.
+- **WHEN** новый пользователь пропускает обзор и перезагружает страницу
+- **THEN** сразу открывается рабочая область, а обзор можно запустить с начального экрана.
 
-#### Scenario: Read release notes
+#### Scenario: Просмотр изменений
 
-- **WHEN** a returning visitor opens a newer release
-- **THEN** the application presents the release notes since the previous visit once.
+- **WHEN** пользователь возвращается после обновления приложения
+- **THEN** приложение один раз показывает изменения со времени предыдущего посещения.
 
-### Requirement: Document tab closure
+### Requirement: Закрытие вкладок документов
 
-Closing the active document SHALL reset selection and position for the newly active tab. Closing a background document SHALL preserve the reader's position and selection in the active tab.
+После закрытия активного документа рабочая область должна сбрасывать выделение и позицию в новой активной вкладке. Закрытие фоновой вкладки сохраняет позицию и выделение текущего документа (SHALL).
 
-#### Scenario: Close a document with a selection
+#### Scenario: Закрытие документа с выделением
 
-- **WHEN** a user selects pages in the active document and closes it
-- **THEN** the newly active document opens at its first page with an empty selection.
+- **WHEN** пользователь выделяет страницы активного документа и закрывает его
+- **THEN** новый активный документ открывается на первой странице без выделения.
 
-#### Scenario: Close an unrelated tab
+#### Scenario: Закрытие другой вкладки
 
-- **WHEN** a user closes a background tab while reading a selected page
-- **THEN** the active page and selection are preserved.
+- **WHEN** пользователь закрывает фоновую вкладку при чтении выделенной страницы
+- **THEN** текущая страница и выделение сохраняются.
 
-### Requirement: Revision navigation
+### Requirement: Переходы между редакциями
 
-The browser SHALL show past and redo steps and jump to any revision in one replay.
+Браузер должен показывать историю правок и доступные повторы и переходить к любой редакции за одно воспроизведение истории (SHALL).
 
-#### Scenario: Revision navigation
+#### Scenario: Переходы между редакциями
 
-- **WHEN** a user jumps back two edits and makes a new edit
-- **THEN** the discarded future is no longer available.
+- **WHEN** пользователь возвращается на две правки назад и вносит новую
+- **THEN** отброшенные шаги больше недоступны.
 
-### Requirement: Favorite tools
+### Requirement: Избранные инструменты
 
-The browser SHALL allow pinning and unpinning tools on the toolbar and store only tool identifiers.
+Браузер должен позволять закреплять и откреплять инструменты на панели и сохранять только их идентификаторы (SHALL).
 
-#### Scenario: Favorite tools
+#### Scenario: Избранные инструменты
 
-- **WHEN** a user pins a tool and reloads
-- **THEN** the tool remains accessible subject to the current document and privacy restrictions.
+- **WHEN** пользователь закрепляет инструмент и перезагружает страницу
+- **THEN** инструмент остаётся на панели с учётом ограничений документа и настроек конфиденциальности.

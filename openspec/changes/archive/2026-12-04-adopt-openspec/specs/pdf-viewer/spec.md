@@ -1,49 +1,49 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Let readers see, search and navigate PDF pages, outlines, attachments and layers in their browser.
+Просматривайте PDF в браузере, ищите текст, переходите по страницам и оглавлению, работайте с вложениями и слоями.
 
 ## ADDED Requirements
 
-### Requirement: Page rendering and layouts
+### Requirement: Отображение и расположение страниц
 
-The viewer SHALL render pages at their PDF aspect ratio, provide zoom and fit controls, and offer single-page, spread, book, night and presentation modes.
+Просмотрщик должен сохранять пропорции страниц PDF, поддерживать масштабирование и подгонку, режимы одной страницы, разворота, книги, ночного просмотра и презентации (SHALL).
 
-#### Scenario: Rotate on a narrow display
+#### Scenario: Поворот на узком экране
 
-- **WHEN** a reader rotates a page and fits the page to the available width
-- **THEN** the raster fits the new geometry and the text layer follows the page.
+- **WHEN** пользователь поворачивает страницу и подгоняет её по ширине
+- **THEN** растр соответствует новой геометрии, текстовый слой совмещён со страницей.
 
-#### Scenario: Leave a presentation
+#### Scenario: Выход из презентации
 
-- **WHEN** a presenter navigates to another slide and exits presentation mode
-- **THEN** the viewer returns to that page.
+- **WHEN** докладчик переходит на другой слайд и выходит из презентации
+- **THEN** просмотрщик открывает страницу этого слайда.
 
-### Requirement: Text search and navigation
+### Requirement: Поиск текста и переходы
 
-The viewer SHALL support case and regular-expression search, highlight hits, follow internal destinations and HTTP(S) links, and provide back and forward navigation for jumps.
+Просмотрщик должен поддерживать учёт регистра, регулярные выражения, подсветку совпадений, внутренние переходы, ссылки HTTP(S) и историю переходов назад и вперёд (SHALL).
 
-#### Scenario: Visit a search hit
+#### Scenario: Переход к совпадению
 
-- **WHEN** a reader searches for text with case sensitivity disabled and selects a result
-- **THEN** the viewer shows the matching page and highlights the hit.
+- **WHEN** пользователь выполняет поиск без учёта регистра и выбирает результат
+- **THEN** просмотрщик показывает нужную страницу и выделяет совпадение.
 
-#### Scenario: Follow an internal link
+#### Scenario: Внутренняя ссылка
 
-- **WHEN** a reader follows a page link and then selects Back
-- **THEN** the viewer returns to the previous position in the same document.
+- **WHEN** пользователь переходит по ссылке на страницу и нажимает «Назад»
+- **THEN** просмотрщик возвращается на прежнее место в том же документе.
 
-### Requirement: Outline attachments and layers
+### Requirement: Оглавление, вложения и слои
 
-The viewer SHALL allow readers to edit bookmark titles, hierarchy and destinations, manage attachments and save layer visibility in the PDF.
+Просмотрщик должен позволять менять названия, иерархию и цели закладок, управлять вложениями и сохранять видимость слоёв в PDF (SHALL).
 
-#### Scenario: Retarget a bookmark
+#### Scenario: Изменение цели закладки
 
-- **WHEN** a reader changes a bookmark destination and downloads the PDF
-- **THEN** the saved outline points to the selected page.
+- **WHEN** пользователь меняет цель закладки и скачивает PDF
+- **THEN** закладка в сохранённом оглавлении ведёт на выбранную страницу.
 
-#### Scenario: Update the document panels
+#### Scenario: Изменения через панели документа
 
-- **WHEN** a reader adds an attachment and hides a layer, then saves
-- **THEN** the PDF contains the attachment and records the chosen default visibility.
+- **WHEN** пользователь добавляет вложение, скрывает слой и сохраняет документ
+- **THEN** PDF содержит вложение и выбранную видимость слоя по умолчанию.

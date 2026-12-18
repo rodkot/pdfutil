@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
-### Requirement: Original revision comparison
+### Requirement: Сравнение с исходной редакцией
 
-The browser SHALL compare the active document with its initial bytes in one command without adding a tab.
+Браузер должен по одной команде сравнивать активный документ с исходными байтами без открытия вкладки (SHALL).
 
-#### Scenario: Original revision comparison
+#### Scenario: Сравнение с исходной редакцией
 
-- **WHEN** a user edits an unlocked PDF and requests the original comparison
-- **THEN** the two revisions appear without losing edits or asking for the password again.
+- **WHEN** пользователь изменяет разблокированный PDF и выбирает сравнение с исходником
+- **THEN** обе редакции отображаются без потери правок и повторного запроса пароля.
 
-### Requirement: Comparison exclusions
+### Requirement: Исключение областей из сравнения
 
-The browser SHALL allow drawing and removing proportional rectangles on a preview for both documents across pages.
+На странице предпросмотра пользователь должен иметь возможность добавлять и удалять прямоугольники с относительными координатами, действующие на страницах обоих документов (SHALL).
 
-#### Scenario: Comparison exclusions
+#### Scenario: Исключение областей из сравнения
 
-- **WHEN** the reviewer excludes a repeated header
-- **THEN** word and visual changes there are omitted from the list, report and pixel counts while other changes remain.
+- **WHEN** рецензент исключает повторяющийся колонтитул
+- **THEN** текстовые и визуальные отличия внутри него исключаются из списка, отчёта и подсчёта пикселей. Остальные отличия сохраняются.

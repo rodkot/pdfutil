@@ -1,59 +1,59 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Let users sign and verify PDFs and CMS files while retaining custody of private keys and reusable signature images.
+Подписывайте и проверяйте PDF и файлы CMS, сохраняя контроль над закрытыми ключами и изображениями подписей.
 
 ## ADDED Requirements
 
-### Requirement: Incremental PDF signing and verification
+### Requirement: Добавление и проверка подписей PDF
 
-The signing tool SHALL create visible or invisible PAdES signatures using local RSA or ECDSA PKCS#12 keys, append signatures incrementally, verify document integrity and coverage, and optionally request an RFC 3161 timestamp through the relay.
+Инструмент должен создавать видимые и невидимые подписи PAdES с локальными ключами RSA или ECDSA из PKCS#12, добавлять подписи инкрементно, проверять целостность и охват документа и по запросу получать метку времени RFC 3161 через посредника (SHALL).
 
-#### Scenario: Add a second signature
+#### Scenario: Добавление второй подписи
 
-- **WHEN** a signer signs a PDF that already contains a valid signature
-- **THEN** both signed revisions can be verified and the earlier signed byte range is preserved.
+- **WHEN** пользователь подписывает PDF с действительной подписью
+- **THEN** обе подписанные редакции проходят проверку, исходный диапазон подписанных байтов сохраняется.
 
-#### Scenario: Change signed bytes
+#### Scenario: Изменение подписанных байтов
 
-- **WHEN** the verifier examines a file whose signed byte range was modified
-- **THEN** it reports failed integrity.
+- **WHEN** проверяется файл с изменённым подписанным диапазоном
+- **THEN** проверка сообщает о нарушении целостности.
 
-#### Scenario: Request a timestamp
+#### Scenario: Запрос метки времени
 
-- **WHEN** a signer selects a timestamp and network use is allowed
-- **THEN** the relay forwards the timestamp request containing the imprint and returns the authority response.
+- **WHEN** пользователь выбирает метку времени и разрешает сетевые запросы
+- **THEN** посредник передаёт запрос с отпечатком и возвращает ответ службы меток времени.
 
-### Requirement: GOST keys file signatures and trust
+### Requirement: Ключи ГОСТ, подписи файлов и доверие
 
-The signing tools SHALL support GOST verification, signing with a supported key file or CryptoPro provider, attached and detached CMS file signatures, and certificate-chain checks against the device trust store.
+Инструменты должны проверять подписи ГОСТ, подписывать файлы ключом из поддерживаемого файла или через КриптоПро, поддерживать присоединённые и отсоединённые подписи CMS и проверять цепочки сертификатов по локальному хранилищу доверия (SHALL).
 
-#### Scenario: Sign with a token
+#### Scenario: Подпись на токене
 
-- **WHEN** a user selects a certificate held by the CryptoPro provider
-- **THEN** the provider signs the hash and retains the private key.
+- **WHEN** пользователь выбирает сертификат провайдера КриптоПро
+- **THEN** провайдер подписывает хеш, оставляя закрытый ключ у себя.
 
-#### Scenario: Trust a chain
+#### Scenario: Доверенная цепочка
 
-- **WHEN** a user adds the issuer root to the trust store and verifies a valid chain
-- **THEN** the verifier identifies the trusted chain using local certificates.
+- **WHEN** пользователь добавляет корневой сертификат издателя в хранилище доверия и проверяет корректную цепочку
+- **THEN** инструмент подтверждает доверие по локальным сертификатам.
 
-#### Scenario: Verify a detached signature
+#### Scenario: Проверка отсоединённой подписи
 
-- **WHEN** a user supplies a detached CMS signature and the matching original file
-- **THEN** the tool checks the signature against those file bytes.
+- **WHEN** пользователь указывает отсоединённую подпись CMS и исходный файл
+- **THEN** инструмент проверяет подпись по байтам этого файла.
 
-### Requirement: Handwriting and facsimiles
+### Requirement: Рукописные подписи и факсимиле
 
-The editor SHALL let a user draw a signature in memory or explicitly save a reusable signature or seal to the local facsimile library. It SHALL place the chosen image on specified pages in one undoable stamp operation.
+Редактор должен позволять нарисовать подпись в памяти и по явному запросу сохранить подпись или печать в локальной библиотеке. Размещение изображения на выбранных страницах отменяется одним действием (SHALL).
 
-#### Scenario: Place a reusable seal
+#### Scenario: Размещение сохранённой печати
 
-- **WHEN** a user selects a stored seal and places it on all pages
-- **THEN** the saved pages contain the stamp and one undo removes the placement.
+- **WHEN** пользователь выбирает печать и ставит её на всех страницах
+- **THEN** печать видна на сохранённых страницах, одна отмена убирает её везде.
 
-#### Scenario: Erase the library
+#### Scenario: Очистка библиотеки
 
-- **WHEN** the user confirms erasing stored data
-- **THEN** previously saved facsimiles disappear from the library.
+- **WHEN** пользователь подтверждает удаление сохранённых данных
+- **THEN** сохранённые факсимиле исчезают из библиотеки.

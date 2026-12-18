@@ -1,44 +1,44 @@
 ## MODIFIED Requirements
 
-### Requirement: Page assembly and splitting
+### Requirement: Сборка и разбиение документа
 
-The page tools SHALL support rotation, reordering, duplication, deletion, blank-page insertion, merging and extraction, with splitting by range, interval or bookmark. Duplicate pages SHALL be independently editable.
+Инструменты должны поддерживать поворот, перестановку, дублирование и удаление страниц, вставку пустой страницы, объединение и извлечение, а также разбиение по диапазонам, интервалу и закладкам. Копии страниц редактируются независимо (SHALL).
 
-#### Scenario: Split a document
+#### Scenario: Разделение документа
 
-- **WHEN** a user splits a three-page PDF into individual pages and chooses tabs
-- **THEN** three one-page results open in the workspace.
+- **WHEN** пользователь разбивает трёхстраничный PDF по страницам и выбирает вкладки
+- **THEN** в рабочей области открываются три одностраничных документа.
 
-#### Scenario: Reject an invalid range
+#### Scenario: Ошибочный диапазон
 
-- **WHEN** a user submits an out-of-bounds page range
-- **THEN** the dialog explains the range error and the original page order is preserved.
+- **WHEN** пользователь указывает страницы за пределами документа
+- **THEN** диалог объясняет ошибку, исходный порядок страниц сохраняется.
 
-#### Scenario: Rotate one duplicate
+#### Scenario: Поворот одной копии
 
-- **WHEN** a reader duplicates a page and rotates only the second copy
-- **THEN** the first copy retains its orientation after saving and reopening.
+- **WHEN** пользователь дублирует страницу и поворачивает только вторую копию
+- **THEN** после сохранения и повторного открытия первая копия сохраняет исходную ориентацию.
 
-### Requirement: Insert and transfer selected pages
+### Requirement: Вставка и перенос выбранных страниц
 
-The workspace SHALL insert chosen pages from external PDFs at a selected position and copy or move selected pages between open documents while preserving at least one page in the source. Transfers SHALL preserve unlocked content, annotations, form values and links between transferred pages. A failed insertion SHALL leave the source intact.
+Рабочая область должна вставлять страницы внешних PDF в указанную позицию и копировать или перемещать страницы между открытыми документами, оставляя в источнике хотя бы одну. При переносе сохраняются разблокированное содержимое, аннотации, значения полей и ссылки между перенесёнными страницами. Ошибка вставки не изменяет источник (SHALL).
 
-#### Scenario: Insert selected pages from a file
+#### Scenario: Вставка страниц из файла
 
-- **WHEN** a user inserts page two of another PDF after the current page
-- **THEN** the inserted page appears at that position and one undo removes the insertion.
+- **WHEN** пользователь вставляет вторую страницу другого PDF после текущей
+- **THEN** страница появляется в указанной позиции, одна отмена убирает вставку.
 
-#### Scenario: Move the entire source
+#### Scenario: Перенос всего исходного документа
 
-- **WHEN** a user tries to move every page out of a document
-- **THEN** the dialog reports the problem and the source and destination keep their pages.
+- **WHEN** пользователь пытается перенести все страницы из документа
+- **THEN** диалог сообщает об ошибке, оба документа сохраняют свои страницы.
 
-#### Scenario: Move from an unlocked PDF
+#### Scenario: Перенос из разблокированного PDF
 
-- **WHEN** a reader enters the password and moves one page to another tab
-- **THEN** the destination contains readable page content and the source loses only that page.
+- **WHEN** пользователь вводит пароль и переносит страницу в другую вкладку
+- **THEN** в целевом документе содержимое читается, из исходного удалена только выбранная страница.
 
-#### Scenario: Transfer interactive pages
+#### Scenario: Перенос интерактивных страниц
 
-- **WHEN** a reader transfers pages with notes, form widgets, web links and links between them
-- **THEN** the saved destination retains the notes, editable fields and working links.
+- **WHEN** пользователь переносит страницы с заметками, виджетами форм, веб-ссылками и переходами между страницами
+- **THEN** в сохранённом результате остаются заметки, редактируемые поля и рабочие ссылки.

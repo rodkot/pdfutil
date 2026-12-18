@@ -1,69 +1,69 @@
-# server-tools Specification
+# Серверные инструменты
 
 ## Purpose
 
-Process explicitly submitted files within a single bounded HTTP request and return results directly to the caller.
+Обрабатывайте только явно отправленные файлы в пределах одного HTTP-запроса с ограниченными ресурсами и возвращайте результат сразу клиенту.
 
 ## Requirements
 
-### Requirement: Tool discovery and results
+### Requirement: Список инструментов и результаты
 
-The API SHALL provide health at GET /api/health, list tool IDs, accepted inputs, file counts and parameter schemas at GET /api/tools, and accept multipart files and JSON params at POST /api/tools/{tool_id}.
+API должен отвечать на GET /api/health, по GET /api/tools перечислять идентификаторы, форматы, количество файлов и схемы параметров и принимать файлы multipart и параметры JSON по POST /api/tools/{tool_id} (SHALL).
 
-#### Scenario: Return one output
+#### Scenario: Один результат
 
-- **WHEN** a valid request produces a single file
-- **THEN** the response body contains the result with its media type and download filename.
+- **WHEN** корректный запрос создаёт один файл
+- **THEN** ответ содержит файл, его тип данных и имя для скачивания.
 
-#### Scenario: Return several outputs
+#### Scenario: Несколько результатов
 
-- **WHEN** a valid request produces multiple files
-- **THEN** the API returns a ZIP marked with X-PDFUtil-Bundle equal to 1 and the client can unpack the entries.
+- **WHEN** корректный запрос создаёт несколько файлов
+- **THEN** API возвращает ZIP с заголовком X-PDFUtil-Bundle равным 1, клиент может распаковать файлы.
 
-### Requirement: Bounded transient processing
+### Requirement: Временная обработка с ограничениями
 
-The API SHALL isolate each upload in a request directory, clean it after sending the result or on failure, bound file size and concurrency, and mark responses no-store.
+API должен изолировать загрузки в каталоге запроса, удалять его после отправки ответа или при ошибке, ограничивать размер файлов и число одновременных операций и помечать ответы как no-store (SHALL).
 
-#### Scenario: Reject invalid input
+#### Scenario: Некорректные входные данные
 
-- **WHEN** a request uses an unknown tool, invalid parameters, an unsupported file type or a file over the configured limit
-- **THEN** the API returns 404, 422, 415 or 413 respectively and removes any request scratch files.
+- **WHEN** запрошен неизвестный инструмент, указаны неверные параметры, не поддерживается формат или превышен размер файла
+- **THEN** API возвращает соответственно 404, 422, 415 или 413 и удаляет временные файлы запроса.
 
-#### Scenario: Processing capacity is exhausted
+#### Scenario: Исчерпание ресурсов
 
-- **WHEN** a request cannot acquire a processing slot before the configured timeout
-- **THEN** the API returns 503 and releases the request's temporary files.
+- **WHEN** до истечения заданного времени ожидания не освободилось место для обработки запроса
+- **THEN** API возвращает 503 и удаляет временные файлы запроса.
 
-#### Scenario: Finish processing
+#### Scenario: Завершение обработки
 
-- **WHEN** a tool completes successfully and the response has been sent
-- **THEN** the request directory is removed and the API offers no stored-file retrieval endpoint.
+- **WHEN** операция выполнена успешно и ответ отправлен
+- **THEN** каталог запроса удаляется, в API нет адреса для повторной выдачи сохранённого файла.
 
-### Requirement: Server transformations
+### Requirement: Серверные преобразования
 
-The tool catalogue SHALL offer server OCR, compression, repair, linearization, sanitization, protect/unlock and conversions for PDF/A, Office, images, text, Word and Excel. Excel export SHALL retain dates, versions and long identifiers as text. Office batches SHALL return a distinct result for every input.
+Каталог должен включать серверное распознавание, сжатие, восстановление, линеаризацию, очистку, защиту и разблокировку, а также преобразования для PDF/A, Office, изображений, текста, Word и Excel. При экспорте в Excel даты, версии и длинные идентификаторы сохраняются как текст. Для каждого файла Office в пакете создаётся отдельный результат (SHALL).
 
-#### Scenario: Convert an Office file
+#### Scenario: Преобразование документа Office
 
-- **WHEN** an accepted Office document is submitted to fromOffice
-- **THEN** the server recognizes its format in a slim container and returns PDF output.
+- **WHEN** поддерживаемый файл Office отправлен в fromOffice
+- **THEN** сервер распознаёт формат в минимальном контейнере и возвращает PDF.
 
-#### Scenario: Extract tables
+#### Scenario: Извлечение таблиц
 
-- **WHEN** an input PDF contains extractable tables and table extraction is requested
-- **THEN** the Excel tool returns a workbook containing the extracted cells.
+- **WHEN** в PDF есть доступные для извлечения таблицы и пользователь запросил их экспорт
+- **THEN** инструмент Excel возвращает книгу с извлечёнными ячейками.
 
-#### Scenario: Compress a document
+#### Scenario: Сжатие документа
 
-- **WHEN** server compression produces a larger file than its input
-- **THEN** the result does not exceed the input size.
+- **WHEN** после серверного сжатия файл оказался больше исходного
+- **THEN** выданный результат не превышает исходный размер.
 
-#### Scenario: Export ambiguous numbers
+#### Scenario: Неоднозначные числовые значения
 
-- **WHEN** a table contains 17.12.2026, 1.2.3 and a nineteen-digit identifier
-- **THEN** the worksheet preserves all three strings and ordinary prices remain numeric.
+- **WHEN** в таблице есть 17.12.2026, 1.2.3 и идентификатор из 19 цифр
+- **THEN** все три значения остаются строками, обычные цены сохраняются числами.
 
-#### Scenario: Office files share a stem
+#### Scenario: Совпадающие имена документов Office
 
-- **WHEN** a reader converts Report.docx and Report.xlsx together
-- **THEN** the archive contains two distinct PDFs with unique names.
+- **WHEN** пользователь одновременно преобразует Report.docx и Report.xlsx
+- **THEN** архив содержит два разных файла PDF с уникальными именами.

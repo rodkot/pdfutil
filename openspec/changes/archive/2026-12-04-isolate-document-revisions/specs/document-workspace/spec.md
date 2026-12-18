@@ -1,43 +1,43 @@
-# Spec Delta
+# Изменения требований
 
 ## MODIFIED Requirements
 
-### Requirement: Document edit history
+### Requirement: История правок документа
 
-The workspace SHALL keep document edits in an ordered history per tab and support undo, redo and downloading the current revision. The saved indicator SHALL refer to the downloaded history branch and survive session restoration.
+Рабочая область должна отдельно хранить последовательность правок каждой вкладки, поддерживать отмену, повтор и скачивание текущей редакции. Признак сохранения связан со скачанной ветвью истории и сохраняется при восстановлении сеанса (SHALL).
 
-#### Scenario: Undo one rotation
+#### Scenario: Отмена поворота
 
-- **WHEN** a reader rotates a selected page and then undoes the edit
-- **THEN** the page returns to its previous orientation and redo restores the rotation.
+- **WHEN** пользователь поворачивает выбранную страницу и отменяет действие
+- **THEN** страница возвращается в исходную ориентацию, повтор снова поворачивает её.
 
-#### Scenario: Edit after undo
+#### Scenario: Правка после отмены
 
-- **WHEN** a reader undoes an operation and applies a different one
-- **THEN** the earlier redo path is discarded for that document.
+- **WHEN** пользователь отменяет операцию и выполняет другую
+- **THEN** предыдущая ветвь повтора для этого документа удаляется.
 
-#### Scenario: Replace a downloaded edit
+#### Scenario: Замена скачанной правки
 
-- **WHEN** a reader downloads a revision, undoes an edit, makes a different edit at the same history depth and reloads
-- **THEN** the replacement revision is marked unsaved until it is downloaded.
+- **WHEN** пользователь скачивает редакцию, отменяет правку, делает другую на том же уровне истории и перезагружает страницу
+- **THEN** новая редакция отмечена как несохранённая до скачивания.
 
-#### Scenario: Redo the saved branch
+#### Scenario: Возврат к сохранённой ветви
 
-- **WHEN** a reader undoes and redoes a downloaded revision without intervening edits
-- **THEN** the restored revision is marked saved.
+- **WHEN** пользователь отменяет и повторяет скачанную правку без промежуточных изменений
+- **THEN** восстановленная редакция отмечена как сохранённая.
 
 ## ADDED Requirements
 
-### Requirement: Document tab closure
+### Requirement: Закрытие вкладок документов
 
-Closing the active document SHALL reset selection and position for the newly active tab. Closing a background document SHALL preserve the reader's position and selection in the active tab.
+После закрытия активного документа рабочая область должна сбрасывать выделение и позицию в новой активной вкладке. Закрытие фоновой вкладки сохраняет позицию и выделение текущего документа (SHALL).
 
-#### Scenario: Close a document with a selection
+#### Scenario: Закрытие документа с выделением
 
-- **WHEN** a user selects pages in the active document and closes it
-- **THEN** the newly active document opens at its first page with an empty selection.
+- **WHEN** пользователь выделяет страницы активного документа и закрывает его
+- **THEN** новый активный документ открывается на первой странице без выделения.
 
-#### Scenario: Close an unrelated tab
+#### Scenario: Закрытие другой вкладки
 
-- **WHEN** a user closes a background tab while reading a selected page
-- **THEN** the active page and selection are preserved.
+- **WHEN** пользователь закрывает фоновую вкладку при чтении выделенной страницы
+- **THEN** текущая страница и выделение сохраняются.

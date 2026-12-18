@@ -1,49 +1,49 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Help reviewers locate and explain differences between two revisions without uploading them.
+Находите и объясняйте различия между двумя редакциями документа без отправки файлов на сервер.
 
 ## ADDED Requirements
 
-### Requirement: Text formatting and page alignment
+### Requirement: Текст, форматирование и сопоставление страниц
 
-The comparison SHALL align pages, classify word insertions, deletions and replacements across page boundaries, and identify formatting changes in otherwise equal text.
+Сравнение должно сопоставлять страницы, различать вставки, удаления и замены слов с учётом переходов между страницами и выявлять изменения оформления одинакового текста (SHALL).
 
-#### Scenario: Text flows onto another page
+#### Scenario: Перенос текста на другую страницу
 
-- **WHEN** identical words wrap onto different pages in a revised PDF
-- **THEN** the word comparison preserves the unchanged sequence.
+- **WHEN** те же слова в новой редакции переносятся на другие страницы
+- **THEN** при сравнении слов неизменившаяся последовательность сохраняется.
 
-#### Scenario: Insert an appendix
+#### Scenario: Добавление приложения
 
-- **WHEN** the revision adds a page between two matching pages
-- **THEN** the comparison shows the inserted page and pairs the matching pages on either side.
+- **WHEN** в новой редакции между двумя совпадающими страницами вставлена ещё одна
+- **THEN** сравнение показывает вставку и верно сопоставляет соседние страницы.
 
-### Requirement: Visual and structural differences
+### Requirement: Визуальные и структурные различия
 
-The comparison SHALL identify graphics changes separately from text, offer a pixel comparison including text, and compare objects and file structure across revisions.
+Инструмент должен находить изменения графики отдельно от текста, предлагать попиксельное сравнение с текстом и сравнивать объекты и структуру файлов (SHALL).
 
-#### Scenario: Compare a changed stamp
+#### Scenario: Изменённый штамп
 
-- **WHEN** aligned pages differ only in a stamp
-- **THEN** the graphics comparison locates the changed region.
+- **WHEN** сопоставленные страницы отличаются только штампом
+- **THEN** сравнение графики выделяет изменившуюся область.
 
-#### Scenario: Inspect document structure
+#### Scenario: Проверка структуры
 
-- **WHEN** a user compares two PDFs with different properties or resources
-- **THEN** the structure view lists added, removed or changed entries and their values.
+- **WHEN** пользователь сравнивает PDF с разными свойствами или ресурсами
+- **THEN** в разделе структуры показаны добавленные, удалённые и изменённые записи и их значения.
 
-### Requirement: Review and export differences
+### Requirement: Просмотр и экспорт различий
 
-The reviewer SHALL be able to filter and navigate changes, see them side by side or overlaid, identify a stale comparison after an edit, and export an HTML report with document text escaped.
+Рецензент должен иметь возможность фильтровать изменения, переходить между ними, сопоставлять страницы рядом или наложением, видеть устаревшие результаты и экспортировать отчёт HTML с экранированием текста документа (SHALL).
 
-#### Scenario: Review an edited revision
+#### Scenario: Изменение сравниваемой редакции
 
-- **WHEN** a user edits a compared document after results have been displayed
-- **THEN** the UI marks the result stale and offers to recompute.
+- **WHEN** пользователь редактирует один из документов после получения результата
+- **THEN** интерфейс помечает сравнение как устаревшее и предлагает пересчитать его.
 
-#### Scenario: Export document text
+#### Scenario: Экспорт текста документа
 
-- **WHEN** a compared passage contains HTML markup and the reviewer exports the report
-- **THEN** the passage is rendered as document text in the report.
+- **WHEN** в отрывке есть разметка HTML и рецензент экспортирует отчёт
+- **THEN** разметка отображается в отчёте как текст документа.

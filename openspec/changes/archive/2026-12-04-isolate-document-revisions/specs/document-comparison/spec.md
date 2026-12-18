@@ -1,32 +1,32 @@
-# Spec Delta
+# Изменения требований
 
 ## MODIFIED Requirements
 
-### Requirement: Review and export differences
+### Requirement: Просмотр и экспорт различий
 
-The reviewer SHALL be able to filter and navigate changes, see them side by side or overlaid, identify a stale comparison after an edit, and export an HTML report with document text escaped. Closing either input SHALL invalidate its report and pending work. A rename or unrelated tab closure SHALL preserve a completed comparison.
+Рецензент должен иметь возможность фильтровать изменения, переходить между ними, сопоставлять страницы рядом или наложением, видеть устаревшие результаты и экспортировать отчёт HTML с экранированием текста документа. Закрытие любого из двух файлов отменяет вычисления и сбрасывает отчёт. Переименование и закрытие посторонней вкладки сохраняют результат (SHALL).
 
-#### Scenario: Review an edited revision
+#### Scenario: Изменение сравниваемой редакции
 
-- **WHEN** a user edits a compared document after results have been displayed
-- **THEN** the UI marks the result stale and offers to recompute.
+- **WHEN** пользователь редактирует один из документов после получения результата
+- **THEN** интерфейс помечает сравнение как устаревшее и предлагает пересчитать его.
 
-#### Scenario: Export document text
+#### Scenario: Экспорт текста документа
 
-- **WHEN** a compared passage contains HTML markup and the reviewer exports the report
-- **THEN** the passage is rendered as document text in the report.
+- **WHEN** в отрывке есть разметка HTML и рецензент экспортирует отчёт
+- **THEN** разметка отображается в отчёте как текст документа.
 
-#### Scenario: Replace a closed input
+#### Scenario: Замена закрытого документа
 
-- **WHEN** either compared document closes and a different PDF with the same revision number becomes available
-- **THEN** the old report and export are cleared until the replacement pair is compared.
+- **WHEN** один из сравниваемых документов закрывают и открывают другой PDF с тем же номером редакции
+- **THEN** старый отчёт исчезает, экспорт недоступен до сравнения новой пары.
 
-#### Scenario: Rename an input
+#### Scenario: Переименование документа
 
-- **WHEN** a reader renames a compared document without editing its content
-- **THEN** the comparison stays current and available for review.
+- **WHEN** пользователь переименовывает сравниваемый документ без изменения содержимого
+- **THEN** результат остаётся актуальным и доступным для просмотра.
 
-#### Scenario: Close a third document
+#### Scenario: Закрытие третьего документа
 
-- **WHEN** a reader closes a tab outside the compared pair
-- **THEN** the existing comparison remains available.
+- **WHEN** пользователь закрывает вкладку вне сравниваемой пары
+- **THEN** результат сравнения остаётся доступным.

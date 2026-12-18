@@ -1,35 +1,35 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Give users a read-only conformance report for a chosen PDF/A profile and make incomplete checks visible.
+Проверяйте соответствие выбранному профилю PDF/A без правки документа и отличайте неполную проверку от нарушения требований.
 
 ## ADDED Requirements
 
-### Requirement: Profile validation and rule evidence
+### Requirement: Проверка профиля и нарушенных правил
 
-The validatePdfa tool SHALL run veraPDF for the selected profile, default to 2b, and return a JSON report distinguishing compliant, noncompliant and incomplete outcomes. A completed failure report SHALL identify failed rules and counts.
+Инструмент validatePdfa должен запускать veraPDF с указанным профилем или 2b по умолчанию и возвращать отчёт JSON о соответствии, несоответствии или незавершённой проверке. При выявлении нарушений отчёт содержит правила и количество нарушений (SHALL).
 
-#### Scenario: Validate a false metadata claim
+#### Scenario: Ошибочная декларация в метаданных
 
-- **WHEN** a PDF declares PDF/A-2b but violates a rule and veraPDF completes its check
-- **THEN** the result is noncompliant and the report identifies the failed rule.
+- **WHEN** PDF заявляет соответствие PDF/A-2b, нарушает правило и veraPDF завершает проверку
+- **THEN** результат указывает на несоответствие, а отчёт называет нарушенное правило.
 
-#### Scenario: Validator cannot finish
+#### Scenario: Сбой проверки
 
-- **WHEN** the executable is missing, times out or produces an incomplete report
-- **THEN** the result is incomplete with a reason.
+- **WHEN** программа отсутствует, превышен тайм-аут или отчёт неполон
+- **THEN** результат отмечен как незавершённый с указанием причины.
 
-### Requirement: Report scope and consent
+### Requirement: Область действия отчёта и согласие
 
-The inspector SHALL associate validation with the document revision and selected profile, display the reported rule details, and block validation uploads in browser-only mode.
+Инспектор должен связывать проверку с редакцией документа и профилем, показывать сведения о правилах и блокировать загрузку для проверки в режиме «Только в браузере» (SHALL).
 
-#### Scenario: Change the validation input
+#### Scenario: Смена проверяемых данных
 
-- **WHEN** a user changes the document revision or profile after validation
-- **THEN** the inspector asks for a new check before treating the report as current.
+- **WHEN** после проверки пользователь меняет редакцию документа или профиль
+- **THEN** инспектор требует повторную проверку для получения актуального отчёта.
 
-#### Scenario: Browser-only validation
+#### Scenario: Проверка в локальном режиме
 
-- **WHEN** a user opens the PDF/A tab in browser-only mode
-- **THEN** the validation action is disabled and the tool receives no upload.
+- **WHEN** пользователь открывает вкладку PDF/A в режиме «Только в браузере»
+- **THEN** действие проверки заблокировано, документ не отправляется.

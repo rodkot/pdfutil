@@ -1,61 +1,61 @@
-# document-inspection Specification
+# Исследование документа
 
 ## Purpose
 
-Help readers identify what a PDF contains, inspect page objects and diagnose accessibility and colour issues.
+Изучайте содержимое PDF и объекты страниц, выявляйте проблемы доступности и цветопередачи.
 
 ## Requirements
 
-### Requirement: Resources and page objects
+### Requirement: Ресурсы и объекты страниц
 
-The inspector SHALL expose document properties, fonts, fields, images, layers, attachments and script inventory, support browsing PDF objects and streams, and show metadata for a selected item on the page.
+Инспектор должен показывать свойства документа, шрифты, поля, изображения, слои, вложения и список сценариев, открывать объекты и потоки PDF и выводить метаданные выбранного элемента страницы (SHALL).
 
-#### Scenario: Inspect a page image
+#### Scenario: Изображение на странице
 
-- **WHEN** a user selects an image on a page
-- **THEN** the inspector identifies its dimensions and resolution and offers a jump to its PDF object.
+- **WHEN** пользователь выбирает изображение
+- **THEN** инспектор показывает размеры и разрешение и предлагает перейти к объекту PDF.
 
-#### Scenario: Inspect a form field
+#### Scenario: Поле формы
 
-- **WHEN** a user selects a field in the inspector
-- **THEN** the inspector shows its type, value, flags and widget location.
+- **WHEN** пользователь выбирает поле в инспекторе
+- **THEN** инспектор показывает тип, значение, флаги и положение виджета.
 
-### Requirement: Font handoff
+### Requirement: Передача шрифта
 
-The inspector SHALL offer export of an embedded font program and transfer supported fonts to the configured fontutil origin only after confirmation, including glyph-to-Unicode mappings when available.
+Инспектор должен позволять экспортировать встроенный шрифт и только после подтверждения передавать поддерживаемый шрифт настроенному сервису Fontutil вместе с доступной таблицей соответствия глифов символам Unicode (SHALL).
 
-#### Scenario: Inspect a subset font
+#### Scenario: Проверка подмножества шрифта
 
-- **WHEN** the user confirms the handoff of an embedded TrueType font with a ToUnicode map
-- **THEN** fontutil receives the font bytes and available glyph mappings without receiving the PDF.
+- **WHEN** пользователь подтверждает передачу встроенного шрифта TrueType с таблицей ToUnicode
+- **THEN** Fontutil получает байты шрифта и доступные сопоставления глифов без самого PDF.
 
-#### Scenario: Browser-only handoff
+#### Scenario: Передача в локальном режиме
 
-- **WHEN** browser-only mode is active
-- **THEN** the fontutil action is disabled.
+- **WHEN** включён режим «Только в браузере»
+- **THEN** кнопка передачи в Fontutil заблокирована.
 
-### Requirement: Colour and accessibility checks
+### Requirement: Проверка цвета и доступности
 
-The inspector SHALL report ICC profiles, output intents, spot colours and device colour spaces. Accessibility checks SHALL flag missing document language, tags, alternative text and image-only pages when detected.
+Инспектор должен показывать профили ICC, целевые условия вывода, плашечные цвета и аппаратные цветовые пространства. Проверка доступности отмечает отсутствие языка документа, тегов и альтернативного текста, а также страницы без текста с одним изображением (SHALL).
 
-#### Scenario: Inspect a print document
+#### Scenario: Проверка документа для печати
 
-- **WHEN** a PDF contains an embedded ICC profile and a spot colour
-- **THEN** the colour view lists them and offers the profile for download.
+- **WHEN** PDF содержит встроенный профиль ICC и плашечный цвет
+- **THEN** раздел цвета показывает оба элемента и позволяет скачать профиль.
 
-#### Scenario: Check a scan
+#### Scenario: Проверка скана
 
-- **WHEN** the user runs the accessibility check on an image-only page
-- **THEN** the report identifies the page as needing text recognition.
+- **WHEN** пользователь проверяет доступность страницы, содержащей только изображение
+- **THEN** отчёт указывает, что странице нужно распознавание текста.
 
-### Requirement: File size breakdown
+### Requirement: Распределение размера файла
 
-The browser SHALL report the current PDF byte total and contributions from images, fonts, attachments, content and remaining data.
+Браузер должен показывать текущий размер PDF в байтах и вклад изображений, шрифтов, вложений, содержимого страниц и прочих данных (SHALL).
 
-#### Scenario: File size breakdown
+#### Scenario: Распределение размера файла
 
-- **WHEN** a resource is shared across pages
-- **THEN** its stored stream is counted once and the categories add to the total.
+- **WHEN** ресурс используется на нескольких страницах
+- **THEN** его поток учитывается один раз, сумма категорий равна размеру файла.
 
 ### Requirement: Работа без адреса Fontutil
 

@@ -1,73 +1,73 @@
-# page-operations Specification
+# Операции со страницами
 
 ## Purpose
 
-Let users assemble documents and prepare selected pages for publication or printing in the browser.
+Собирайте документы и готовьте выбранные страницы к публикации или печати прямо в браузере.
 
 ## Requirements
 
-### Requirement: Page assembly and splitting
+### Requirement: Сборка и разбиение документа
 
-The page tools SHALL support rotation, reordering, duplication, deletion, blank-page insertion, merging and extraction, with splitting by range, interval or bookmark. Duplicate pages SHALL be independently editable.
+Инструменты должны поддерживать поворот, перестановку, дублирование и удаление страниц, вставку пустой страницы, объединение и извлечение, а также разбиение по диапазонам, интервалу и закладкам. Копии страниц редактируются независимо (SHALL).
 
-#### Scenario: Split a document
+#### Scenario: Разделение документа
 
-- **WHEN** a user splits a three-page PDF into individual pages and chooses tabs
-- **THEN** three one-page results open in the workspace.
+- **WHEN** пользователь разбивает трёхстраничный PDF по страницам и выбирает вкладки
+- **THEN** в рабочей области открываются три одностраничных документа.
 
-#### Scenario: Reject an invalid range
+#### Scenario: Ошибочный диапазон
 
-- **WHEN** a user submits an out-of-bounds page range
-- **THEN** the dialog explains the range error and the original page order is preserved.
+- **WHEN** пользователь указывает страницы за пределами документа
+- **THEN** диалог объясняет ошибку, исходный порядок страниц сохраняется.
 
-#### Scenario: Rotate one duplicate
+#### Scenario: Поворот одной копии
 
-- **WHEN** a reader duplicates a page and rotates only the second copy
-- **THEN** the first copy retains its orientation after saving and reopening.
+- **WHEN** пользователь дублирует страницу и поворачивает только вторую копию
+- **THEN** после сохранения и повторного открытия первая копия сохраняет исходную ориентацию.
 
-### Requirement: Insert and transfer selected pages
+### Requirement: Вставка и перенос выбранных страниц
 
-The workspace SHALL insert chosen pages from external PDFs at a selected position and copy or move selected pages between open documents while preserving at least one page in the source. Transfers SHALL preserve unlocked content, annotations, form values and links between transferred pages. A failed insertion SHALL leave the source intact.
+Рабочая область должна вставлять страницы внешних PDF в указанную позицию и копировать или перемещать страницы между открытыми документами, оставляя в источнике хотя бы одну. При переносе сохраняются разблокированное содержимое, аннотации, значения полей и ссылки между перенесёнными страницами. Ошибка вставки не изменяет источник (SHALL).
 
-#### Scenario: Insert selected pages from a file
+#### Scenario: Вставка страниц из файла
 
-- **WHEN** a user inserts page two of another PDF after the current page
-- **THEN** the inserted page appears at that position and one undo removes the insertion.
+- **WHEN** пользователь вставляет вторую страницу другого PDF после текущей
+- **THEN** страница появляется в указанной позиции, одна отмена убирает вставку.
 
-#### Scenario: Move the entire source
+#### Scenario: Перенос всего исходного документа
 
-- **WHEN** a user tries to move every page out of a document
-- **THEN** the dialog reports the problem and the source and destination keep their pages.
+- **WHEN** пользователь пытается перенести все страницы из документа
+- **THEN** диалог сообщает об ошибке, оба документа сохраняют свои страницы.
 
-#### Scenario: Move from an unlocked PDF
+#### Scenario: Перенос из разблокированного PDF
 
-- **WHEN** a reader enters the password and moves one page to another tab
-- **THEN** the destination contains readable page content and the source loses only that page.
+- **WHEN** пользователь вводит пароль и переносит страницу в другую вкладку
+- **THEN** в целевом документе содержимое читается, из исходного удалена только выбранная страница.
 
-#### Scenario: Transfer interactive pages
+#### Scenario: Перенос интерактивных страниц
 
-- **WHEN** a reader transfers pages with notes, form widgets, web links and links between them
-- **THEN** the saved destination retains the notes, editable fields and working links.
+- **WHEN** пользователь переносит страницы с заметками, виджетами форм, веб-ссылками и переходами между страницами
+- **THEN** в сохранённом результате остаются заметки, редактируемые поля и рабочие ссылки.
 
-### Requirement: Page layout and marks
+### Requirement: Макет и отметки на страницах
 
-The browser SHALL crop and resize pages, arrange them on N-up or booklet sheets, and apply watermarks, page numbers, Bates numbers and headers or footers to a selected range.
+Браузер должен обрезать страницы, менять их размер, компоновать по несколько на листе или в виде буклета, добавлять водяные знаки, номера страниц, нумерацию Бейтса и колонтитулы в заданном диапазоне (SHALL).
 
-#### Scenario: Print two pages on a sheet
+#### Scenario: Печать двух страниц на листе
 
-- **WHEN** the user applies a two-up layout to two pages
-- **THEN** the output places both pages in reading order on one sheet.
+- **WHEN** пользователь размещает две страницы на одном листе
+- **THEN** обе страницы располагаются в порядке чтения.
 
-#### Scenario: Number selected pages
+#### Scenario: Нумерация выбранных страниц
 
-- **WHEN** the user applies a page-number template to a range
-- **THEN** each target page contains its expanded number and pages outside the range retain their content.
+- **WHEN** пользователь применяет шаблон номера к диапазону
+- **THEN** на каждой выбранной странице виден её номер, содержимое остальных страниц сохранено.
 
-### Requirement: Duplicate page review
+### Requirement: Проверка дубликатов страниц
 
-The browser SHALL find visually matching and similar pages locally and require a choice before any deletion.
+Браузер должен локально находить визуально одинаковые и похожие страницы и запрашивать выбор пользователя до удаления (SHALL).
 
-#### Scenario: Duplicate page review
+#### Scenario: Проверка дубликатов страниц
 
-- **WHEN** repeated pages are found
-- **THEN** the reader can review candidates and select copies in the page grid with the first kept.
+- **WHEN** обнаружены повторяющиеся страницы
+- **THEN** пользователь может просмотреть совпадения и выбрать копии в сетке страниц, сохранив первую.

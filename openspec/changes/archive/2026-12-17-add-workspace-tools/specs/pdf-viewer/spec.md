@@ -1,28 +1,28 @@
 ## ADDED Requirements
 
-### Requirement: Reading position per tab
+### Requirement: Позиция чтения во вкладках
 
-The browser SHALL restore page, scroll offset and zoom when switching between open documents.
+При переключении документов браузер должен восстанавливать номер страницы, смещение прокрутки и масштаб (SHALL).
 
-#### Scenario: Reading position per tab
+#### Scenario: Позиция чтения во вкладках
 
-- **WHEN** a reader returns to a scrolled and zoomed tab
-- **THEN** the same location is visible without transferring page selections.
+- **WHEN** пользователь возвращается во вкладку, где менял масштаб и прокручивал документ
+- **THEN** он видит прежнее место, а выделение страниц из другой вкладки не переносится.
 
-### Requirement: Region snapshots
+### Requirement: Снимок области
 
-The browser SHALL offer local PNG clipboard copying for a dragged page rectangle.
+Браузер должен локально копировать в буфер обмена выделенную прямоугольную область страницы в формате PNG (SHALL).
 
-#### Scenario: Region snapshots
+#### Scenario: Снимок области
 
-- **WHEN** clipboard access is unavailable
-- **THEN** the selected region remains downloadable as PNG.
+- **WHEN** буфер обмена недоступен
+- **THEN** выбранную область по-прежнему можно скачать в PNG.
 
-### Requirement: Measurements and guides
+### Requirement: Измерения и направляющие
 
-The browser SHALL show page coordinates, distance and temporary horizontal and vertical guides in selectable units.
+Браузер должен показывать координаты страницы, расстояние и временные горизонтальные и вертикальные направляющие в выбранных единицах (SHALL).
 
-#### Scenario: Measurements and guides
+#### Scenario: Измерения и направляющие
 
-- **WHEN** a reader measures a span and zooms
-- **THEN** the length and guide positions stay anchored to the page without editing it.
+- **WHEN** пользователь измеряет отрезок и меняет масштаб
+- **THEN** длина и положение направляющих привязаны к странице, её содержимое остаётся прежним.

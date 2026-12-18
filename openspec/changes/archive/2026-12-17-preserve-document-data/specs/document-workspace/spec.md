@@ -1,20 +1,20 @@
 ## MODIFIED Requirements
 
-### Requirement: Document input and names
+### Requirement: Открытие и имена документов
 
-The workspace SHALL open PDFs from the file picker, drag and drop or clipboard, accept pasted images and base64 PDF text, and use the document tab name for downloads. A pending multi-file open SHALL respect explicit tab selections.
+Рабочая область должна открывать PDF через диалог выбора, перетаскивание и буфер обмена, принимать вставленные изображения и PDF в Base64 и использовать имя вкладки при скачивании. Загрузка нескольких файлов должна учитывать выбор вкладки пользователем (SHALL).
 
-#### Scenario: Paste a PDF
+#### Scenario: Вставка PDF
 
-- **WHEN** a reader pastes base64 PDF data outside a text input
-- **THEN** the workspace opens the decoded PDF in a document tab.
+- **WHEN** пользователь вставляет PDF в Base64 вне текстового поля
+- **THEN** рабочая область декодирует данные и открывает PDF во вкладке.
 
-#### Scenario: Rename and save
+#### Scenario: Переименование и сохранение
 
-- **WHEN** a reader confirms a new name and downloads the document
-- **THEN** the download uses the new PDF filename and the tab retains it after a session reload.
+- **WHEN** пользователь подтверждает новое имя и скачивает документ
+- **THEN** PDF скачивается под новым именем, а вкладка сохраняет его после перезагрузки.
 
-#### Scenario: Choose a file while another opens
+#### Scenario: Выбор файла во время загрузки другого
 
-- **WHEN** a reader selects the first document while a second is loading
-- **THEN** the second opens in the background and the next edit targets the selected document.
+- **WHEN** пользователь выбирает первый документ, пока загружается второй
+- **THEN** второй открывается в фоне, а следующая правка применяется к выбранному документу.

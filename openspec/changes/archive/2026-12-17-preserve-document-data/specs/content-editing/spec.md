@@ -1,25 +1,25 @@
 ## MODIFIED Requirements
 
-### Requirement: Redaction review and removal
+### Requirement: Проверка и применение меток удаления
 
-The editor SHALL let users review and remove pending marks for areas, text selections and search matches, then apply them to remove the marked PDF content with optional metadata removal. Redaction search results SHALL apply only to the original document, revision and query. Downloaded redactions SHALL remove previous file revisions.
+Редактор должен позволять проверять и снимать метки с областей, выделенного текста и результатов поиска. При применении меток он удаляет содержимое, а по выбору пользователя и метаданные. Совпадения действуют только для исходного документа, редакции и запроса. Скачанный файл не содержит прежних редакций (SHALL).
 
-#### Scenario: Apply reviewed marks
+#### Scenario: Применение проверенных меток
 
-- **WHEN** a user marks two areas, removes one mark, applies redaction with metadata removal and downloads
-- **THEN** text under the applied mark cannot be extracted, the unmarked text survives and document metadata is cleared.
+- **WHEN** пользователь отмечает две области, снимает одну метку, применяет удаление с очисткой метаданных и скачивает файл
+- **THEN** текст под оставшейся меткой нельзя извлечь, остальной текст сохранён, метаданные удалены.
 
-#### Scenario: Search for sensitive text
+#### Scenario: Поиск конфиденциальных сведений
 
-- **WHEN** a user selects matches from a redaction search and applies them
-- **THEN** the marked occurrences are absent from the saved page text.
+- **WHEN** пользователь выбирает совпадения и применяет удаление
+- **THEN** отмеченные фрагменты исчезают из текста сохранённой страницы.
 
-#### Scenario: Change tabs before marking
+#### Scenario: Смена вкладки до разметки
 
-- **WHEN** a reviewer searches one document and switches to another
-- **THEN** the earlier results cannot add marks or text to the other document.
+- **WHEN** рецензент выполняет поиск в одном документе и переключается на другой
+- **THEN** результаты первого поиска нельзя использовать для добавления меток или текста во второй документ.
 
-#### Scenario: Redact a signed document
+#### Scenario: Удаление из подписанного документа
 
-- **WHEN** an editor confirms removal of marked text on a signed file
-- **THEN** the editor is warned that prior signatures will be lost and the downloaded copy excludes the earlier signed bytes.
+- **WHEN** пользователь подтверждает удаление отмеченного текста в подписанном файле
+- **THEN** редактор предупреждает о потере подписей, а скачанная копия не содержит байтов предыдущей подписанной редакции.

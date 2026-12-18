@@ -1,54 +1,54 @@
-# content-editing Specification
+# Редактирование содержимого
 
 ## Purpose
 
-Let editors change existing PDF content and permanently remove selected information from exported documents.
+Редактируйте содержимое PDF и безвозвратно удаляйте выбранные сведения из экспортируемого документа.
 
 ## Requirements
 
-### Requirement: Paragraph editing and replacement
+### Requirement: Редактирование абзацев и замена текста
 
-The editor SHALL edit and move paragraphs, insert text, retain an embedded font when it covers the replacement glyphs and warn when substitution is required. Document-wide replacement SHALL be undoable as one edit.
+Редактор должен позволять менять и перемещать абзацы и вставлять текст. Если встроенный шрифт содержит все нужные глифы, он сохраняется. При необходимости подстановки редактор предупреждает пользователя. Замену по всему документу можно отменить одним действием (SHALL).
 
-#### Scenario: Replace several matches
+#### Scenario: Замена нескольких совпадений
 
-- **WHEN** an editor replaces all occurrences of a phrase and then chooses undo
-- **THEN** the original text is restored throughout the document.
+- **WHEN** редактор заменяет все вхождения фразы и отменяет операцию
+- **THEN** исходный текст восстанавливается во всём документе.
 
-#### Scenario: Type an unsupported glyph
+#### Scenario: Ввод отсутствующего символа
 
-- **WHEN** a replacement contains a glyph missing from the embedded font
-- **THEN** the editor indicates the font substitution and renders the replacement.
+- **WHEN** для нового символа во встроенном шрифте нет глифа
+- **THEN** редактор сообщает о подстановке шрифта и отображает новый текст.
 
-### Requirement: Image editing
+### Requirement: Редактирование изображений
 
-The editor SHALL insert, move, replace and remove individual images while retaining surrounding text and graphics.
+Редактор должен вставлять, перемещать, заменять и удалять отдельные изображения с сохранением окружающего текста и графики (SHALL).
 
-#### Scenario: Remove a selected image
+#### Scenario: Удаление выбранного изображения
 
-- **WHEN** an editor deletes an image from the page object inspector and saves
-- **THEN** the image disappears from the saved page and its surrounding text remains selectable.
+- **WHEN** пользователь удаляет изображение через инспектор объектов и сохраняет документ
+- **THEN** в сохранённом файле изображение исчезает, а окружающий текст можно выделить.
 
-### Requirement: Redaction review and removal
+### Requirement: Проверка и применение меток удаления
 
-The editor SHALL let users review and remove pending marks for areas, text selections and search matches, then apply them to remove the marked PDF content with optional metadata removal. Redaction search results SHALL apply only to the original document, revision and query. Downloaded redactions SHALL remove previous file revisions.
+Редактор должен позволять проверять и снимать метки с областей, выделенного текста и результатов поиска. При применении меток он удаляет содержимое, а по выбору пользователя и метаданные. Совпадения действуют только для исходного документа, редакции и запроса. Скачанный файл не содержит прежних редакций (SHALL).
 
-#### Scenario: Apply reviewed marks
+#### Scenario: Применение проверенных меток
 
-- **WHEN** a user marks two areas, removes one mark, applies redaction with metadata removal and downloads
-- **THEN** text under the applied mark cannot be extracted, the unmarked text survives and document metadata is cleared.
+- **WHEN** пользователь отмечает две области, снимает одну метку, применяет удаление с очисткой метаданных и скачивает файл
+- **THEN** текст под оставшейся меткой нельзя извлечь, остальной текст сохранён, метаданные удалены.
 
-#### Scenario: Search for sensitive text
+#### Scenario: Поиск конфиденциальных сведений
 
-- **WHEN** a user selects matches from a redaction search and applies them
-- **THEN** the marked occurrences are absent from the saved page text.
+- **WHEN** пользователь выбирает совпадения и применяет удаление
+- **THEN** отмеченные фрагменты исчезают из текста сохранённой страницы.
 
-#### Scenario: Change tabs before marking
+#### Scenario: Смена вкладки до разметки
 
-- **WHEN** a reviewer searches one document and switches to another
-- **THEN** the earlier results cannot add marks or text to the other document.
+- **WHEN** рецензент выполняет поиск в одном документе и переключается на другой
+- **THEN** результаты первого поиска нельзя использовать для добавления меток или текста во второй документ.
 
-#### Scenario: Redact a signed document
+#### Scenario: Удаление из подписанного документа
 
-- **WHEN** an editor confirms removal of marked text on a signed file
-- **THEN** the editor is warned that prior signatures will be lost and the downloaded copy excludes the earlier signed bytes.
+- **WHEN** пользователь подтверждает удаление отмеченного текста в подписанном файле
+- **THEN** редактор предупреждает о потере подписей, а скачанная копия не содержит байтов предыдущей подписанной редакции.

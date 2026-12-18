@@ -1,4 +1,9 @@
-Test-only certificates (self-signed, password `test`) for signing tests. Not for real use.
-- rsa-aes.p12 — RSA 2048, modern PKCS#12 (PBES2/AES-256)
-- rsa-legacy.p12 — same key, legacy PKCS#12 (3DES key, RC2-40 certs), as exported by Windows/old OpenSSL
-- ec.p12 — ECDSA P-256
+# Тестовые сертификаты
+
+Самоподписанные сертификаты для тестов подписания. Пароль контейнеров — `test`. Закрытые ключи входят в тестовый набор и известны всем, у кого есть исходники. Не используйте их для подписания реальных документов.
+
+| Файл | Ключ и формат |
+| --- | --- |
+| `rsa-aes.p12` | RSA 2048, современный PKCS#12 с PBES2 и AES-256 |
+| `rsa-legacy.p12` | Тот же ключ в старом формате Windows и OpenSSL. Ключ зашифрован 3DES, сертификаты — RC2-40. |
+| `ec.p12` | ECDSA на кривой P-256 |

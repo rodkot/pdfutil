@@ -1,35 +1,35 @@
-# Spec Delta
+# Изменения требований
 
 ## Purpose
 
-Serve the browser application and its stateless API together and verify a versioned release before cleaning up old images.
+Публикуйте веб-приложение вместе с API без сохранения состояния. Перед удалением старых образов проверяйте работоспособность новой версии.
 
 ## ADDED Requirements
 
-### Requirement: Web and API isolation
+### Requirement: Изоляция веб-приложения и API
 
-The deployed web service SHALL serve static assets and forward /api/ to the API with request buffering disabled. The API container SHALL have a read-only root filesystem, temporary writable scratch space and dropped Linux capabilities.
+Веб-сервис должен отдавать статические файлы и передавать запросы к /api/ без буферизации. Контейнер API запускается с корневой файловой системой только для чтения, временным каталогом для записи и без дополнительных привилегий Linux (SHALL).
 
-#### Scenario: Process an upload in Compose
+#### Scenario: Загрузка через Compose
 
-- **WHEN** the stack handles a request through the web endpoint
-- **THEN** nginx streams it to the API, whose request directory resides in tmpfs.
+- **WHEN** запрос поступает на веб-сервис
+- **THEN** nginx передаёт его потоком в API, каталог запроса размещается в tmpfs.
 
-#### Scenario: Serve a document response
+#### Scenario: Выдача документа
 
-- **WHEN** the web endpoint serves an API result
-- **THEN** the response carries no-store and the configured security headers.
+- **WHEN** веб-сервис возвращает результат API
+- **THEN** ответ содержит no-store и заданные заголовки безопасности.
 
-### Requirement: Release deployment and health checks
+### Requirement: Публикация и проверка выпуска
 
-The deployment SHALL build version-tagged web and API images locally, pull them on the target, check the web root and API health, and exercise PDF-to-text conversion before pruning earlier releases.
+Плейбук должен локально собрать образы сайта и API с тегом версии, загрузить их на сервер, проверить главную страницу и состояние API и выполнить преобразование PDF в текст до удаления старых версий (SHALL).
 
-#### Scenario: Publish a clean release
+#### Scenario: Выпуск из чистой рабочей копии
 
-- **WHEN** the playbook deploys a tagged revision
-- **THEN** the target pulls that version of both images and the web application displays its release version.
+- **WHEN** плейбук публикует редакцию с тегом
+- **THEN** сервер загружает эту версию обоих образов, а приложение показывает номер выпуска.
 
-#### Scenario: Verify service readiness
+#### Scenario: Проверка готовности сервисов
 
-- **WHEN** the services start after an update
-- **THEN** the playbook checks both HTTP endpoints and expects the sample text from an actual tool call before cleanup.
+- **WHEN** сервисы запустились после обновления
+- **THEN** плейбук проверяет оба HTTP-адреса и сверяет полученный при преобразовании текст с образцом до очистки.

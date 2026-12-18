@@ -1,54 +1,54 @@
-# specification-workflow Specification
+# Работа со спецификациями
 
 ## Purpose
 
-Make observable requirements, implementation evidence and the Git history of PDFUtil changes navigable from a checkout.
+Свяжите наблюдаемые требования, их реализацию и проверки с историей PDFUtil для удобной навигации в копии репозитория.
 
 ## Requirements
 
-### Requirement: Change lifecycle
+### Requirement: Жизненный цикл изменения
 
-Contributors SHALL describe changes to observable behavior in a named OpenSpec change with a proposal, delta requirements and tasks, verify the implementation, and synchronize the accepted deltas into the canonical capability specs when archiving.
+Разработчики должны описывать изменения наблюдаемого поведения в именованном изменении OpenSpec с предложением, изменениями требований и задачами, проверять реализацию и при архивировании переносить принятые требования в основные спецификации (SHALL).
 
-#### Scenario: Publish a completed change
+#### Scenario: Публикация завершённого изменения
 
-- **WHEN** all implementation and verification tasks are complete and the contributor archives the validated change
-- **THEN** the canonical specs contain the accepted requirements and the change artifacts are available in the dated archive.
+- **WHEN** все задачи реализации и проверки выполнены, разработчик архивирует проверенное изменение
+- **THEN** основные спецификации содержат принятые требования, материалы изменения доступны в архиве с датой.
 
-### Requirement: Requirement evidence
+### Requirement: Подтверждение требований
 
-Each canonical requirement SHALL have an entry linking its exact heading to repository files that implement it and tests or reproducible checks that verify it.
+Для каждого основного требования должна быть запись, которая связывает точный заголовок с файлами реализации и тестами или воспроизводимыми проверками (SHALL).
 
-#### Scenario: Move an implementation file
+#### Scenario: Перемещение файла реализации
 
-- **WHEN** a mapped file is renamed without updating the evidence entry
-- **THEN** the repository check reports the broken link.
+- **WHEN** связанный файл переименовали без обновления таблицы
+- **THEN** проверка репозитория сообщает о неработающей ссылке.
 
-#### Scenario: Add a requirement
+#### Scenario: Новое требование
 
-- **WHEN** a canonical spec gains a requirement without an evidence row
-- **THEN** the evidence check identifies the missing requirement.
+- **WHEN** в основной спецификации появилось требование без строки в таблице
+- **THEN** проверка указывает на пропущенное требование.
 
-### Requirement: Commit references
+### Requirement: Ссылки в коммитах
 
-New non-merge commits SHALL carry an OpenSpec Git trailer identifying a change or an existing capability. The check SHALL use the staged tree locally and each commit's own tree in CI, recognizing the deleted proposal when a change is withdrawn. A maintenance commit citing capabilities directly SHALL cite a mapped capability for each evidence file it edits.
+Каждый новый коммит, кроме слияний, должен содержать в конце сообщения строку OpenSpec с идентификатором изменения или существующей возможности. Локально проверяется подготовленное дерево, в CI — дерево каждого коммита. При отзыве изменения учитывается удалённое предложение. Если коммит обслуживания ссылается на возможности напрямую, для каждого изменённого файла из таблицы нужна связанная с ним возможность (SHALL).
 
-#### Scenario: Commit a proposal and then archive it
+#### Scenario: От предложения до архива
 
-- **WHEN** one commit introduces a named change and a later commit moves it to the dated archive
-- **THEN** the same change ID resolves in both commits.
+- **WHEN** один коммит добавляет именованное изменение, а другой переносит его в архив с датой
+- **THEN** оба коммита ссылаются на один и тот же идентификатор.
 
-#### Scenario: Reject an unrelated spec edit
+#### Scenario: Несвязанная правка спецификации
 
-- **WHEN** a commit changes a canonical spec without referencing a change containing its delta
-- **THEN** the commit check reports the missing change reference.
+- **WHEN** коммит меняет основную спецификацию без ссылки на изменение с нужной дельтой
+- **THEN** проверка сообщает об отсутствующей ссылке.
 
-#### Scenario: Reject an invalid reference
+#### Scenario: Недействительная ссылка
 
-- **WHEN** a non-merge commit omits a trailer or cites an unknown target
-- **THEN** the commit check fails and identifies the offending commit or message.
+- **WHEN** в коммите без слияния пропущена служебная строка или указана неизвестная цель
+- **THEN** проверка завершается ошибкой и указывает проблемный коммит или сообщение.
 
-#### Scenario: Reject an unrelated maintenance reference
+#### Scenario: Несвязанная ссылка при обслуживании
 
-- **WHEN** a maintenance commit changes a mapped signing test and cites only an unrelated viewer capability
-- **THEN** the check identifies the file and the capability to which it is mapped.
+- **WHEN** коммит меняет тест подписи из таблицы и ссылается только на постороннюю возможность просмотрщика
+- **THEN** проверка указывает файл и связанную с ним возможность.

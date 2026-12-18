@@ -1,3 +1,3 @@
-# adopt-openspec
+# Принятие OpenSpec
 
-Document PDFUtil behavior and link implementation, verification and Git history to OpenSpec.
+Описать поведение PDFUtil и связать требования OpenSpec с реализацией, проверками и историей Git.

@@ -1,30 +1,30 @@
 ## MODIFIED Requirements
 
-### Requirement: Server transformations
+### Requirement: Серверные преобразования
 
-The tool catalogue SHALL offer server OCR, compression, repair, linearization, sanitization, protect/unlock and conversions for PDF/A, Office, images, text, Word and Excel. Excel export SHALL retain dates, versions and long identifiers as text. Office batches SHALL return a distinct result for every input.
+Каталог должен включать серверное распознавание, сжатие, восстановление, линеаризацию, очистку, защиту и разблокировку, а также преобразования для PDF/A, Office, изображений, текста, Word и Excel. При экспорте в Excel даты, версии и длинные идентификаторы сохраняются как текст. Для каждого файла Office в пакете создаётся отдельный результат (SHALL).
 
-#### Scenario: Convert an Office file
+#### Scenario: Преобразование документа Office
 
-- **WHEN** an accepted Office document is submitted to fromOffice
-- **THEN** the server recognizes its format in a slim container and returns PDF output.
+- **WHEN** поддерживаемый файл Office отправлен в fromOffice
+- **THEN** сервер распознаёт формат в минимальном контейнере и возвращает PDF.
 
-#### Scenario: Extract tables
+#### Scenario: Извлечение таблиц
 
-- **WHEN** an input PDF contains extractable tables and table extraction is requested
-- **THEN** the Excel tool returns a workbook containing the extracted cells.
+- **WHEN** в PDF есть доступные для извлечения таблицы и пользователь запросил их экспорт
+- **THEN** инструмент Excel возвращает книгу с извлечёнными ячейками.
 
-#### Scenario: Compress a document
+#### Scenario: Сжатие документа
 
-- **WHEN** server compression produces a larger file than its input
-- **THEN** the result does not exceed the input size.
+- **WHEN** после серверного сжатия файл оказался больше исходного
+- **THEN** выданный результат не превышает исходный размер.
 
-#### Scenario: Export ambiguous numbers
+#### Scenario: Неоднозначные числовые значения
 
-- **WHEN** a table contains 17.12.2026, 1.2.3 and a nineteen-digit identifier
-- **THEN** the worksheet preserves all three strings and ordinary prices remain numeric.
+- **WHEN** в таблице есть 17.12.2026, 1.2.3 и идентификатор из 19 цифр
+- **THEN** все три значения остаются строками, обычные цены сохраняются числами.
 
-#### Scenario: Office files share a stem
+#### Scenario: Совпадающие имена документов Office
 
-- **WHEN** a reader converts Report.docx and Report.xlsx together
-- **THEN** the archive contains two distinct PDFs with unique names.
+- **WHEN** пользователь одновременно преобразует Report.docx и Report.xlsx
+- **THEN** архив содержит два разных файла PDF с уникальными именами.

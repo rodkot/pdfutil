@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: Compression to a size limit
+### Requirement: Сжатие до заданного размера
 
-The browser SHALL try decreasing image quality settings locally and report the measured result without overwriting the source.
+Браузер должен локально пробовать уменьшать качество изображений и сообщать фактический размер результата, сохраняя исходник (SHALL).
 
-#### Scenario: Compression to a size limit
+#### Scenario: Сжатие до заданного размера
 
-- **WHEN** the requested limit is unattainable
-- **THEN** the user sees a warning and the smallest available size without a false success.
+- **WHEN** достичь заданного предела невозможно
+- **THEN** пользователь видит предупреждение и минимальный полученный размер, без сообщения об успехе.
 
-#### Scenario: Meet the limit on a protected image document
+#### Scenario: Сжатие защищённого файла с изображениями
 
-- **WHEN** the browser finds a smaller profile that meets the requested size
-- **THEN** the exported file fits the limit and still requires its opening password.
+- **WHEN** браузер находит профиль, при котором файл укладывается в заданный размер
+- **THEN** результат не превышает лимит и при открытии по-прежнему запрашивает пароль.

@@ -1,44 +1,44 @@
-# scan-processing Specification
+# Обработка сканов
 
 ## Purpose
 
-Turn scanned documents into searchable, correctly oriented PDFs and remove empty scan pages locally.
+Превращайте сканы в выровненные PDF с поиском по тексту и локально удаляйте пустые страницы.
 
 ## Requirements
 
-### Requirement: Browser text recognition
+### Requirement: Распознавание текста в браузере
 
-OCR SHALL recognize Russian and English from selected page rasters on the device, write invisible searchable text and report page results. Its skip-existing-text option SHALL omit pages with sufficient existing text.
+OCR должен распознавать русский и английский текст на изображениях выбранных страниц на устройстве, добавлять невидимый слой для поиска и выдавать отчёт по страницам. Настройка пропуска исключает страницы с достаточным объёмом текста (SHALL).
 
-#### Scenario: Recognize a bilingual scan
+#### Scenario: Двуязычный скан
 
-- **WHEN** a user runs local OCR on a Russian and English scan
-- **THEN** the saved page still looks like the scan, both languages are extractable, and the report gives a word count and confidence.
+- **WHEN** пользователь запускает локальное распознавание скана на русском и английском языках
+- **THEN** внешний вид сохраняется, оба текста извлекаются, отчёт показывает число слов и уверенность распознавания.
 
-#### Scenario: Repeat recognition
+#### Scenario: Повторное распознавание
 
-- **WHEN** a recognized page contains at least 20 text characters and skip-existing-text is enabled
-- **THEN** the page is reported as skipped.
+- **WHEN** на странице уже есть не менее 20 символов текста и включён пропуск таких страниц
+- **THEN** в отчёте страница отмечена как пропущенная.
 
-### Requirement: Scan straightening
+### Requirement: Выравнивание сканов
 
-The deskew tool SHALL estimate skew per selected page, rotate content for qualifying angles while preserving page dimensions, and report the detected angles.
+Инструмент должен оценивать наклон каждой выбранной страницы, поворачивать содержимое при подходящем угле, сохранять размеры страниц и показывать найденные углы (SHALL).
 
-#### Scenario: Correct a skewed scan
+#### Scenario: Исправление наклона
 
-- **WHEN** a document contains one skewed page and one straight page and the user applies deskew
-- **THEN** only the qualifying page is straightened and undo restores the original content.
+- **WHEN** пользователь запускает выравнивание документа с одной наклонённой и одной ровной страницей
+- **THEN** исправляется только наклонённая страница, отмена восстанавливает исходное содержимое.
 
-### Requirement: Blank page removal
+### Requirement: Удаление пустых страниц
 
-The blank-page tool SHALL account for scan margins and isolated specks, preserve pages with text or annotations, and retain at least one page when removing blank pages.
+Инструмент должен учитывать поля сканера и отдельные точки, сохранять страницы с текстом или аннотациями и оставлять хотя бы одну страницу документа (SHALL).
 
-#### Scenario: Remove empty scans
+#### Scenario: Удаление пустых сканов
 
-- **WHEN** a user scans for blank pages in a PDF with a dusty blank page and a text page
-- **THEN** the blank page can be removed and the text page remains.
+- **WHEN** пользователь ищет пустые страницы в PDF с запылённым пустым листом и страницей текста
+- **THEN** пустой лист можно удалить, страница с текстом остаётся.
 
-#### Scenario: Protect an annotated page
+#### Scenario: Защита страницы с пометкой
 
-- **WHEN** a visually empty page contains an annotation
-- **THEN** the page is excluded from blank-page removal.
+- **WHEN** на вид пустая страница содержит аннотацию
+- **THEN** она исключается из списка пустых страниц для удаления.
