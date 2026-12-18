@@ -19,3 +19,7 @@
 **/*.keystore
 **/id_rsa
 **/id_ed25519
+**/screenshots
+**/[Ss]creenshot*.jpg
+**/[Ss]creenshot*.png
+**/*.[pP][dD][fF]

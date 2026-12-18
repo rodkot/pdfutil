@@ -33,3 +33,17 @@ The deployment SHALL build version-tagged web and API images locally, pull them 
 
 - **WHEN** the services start after an update
 - **THEN** the playbook checks both HTTP endpoints and expects the sample text from an actual tool call before cleanup.
+
+### Requirement: Локальные адреса сервисов
+
+Публикация должна получать адреса реестра и сайта из локальных настроек и проверять их до обращения за токенами (SHALL).
+
+#### Scenario: Отсутствует обязательный адрес
+
+- **WHEN** оператор не задал реестр или включил публикацию без домена сайта
+- **THEN** плейбук останавливается до изменения токенов и сборки образов.
+
+#### Scenario: Передача настроек в сборку
+
+- **WHEN** оператор задал адреса реестра, сайта и Fontutil
+- **THEN** сборка и загрузка используют один реестр, прокси публикует заданный сайт, а веб-приложение получает адрес Fontutil.

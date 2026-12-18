@@ -6,7 +6,15 @@
  */
 import { usePrivacy } from '../store/privacy'
 
-export const FONTUTIL_URL = (import.meta.env.VITE_FONTUTIL_URL as string | undefined) ?? 'https://fontutil.example'
+export function fontutilOrigin(value?: string): string {
+  if (!value?.trim() || !URL.canParse(value)) return ''
+  const url = new URL(value)
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return ''
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url.origin : ''
+}
+
+export const FONTUTIL_URL = fontutilOrigin(import.meta.env.VITE_FONTUTIL_URL)
 
 /**
  * Fontutil через fontTools читает TrueType и OpenType. Отдельные программы CFF и Type 1 не
@@ -30,7 +38,8 @@ export interface FontHandoff {
 
 export function openInFontutil(font: Promise<FontHandoff>): Promise<void> {
   if (usePrivacy.getState().localOnly) return Promise.reject(new Error('localOnly'))
-  const origin = new URL(FONTUTIL_URL).origin
+  if (!FONTUTIL_URL) return Promise.reject(new Error('unconfigured'))
+  const origin = FONTUTIL_URL
   // Открываем вкладку синхронно при щелчке, чтобы браузер её не заблокировал.
   const win = window.open(`${FONTUTIL_URL}/#from=pdfutil`, '_blank')
   if (!win) return Promise.reject(new Error('popup'))

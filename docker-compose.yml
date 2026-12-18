@@ -6,6 +6,7 @@ services:
       context: .
       dockerfile: deploy/web.Dockerfile
       args:
+        VITE_FONTUTIL_URL: "${VITE_FONTUTIL_URL:-}"
         PDFUTIL_VERSION: "${PDFUTIL_VERSION:-}"
     ports: ["${PDFUTIL_PORT:-8080}:80"]
     depends_on: [api]

@@ -295,7 +295,7 @@ function FontsTab({ doc, fonts, onObject }: { doc: OpenDoc; fonts: FontInfo[]; o
                             <Download size={15} />
                           </button>
                         )}
-                        {f.programRef !== undefined && <FontutilButton doc={doc} font={f} />}
+                        {FONTUTIL_URL && f.programRef !== undefined && <FontutilButton doc={doc} font={f} />}
                       </Td>
                     </tr>
                     {expanded && (

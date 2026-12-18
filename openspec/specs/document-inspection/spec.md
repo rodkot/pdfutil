@@ -56,3 +56,12 @@ The browser SHALL report the current PDF byte total and contributions from image
 
 - **WHEN** a resource is shared across pages
 - **THEN** its stored stream is counted once and the categories add to the total.
+
+### Requirement: Работа без адреса Fontutil
+
+Если адрес Fontutil не задан, приложение должно сохранять возможность экспорта шрифта и исключать его отправку внешнему сервису (SHALL).
+
+#### Scenario: Сборка без Fontutil
+
+- **WHEN** пользователь открывает список встроенных шрифтов в сборке без адреса Fontutil
+- **THEN** действие передачи отсутствует, а доступный шрифт можно скачать.

@@ -3,7 +3,7 @@
 #  Сборка и публикация PDFUtil.
 #  1) локально: сборка образов web и api, push в реестр пакетов Forgejo (own-git);
 #  2) на сервере: docker compose из реестра, проверка, публикация через
-#     Nginx Proxy Manager на https://pdfutil.example/
+#     Nginx Proxy Manager на заданном домене
 # ============================================================
 - name: Сборка образов и публикация в реестр own-git
   hosts: localhost
@@ -12,8 +12,8 @@
   gather_facts: false
   vars:
     src_root: "{{ playbook_dir }}/.."
-    registry: "{{ pdfutil_registry | default('registry.example') }}"
-    registry_user: "{{ pdfutil_registry_user | default('rodkot') }}"
+    registry: "{{ hostvars['pdfutil_target'].pdfutil_registry }}"
+    registry_user: "{{ hostvars['pdfutil_target'].pdfutil_registry_user | default('rodkot') }}"
     forgejo_api: "https://{{ registry }}/api/v1"
     # Для базовой аутентификации в API Forgejo используем данные из host_vars/pdfutil_target.yml.
     forgejo_user: "{{ hostvars['pdfutil_target'].forgejo_admin_user }}"
@@ -26,6 +26,20 @@
       ansible.builtin.assert:
         that: hostvars['pdfutil_target'].ansible_host | default('') | trim | length > 0
         fail_msg: Задайте PDFUTIL_HOST перед запуском Ansible.
+        quiet: true
+      tags: [preflight]
+
+    - name: Проверить адреса сервисов до изменения токенов
+      ansible.builtin.assert:
+        that:
+          - registry is match('^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?$')
+          - >-
+            not (hostvars['pdfutil_target'].pdfutil_npm_enabled | default(true) | bool) or
+            hostvars['pdfutil_target'].pdfutil_domain is match('^[A-Za-z0-9][A-Za-z0-9.-]+$')
+          - >-
+            not hostvars['pdfutil_target'].pdfutil_fontutil_url or
+            hostvars['pdfutil_target'].pdfutil_fontutil_url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$')
+        fail_msg: Проверьте PDFUTIL_REGISTRY, PDFUTIL_DOMAIN и необязательный адрес VITE_FONTUTIL_URL.
         quiet: true
       tags: [preflight]
 
@@ -100,8 +114,11 @@
         cmd: >-
           docker build -f {{ item.dockerfile }}
           --build-arg PDFUTIL_VERSION={{ pdfutil_tag | regex_replace('^v', '') }}
+          {{ '--build-arg VITE_FONTUTIL_URL' if item.name == 'pdfutil-web' else '' }}
           -t {{ registry }}/{{ registry_user }}/{{ item.name }}:{{ pdfutil_tag }} .
         chdir: "{{ src_root }}"
+      environment:
+        VITE_FONTUTIL_URL: "{{ hostvars['pdfutil_target'].pdfutil_fontutil_url }}"
       loop: "{{ images }}"
       loop_control:
         label: "{{ item.name }}:{{ pdfutil_tag }}"
@@ -141,8 +158,8 @@
   become: false
   gather_facts: false
   vars:
-    registry: "{{ pdfutil_registry | default('registry.example') }}"
-    registry_user: "{{ pdfutil_registry_user | default('rodkot') }}"
+    registry: "{{ hostvars['pdfutil_target'].pdfutil_registry }}"
+    registry_user: "{{ hostvars['pdfutil_target'].pdfutil_registry_user | default('rodkot') }}"
     forgejo_api: "https://{{ registry }}/api/v1"
     forgejo_user: "{{ hostvars['pdfutil_target'].forgejo_admin_user }}"
     forgejo_password: "{{ hostvars['pdfutil_target'].forgejo_admin_password }}"

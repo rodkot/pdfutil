@@ -1,11 +1,10 @@
 # Развёртывание PDFUtil
 
 Контейнеры работают в `/root/pdfutil` в сети `common-network`. Nginx Proxy Manager
-публикует приложение по адресу `https://pdfutil.example/` с сертификатом Let’s Encrypt.
+публикует приложение по адресу `https://${PDFUTIL_DOMAIN}/` с сертификатом Let’s Encrypt.
 
-Образы **не собираются на сервере**: они собираются
-локально и уезжают в **реестр пакетов Forgejo** (own-git), сервер только делает
-`docker compose pull`. Тег образов — `git describe --tags --always --dirty` репозитория
+Плейбук собирает образы локально и отправляет их в реестр пакетов Forgejo.
+Сервер загружает готовые образы командой `docker compose pull`. Тег образов — `git describe --tags --always --dirty` репозитория
 плюс хеш незакоммиченных правок для изменённого дерева. Чистый релиз получает
 тег Git, например `v1.0.0`. В интерфейсе он показывается как `1.0.0`. Версия передаётся в сборку как
 `PDFUTIL_VERSION` и отображается внизу страницы. Для ручной сборки укажи
@@ -14,8 +13,8 @@
 
 | Контейнер | Образ | Что делает |
 |---|---|---|
-| `pdfutil-web` | `registry.example/rodkot/pdfutil-web` | nginx: статика SPA + прокси `/api` → api; его видит NPM |
-| `pdfutil-api` | `registry.example/rodkot/pdfutil-api` | FastAPI без состояния: OCR, конвертация, сжатие… |
+| `pdfutil-web` | `${PDFUTIL_REGISTRY}/rodkot/pdfutil-web` | nginx: статика SPA + прокси `/api` → api; его видит NPM |
+| `pdfutil-api` | `${PDFUTIL_REGISTRY}/rodkot/pdfutil-api` | FastAPI без состояния: OCR, конвертация, сжатие… |
 
 Сервер **не хранит документы**: файл приходит в запросе и обрабатывается в
 tmpfs, результат уходит в ответе. Файловая система api — только чтение; NPM
@@ -33,7 +32,29 @@ tmpfs, результат уходит в ответе. Файловая сис�
 | Forgejo | `forgejo_admin_user`, `forgejo_admin_password` |
 | Nginx Proxy Manager | `npm_admin_email`, `npm_admin_password` |
 
-Выполните команды в Bash из корня проекта. При вводе адреса символы не отображаются.
+### Локальные адреса
+
+В уже настроенной копии проекта выполните из корня в Bash
+
+```bash
+source "$(git rev-parse --git-path pdfutil-local/domains.env)"
+```
+
+Файл лежит в отдельном локальном репозитории без удалённых ссылок. В него входят только адреса. Изменения сохраняйте командой `git -C "$(git rev-parse --git-path pdfutil-local)" commit -m "Обновить адреса сервисов" -- domains.env`. При клонировании проекта локальные настройки не переносятся.
+
+В новой копии вместо загрузки файла задайте значения в текущем терминале. Замените имена из примера на свои.
+
+```bash
+export PDFUTIL_DOMAIN=pdfutil.example
+export PDFUTIL_REGISTRY=registry.example
+export VITE_FONTUTIL_URL=https://fontutil.example
+```
+
+Для домена сайта и реестра укажите имя без схемы. Для Fontutil нужен полный адрес HTTPS без пути. Переменная `VITE_FONTUTIL_URL` необязательна. Её значение увидят пользователи браузера. Без него доступно скачивание шрифта, а передача в другой сервис скрыта.
+
+### Проверка и публикация
+
+Выполните из корня в том же терминале. Адрес SSH при вводе скрыт. Команда с тегом `preflight` проверит локальные настройки до изменения токенов.
 
 ```bash
 cd deploy
@@ -41,6 +62,7 @@ read -r -s -p 'IPv4 сервера: ' PDFUTIL_HOST
 echo
 export PDFUTIL_HOST
 ansible-galaxy collection install -r requirements.yml
+ansible-playbook pdfutil.yml --tags preflight -i inventory.ini -i localhost, --limit localhost
 ansible-playbook pdfutil.yml
 ```
 
@@ -52,7 +74,7 @@ ansible-playbook pdfutil.yml
 
 ## Что нужно сделать руками
 
-- **DNS**: A-запись `pdfutil.example` должна указывать на адрес из `PDFUTIL_HOST`. Плейбук проверяет её до обращения к Let's Encrypt и
+- **DNS**: A-запись домена из `PDFUTIL_DOMAIN` должна указывать на адрес из `PDFUTIL_HOST`. Плейбук проверяет её до обращения к Let's Encrypt и
   останавливается, если записи нет.
 
 ## Ресурсы

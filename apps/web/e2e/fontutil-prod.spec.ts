@@ -9,7 +9,7 @@ test('production fontutil receives the font from production PDFUtil', async ({ p
   await page.getByRole('tab', { name: /Шрифты/ }).click()
   page.once('dialog', (d) => void d.accept())
   const popup = context.waitForEvent('page')
-  await page.getByRole('button', { name: /Открыть в fontutil\.example .*DejaVu/ }).first().click()
+  await page.getByRole('button', { name: /Открыть в \S+ .*DejaVu/ }).first().click()
   const tab = await popup
   await expect(tab.locator('body')).toContainText('DejaVu', { timeout: 30_000 })
 })

@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test'
 import { openFixture } from './helpers'
 
+const receiver = process.env.VITE_FONTUTIL_URL ?? 'https://fontutil.example'
+
+test('без адреса Fontutil доступно только скачивание шрифта', async ({ page }) => {
+  test.skip(!!receiver)
+  await openFixture(page, 'structure.pdf')
+  await page.getByRole('tab', { name: 'Структура' }).click()
+  await page.getByRole('tab', { name: /Шрифты/ }).click()
+  await expect(page.getByRole('button', { name: /Открыть в .*DejaVu/ })).toHaveCount(0)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Скачать шрифт .*DejaVu/ }).first().click()
+  expect((await download).suggestedFilename()).toMatch(/DejaVu.*\.ttf$/)
+})
+
 // Заглушка Fontutil поддерживает тот же протокол передачи.
 const FAKE = `<!doctype html><title>fontutil</title><body><p id="got">waiting</p><script>
 window.addEventListener('message', (e) => {
@@ -10,12 +23,15 @@ window.opener.postMessage({ type: 'fontutil:ready' }, '*')
 </script></body>`
 
 test('an embedded font opens in fontutil after confirmation', async ({ page, context }) => {
-  await context.route('https://fontutil.example/**', (route) => route.fulfill({ contentType: 'text/html', body: FAKE }))
+  test.skip(!receiver)
+  const { host, origin } = new URL(receiver)
+  await context.route(`${origin}/**`, (route) => route.fulfill({ contentType: 'text/html', body: FAKE }))
   await openFixture(page, 'structure.pdf')
   await page.getByRole('tab', { name: 'Структура' }).click()
   await page.getByRole('tab', { name: /Шрифты/ }).click()
-  const button = page.getByRole('button', { name: /Открыть в fontutil\.example .*DejaVu/ }).first()
+  const button = page.getByRole('button', { name: /Открыть в \S+ .*DejaVu/ }).first()
   page.once('dialog', (d) => {
+    expect(d.message()).toContain(host)
     expect(d.message()).toContain('ToUnicode')
     expect(d.message()).toMatch(/сам документ не передаётся/iu)
     void d.accept()
@@ -28,6 +44,7 @@ test('an embedded font opens in fontutil after confirmation', async ({ page, con
 })
 
 test('the button is disabled in browser-only mode', async ({ page }) => {
+  test.skip(!receiver)
   await page.goto('/')
   await page.getByRole('button', { name: /подробнее/ }).click()
   await page.getByLabel(/Только в браузере/).check()
@@ -35,5 +52,5 @@ test('the button is disabled in browser-only mode', async ({ page }) => {
   await openFixture(page, 'structure.pdf')
   await page.getByRole('tab', { name: 'Структура' }).click()
   await page.getByRole('tab', { name: /Шрифты/ }).click()
-  await expect(page.getByRole('button', { name: /Открыть в fontutil/ }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Открыть в \S+ .*DejaVu/ }).first()).toBeDisabled()
 })

@@ -62,3 +62,8 @@ services/.venv/bin/uvicorn pdfutil.api:app --app-dir services --reload --port 80
 Vite перенаправляет запросы `/api` на порт `8000`. Добавьте `/api/health` к адресу фронтенда, например [http://localhost:5173/api/health](http://localhost:5173/api/health). Если видите `{"ok":true}`, снимите флажок **Только в браузере** и выберите серверный инструмент.
 
 Некоторым операциям нужны дополнительные программы, например LibreOffice для Office → PDF и veraPDF для проверки PDF/A. Для запуска всего приложения с зависимостями есть [инструкция для Docker Compose](README.md#running-the-full-stack).
+
+
+## Передача шрифтов в Fontutil
+
+Для просмотра PDF и скачивания шрифтов внешний сервис не нужен. Чтобы включить передачу, перед запуском Vite задайте `VITE_FONTUTIL_URL` в терминале или в игнорируемом файле `apps/web/.env.local`. Подойдёт адрес HTTPS без пути или HTTP на localhost. После изменения перезапустите Vite. В режиме «Только в браузере» передача заблокирована.

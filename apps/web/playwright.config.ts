@@ -13,7 +13,7 @@ export default defineConfig({
     storageState: { cookies: [], origins: [{ origin: new URL(external ?? 'http://localhost:5173').origin, localStorage: [{ name: 'pdfutil.tourDone', value: '1' }] }] },
   },
   webServer: external ? [] : [
-    { command: 'npm run dev -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true },
+    { command: 'npm run dev -- --port 5173 --strictPort', env: { VITE_FONTUTIL_URL: process.env.VITE_FONTUTIL_URL ?? 'https://fontutil.example' }, url: 'http://localhost:5173', reuseExistingServer: true },
     {
       command: '../../services/.venv/bin/uvicorn pdfutil.api:app --port 8000 --app-dir ../../services',
       url: 'http://localhost:8000/api/health',

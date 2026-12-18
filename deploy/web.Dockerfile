@@ -6,6 +6,7 @@ COPY apps/web/scripts/patch-gost.mjs apps/web/scripts/
 RUN npm ci --no-fund --no-audit
 COPY apps/web apps/web
 ARG PDFUTIL_VERSION
+ARG VITE_FONTUTIL_URL
 RUN VITE_APP_VERSION="$PDFUTIL_VERSION" npm run build
 
 FROM nginx:1.27-alpine

@@ -9,7 +9,6 @@ pdfutil_network: common-network
 
 # Образы собираются локально (play «Сборка») и лежат в реестре пакетов
 # Forgejo на этом же сервере (own-git). Теги приходят из play «Сборка».
-pdfutil_registry: "registry.example"
 pdfutil_registry_user: "rodkot"
 pdfutil_image_prefix: "{{ pdfutil_registry }}/{{ pdfutil_registry_user }}/pdfutil"
 pdfutil_image_web: "{{ pdfutil_image_prefix }}-web:{{ hostvars['localhost'].pdfutil_tag }}"
@@ -23,7 +22,6 @@ pdfutil_container_api: pdfutil-api
 pdfutil_http_bind: "{{ ansible_facts.lo.ipv4.address }}"
 pdfutil_web_port: 8791
 
-pdfutil_domain: "pdfutil.example"
 pdfutil_tz: "Asia/Novosibirsk"
 
 # --- Ограничения ресурсов контейнеров.
