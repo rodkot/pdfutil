@@ -22,6 +22,13 @@
       - { name: pdfutil-web, dockerfile: deploy/web.Dockerfile }
       - { name: pdfutil-api, dockerfile: deploy/server.Dockerfile }
   tasks:
+    - name: Проверить адрес сервера до изменения токенов и сборки образов
+      ansible.builtin.assert:
+        that: hostvars['pdfutil_target'].ansible_host | default('') | trim | length > 0
+        fail_msg: Задайте PDFUTIL_HOST перед запуском Ansible.
+        quiet: true
+      tags: [preflight]
+
     # Тег = git describe репозитория + хеш незакоммиченных правок: «-dirty» один и
     # тот же для любых правок, а образ должен меняться вместе с кодом.
     - name: Определить версию исходников (git describe)

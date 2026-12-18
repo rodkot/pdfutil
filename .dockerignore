@@ -5,3 +5,17 @@
 **/playwright-report
 **/__pycache__
 .git
+**/.env
+**/.env.*
+**/.aws
+**/.npmrc
+**/.netrc
+**/host_vars
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/id_rsa
+**/id_ed25519

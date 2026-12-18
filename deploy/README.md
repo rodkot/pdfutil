@@ -23,11 +23,17 @@ tmpfs, результат уходит в ответе. Файловая сис�
 
 ## Запуск
 
-В инвентаре у сервера есть только псевдоним `pdfutil_target`. Укажите IPv4 сервера в переменной окружения `PDFUTIL_HOST` в терминале, из которого запускаете Ansible. Адрес используется для SSH и проверки DNS.
+В инвентаре сервер обозначен псевдонимом `pdfutil_target`. Для SSH и проверки DNS Ansible берёт IPv4-адрес из переменной окружения `PDFUTIL_HOST`.
 
-Учётные данные храните в локальном файле `deploy/host_vars/pdfutil_target.yml` с правами `600`. При переходе со старой конфигурации переименуйте файл прежнего хоста в `pdfutil_target.yml`. Каталог `host_vars/` исключён из Git. Для SSH используйте `ansible_password`, для Forgejo нужны `forgejo_admin_user` и `forgejo_admin_password`, для Nginx Proxy Manager нужны `npm_admin_email` и `npm_admin_password`.
+Для учётных данных создайте локальный файл `deploy/host_vars/pdfutil_target.yml` с правами `600` или переименуйте в него файл прежнего хоста. Git и Docker игнорируют каталог `host_vars/`.
 
-Команды для Bash из корня проекта
+| Сервис | Переменные в файле |
+|---|---|
+| SSH | `ansible_password` |
+| Forgejo | `forgejo_admin_user`, `forgejo_admin_password` |
+| Nginx Proxy Manager | `npm_admin_email`, `npm_admin_password` |
+
+Выполните команды в Bash из корня проекта. При вводе адреса символы не отображаются.
 
 ```bash
 cd deploy

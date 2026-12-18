@@ -4,7 +4,26 @@ dist/
 .venv/
 __pycache__/
 *.pyc
+# Локальные учётные данные и настройки компьютера
 .env
+.env.*
+!.env.example
+.aws/
+.npmrc
+.netrc
+host_vars/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+# Три тестовых контейнера с самоподписанными сертификатами описаны в tests/fixtures/certs.
+!tests/fixtures/certs/ec.p12
+!tests/fixtures/certs/rsa-aes.p12
+!tests/fixtures/certs/rsa-legacy.p12
 .pytest_cache/
 .ruff_cache/
 coverage/
